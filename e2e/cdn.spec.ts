@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 /**
@@ -12,11 +13,14 @@ import { fileURLToPath } from 'node:url';
  * (It threw while loading, "reading 'install'", and every chart stayed a "module not loaded" notice.)
  */
 const root = fileURLToPath(new URL('..', import.meta.url));
+/** An installed package's folder, wherever the install put it — this one's `node_modules` or a workspace root's. */
+const require = createRequire(import.meta.url);
+const packageDir = (name: string) => dirname(require.resolve(`${name}/package.json`));
 let out = '';
 
 test.beforeAll(() => {
   out = mkdtempSync(join(tmpdir(), 'uw-cdn-'));
-  execFileSync(process.execPath, [join(root, 'node_modules/vite/bin/vite.js'), 'build', '--config', 'vite.cdn.config.ts', '--outDir', out], { cwd: root, stdio: 'pipe' });
+  execFileSync(process.execPath, [join(packageDir('vite'), 'bin/vite.js'), 'build', '--config', 'vite.cdn.config.ts', '--outDir', out], { cwd: root, stdio: 'pipe' });
 });
 test.afterAll(() => {
   if (out) rmSync(out, { recursive: true, force: true });
@@ -26,7 +30,7 @@ test('a page that loads echarts and the CDN script draws a chart widget', async 
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(String(e)));
   await page.setContent('<!doctype html><body><u-widget id="w" style="display:block;width:420px;height:260px"></u-widget></body>');
-  await page.addScriptTag({ path: join(root, 'node_modules/echarts/dist/echarts.min.js') });
+  await page.addScriptTag({ path: join(packageDir('echarts'), 'dist/echarts.min.js') });
   await page.addScriptTag({ path: join(out, 'u-widgets.global.js') });
   await page.evaluate(() => {
     const w = document.getElementById('w') as HTMLElement & { spec: unknown };
