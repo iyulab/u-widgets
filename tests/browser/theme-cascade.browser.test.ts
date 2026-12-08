@@ -26,7 +26,7 @@ const settle = async () => {
   await new Promise((r) => setTimeout(r, 40));
 };
 
-/** 이 패키지가 등록하는 태그 전부 — 프리셋 선택자가 덮어야 하는 집합. */
+/** 시트가 쓰는 모양의 태그 목록 — 실제 시트가 모든 태그를 덮는지는 theme-sheets.browser.test.ts 가 잰다. */
 const TAGS = [
   'u-widget', 'uw-chart', 'uw-citation', 'uw-code', 'uw-compose', 'uw-content',
   'uw-form', 'uw-gallery', 'uw-gauge', 'uw-kv', 'uw-math', 'uw-metric',
@@ -98,28 +98,6 @@ describe('테마 캐스케이드 — 바깥 시트가 `:host` 기본값을 이�
     //   바깥 선언이 이미 이겼기 때문이다. 프리셋의 모든 줄에 폴백이 있는 이유가 이것이다.
     expect(token('--u-widget-primary')).toBe('#4f46e5');
   });
-});
-
-describe('게시되는 테마 시트가 실제로 적용된다', () => {
-  afterEach(() => {
-    document.body.replaceChildren();
-    sheets.splice(0).forEach((s) => s.remove());
-  });
-
-  for (const tag of TAGS) {
-    it(`components 브리지가 \`<${tag}>\` 에 닿는다`, async () => {
-      const el = document.createElement(tag);
-      document.body.appendChild(el);
-      addSheet(':root { --u-primary-color: rgb(25, 118, 210); }');
-      // 프리셋 본문과 «같은 형태» 를 쓴다 — 시트 자체를 import 하면 vitest 가
-      // CSS 를 번들에 넣는 방식에 의존하게 되어, 재는 대상이 캐스케이드가 아니라
-      // 번들러가 된다.
-      addSheet(`:where(${TAG_LIST}) { --u-widget-primary: var(--u-primary-color, #4f46e5); }`);
-      await new Promise((r) => setTimeout(r, 20));
-      expect(getComputedStyle(el).getPropertyValue('--u-widget-primary').trim())
-        .toBe('rgb(25, 118, 210)');
-    });
-  }
 });
 
 /**
