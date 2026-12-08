@@ -93,7 +93,7 @@ export class UwForm extends LitElement {
       --formdown-switch-on-color: var(--u-widget-primary, #4f46e5);
       --formdown-switch-off-color: var(--u-widget-border, #e2e8f0);
       --formdown-input-focus-ring-color: color-mix(in srgb, var(--u-widget-primary, #4f46e5) 10%, transparent);
-      --formdown-error-color: var(--u-widget-negative, #dc2626);
+      --formdown-error-color: var(--u-widget-negative-text, #dc2626);
       --formdown-suggestion-bg: color-mix(in srgb, var(--u-widget-primary, #4f46e5) 8%, var(--u-widget-bg, #fff));
       --formdown-suggestion-border-color: color-mix(in srgb, var(--u-widget-primary, #4f46e5) 30%, transparent);
       --formdown-font-size-base: var(--u-widget-font-size, 0.875rem);

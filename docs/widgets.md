@@ -200,7 +200,7 @@ many; an item without a tone gets a neutral fill, and an `invert` or `hatch` ite
 Without the option nothing changes.
 
 The colours are the tokens `--u-widget-tone-ok` … `--u-widget-tone-next` (light and dark — see Theming); `ok`,
-`alarm` and `accent` follow `--u-widget-positive`, `--u-widget-negative` and `--u-widget-primary`. `warn` has a
+`alarm` and `accent` follow `--u-widget-positive-text`, `--u-widget-negative-text` and `--u-widget-primary-text`. `warn` has a
 colour of its own (`#b45309`, dark `#fbbf24`) so it reads as text on the page; the components bridge takes it from
 `--u-warning-color-strong`. `TONES`, `isTone` and `toneLabel(tone, strings)` are exported for an app that draws its own
 legend.
@@ -803,10 +803,11 @@ fill (`--u-widget-on-primary`) at their defaults — set them with it when the a
 | Token | Default | Description |
 |---|---|---|
 | `--u-widget-text` | `#1a1a2e` | Primary text |
-| `--u-widget-text-secondary` | `#64748b` | Secondary text |
+| `--u-widget-text-secondary` | `#5b6777` | Secondary text |
 | `--u-widget-primary` | `#4f46e5` | Accent color |
-| `--u-widget-positive` | `#16a34a` | Positive indicator |
+| `--u-widget-positive` | `#15803d` | Positive indicator |
 | `--u-widget-negative` | `#dc2626` | Negative indicator |
+| `--u-widget-primary-text`, `-positive-text`, `-negative-text` | the colour itself | The same colour as text or an icon on the background — set it apart when the colour is a fill too dark or too light to read. `themes/components.css` sets all three, so a page that loads it and sets its own accent sets `--u-widget-primary-text` too |
 | `--u-widget-bg` | `#fff` | Background |
 | `--u-widget-surface` | `#f1f5f9` | Surface / hover |
 | `--u-widget-border` | `#e2e8f0` | Borders |
@@ -889,7 +890,8 @@ Shadcn/ui 또는 Tailwind CSS 4 프로젝트에서는 공식 프리셋을 임포
 @import "@iyulab/u-widgets/themes/shadcn.css";
 ```
 
-이 프리셋은 `--u-widget-*` 변수를 Shadcn의 `--primary`, `--background` 등에 자동 매핑합니다.
+이 프리셋은 `--u-widget-*` 변수를 Shadcn의 `--primary`, `--background` 등에 자동 매핑합니다. 변수 값은 `oklch(…)`나 `hsl(…)`처럼
+완성된 색이어야 합니다(Tailwind v4의 Shadcn 형식). `222 47% 11%`처럼 채널만 적은 값은 `hsl()`로 감싸세요.
 다크모드는 Shadcn의 `.dark` 클래스 전환과 함께 자동으로 적용됩니다.
 
 ## Developer Tools

@@ -83,7 +83,7 @@ export class UwBarList extends LitElement {
       line-height: 1.1;
       letter-spacing: 1px;
       overflow-wrap: anywhere;
-      color: var(--tone, var(--u-widget-primary, #4f46e5));
+      color: var(--tone, var(--u-widget-primary-text, #4f46e5));
     }
     .glyphs .rest { opacity: 0.22; }
 

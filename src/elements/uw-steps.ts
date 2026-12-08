@@ -205,7 +205,7 @@ export class UwSteps extends LitElement {
       color: var(--u-widget-on-primary, #fff);
     }
     [data-status="active"] .step-label {
-      color: var(--u-widget-primary, #4f46e5);
+      color: var(--u-widget-primary-text, #4f46e5);
       font-weight: 600;
     }
 
@@ -222,7 +222,7 @@ export class UwSteps extends LitElement {
       color: var(--u-widget-on-negative, #fff);
     }
     [data-status="error"] .step-label {
-      color: var(--u-widget-negative, #dc2626);
+      color: var(--u-widget-negative-text, #dc2626);
     }
 
     /* ── Compact Mode ── */

@@ -58,6 +58,11 @@
   --u-widget-positive:       var(--u-success-color,     #15803d);
   --u-widget-negative:       var(--u-danger-color,      #dc2626);
 
+  /* 같은 셋의 «글자용» — 위의 단은 흰 글자를 받는 면이라 어두운 바탕 위 글자로는 대비가 모자란다. */
+  --u-widget-primary-text:   var(--u-primary-color-strong, var(--u-primary-color, #4f46e5));
+  --u-widget-positive-text:  var(--u-success-color-strong, var(--u-success-color, #15803d));
+  --u-widget-negative-text:  var(--u-danger-color-strong,  var(--u-danger-color,  #dc2626));
+
   /* warn 톤의 글자 · 표식 — 하우스의 «글자용» 경고색에 잇는다. 바탕 경고색(`--u-warning-color`)은
      바탕 위 글자로 대비가 모자라 위젯도 따로 값을 둔다(0.42.0). */
   --u-widget-tone-warn:      var(--u-warning-color-strong, #b45309);

@@ -87,7 +87,7 @@ export class UwRating extends LitElement {
     }
 
     .rating-icon[data-icon="thumb"][data-state="full"] {
-      color: var(--u-widget-primary, #4f46e5);
+      color: var(--u-widget-primary-text, #4f46e5);
     }
 
     /* Half-star overlay */
@@ -129,7 +129,7 @@ export class UwRating extends LitElement {
     }
 
     .rating-icon[data-icon="thumb"][data-preview="true"] {
-      color: var(--u-widget-primary, #4f46e5);
+      color: var(--u-widget-primary-text, #4f46e5);
     }
 
     @container uw-rating (max-width: 20rem) {

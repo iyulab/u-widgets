@@ -89,7 +89,7 @@ export class UWidget extends LitElement {
         font-size: var(--u-widget-font-size-label, 0.8125rem);
       }
 
-      .error-header { font-weight: 600; color: var(--u-widget-negative, #dc2626); margin-bottom: 4px; }
+      .error-header { font-weight: 600; color: var(--u-widget-negative-text, #dc2626); margin-bottom: 4px; }
       .error-list { margin: 0; padding-inline-start: 20px; color: var(--u-widget-text-secondary, #5b6777); }
 
       .fallback-card {
@@ -99,7 +99,7 @@ export class UWidget extends LitElement {
         font-size: var(--u-widget-font-size-label, 0.8125rem);
       }
       .fallback-label { font-size: var(--u-widget-font-size-overline, 0.6875rem); font-weight: 600; color: var(--u-widget-text-secondary, #5b6777); margin-bottom: 6px; }
-      .fallback-hint { font-size: var(--u-widget-font-size-caption, 0.75rem); color: var(--u-widget-primary, #4f46e5); margin-bottom: 6px; }
+      .fallback-hint { font-size: var(--u-widget-font-size-caption, 0.75rem); color: var(--u-widget-primary-text, #4f46e5); margin-bottom: 6px; }
       .fallback-card pre { margin: 0; white-space: pre-wrap; font-size: var(--u-widget-font-size-caption, 0.75rem); color: var(--u-widget-text-secondary, #5b6777); max-height: 200px; overflow-y: auto; }
 
       /* 틀(frame)은 사슬에 한 겹을 더하므로 그 겹도 제약을 통과시켜야 한다. 모양은 frameStyles(core/frame.ts). */
