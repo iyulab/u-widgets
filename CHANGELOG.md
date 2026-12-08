@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`themes/shadcn.css` applies.** Its light block was dropped by the browser (the comment above it closed too early), and it wrapped Shadcn's variables in `hsl()`, which is not a colour when they hold `oklch(…)` or `hsl(…)` as they do with Tailwind v4. It now reads the variables as they are. Variables that still hold bare channels (`--primary: 222 47% 11%`) have to be wrapped in `hsl()`, as Shadcn's Tailwind v4 guide describes. The text on a primary or destructive button comes from Shadcn too, the colours Shadcn does not have follow the page's `.dark` class rather than the system setting, and a page's own `u-widget` rule now wins in dark mode as well.
+- **Both theme sheets reach `uw-bar-list`, `uw-header`, `uw-status-card` and `uw-status-grid` used on their own.** They were missing from the sheets' selectors and kept the default colours.
+
 ## [0.53.0] - 2026-11-27
 
 ### Added

@@ -44,9 +44,9 @@
  * ==========================================================================
  */
 
-:where(u-widget, uw-chart, uw-citation, uw-code, uw-compose, uw-content, uw-form,
-       uw-gallery, uw-gauge, uw-kv, uw-math, uw-metric, uw-rating, uw-status,
-       uw-steps, uw-table, uw-video) {
+:where(u-widget, uw-bar-list, uw-chart, uw-citation, uw-code, uw-compose, uw-content, uw-form,
+       uw-gallery, uw-gauge, uw-header, uw-kv, uw-math, uw-metric, uw-rating, uw-status,
+       uw-status-card, uw-status-grid, uw-steps, uw-table, uw-video) {
 
   /* ── 색 역할 ── */
   --u-widget-bg:             var(--u-bg-color,          #fff);
@@ -102,9 +102,9 @@
  * 규칙을 이긴다. 하우스 시트 없이 이 파일만 실리면 폴백(150ms…)이 남아 움직임이 멈추지 않는다.
  */
 @media (prefers-reduced-motion: reduce) {
-  :where(u-widget, uw-chart, uw-citation, uw-code, uw-compose, uw-content, uw-form,
-         uw-gallery, uw-gauge, uw-kv, uw-math, uw-metric, uw-rating, uw-status,
-         uw-steps, uw-table, uw-video) {
+  :where(u-widget, uw-bar-list, uw-chart, uw-citation, uw-code, uw-compose, uw-content, uw-form,
+       uw-gallery, uw-gauge, uw-header, uw-kv, uw-math, uw-metric, uw-rating, uw-status,
+       uw-status-card, uw-status-grid, uw-steps, uw-table, uw-video) {
     --u-widget-duration-fast:   0ms;
     --u-widget-duration-slow:   0ms;
   }
