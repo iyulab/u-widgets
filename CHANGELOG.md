@@ -4,7 +4,7 @@
 
 ### Changed
 
-- **Requires `@formdown/core` and `@formdown/ui` 0.29.1.** A form field's outline can now be coloured apart from section and table lines with `--formdown-input-border-color`; unset, a form looks as before. 0.29.1 also keeps a field the author declared `disabled` disabled when it has conditions, and a focused select shows its value when the host's `choices` change.
+- **Requires `@formdown/core` and `@formdown/ui` 0.30.1.** A form field's outline can now be coloured apart from section and table lines with `--formdown-input-border-color`; unset, a form looks as before. A field the author declared `disabled` stays disabled when it has conditions, and a focused select shows its value when the host's `choices` change. A field's "other" choice now works: the text typed beside it is the field's value, and a value the field does not offer shows as "other" with the text filled in.
 
 ## [0.53.0] - 2026-11-27
 
