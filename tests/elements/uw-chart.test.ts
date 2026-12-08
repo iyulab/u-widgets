@@ -349,6 +349,21 @@ describe('uw-chart', () => {
     expect(mockDispose).toHaveBeenCalledTimes(1);
   });
 
+  it('finishes its first render where ResizeObserver is missing', async () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    try {
+      const el = createElement({
+        widget: 'chart.bar',
+        data: [{ name: 'A', value: 10 }],
+      });
+      await expect((el as unknown as { updateComplete: Promise<unknown> }).updateComplete).resolves.toBeDefined();
+      expect(mockSetOption).toHaveBeenCalled();
+      expect(() => el.remove()).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('setOption is called with second arg true (replace mode)', async () => {
     createElement({
       widget: 'chart.bar',

@@ -114,7 +114,8 @@ export class UwChart extends LitElement {
   protected firstUpdated() {
     this._container = this.shadowRoot?.querySelector('.chart-container') as HTMLDivElement | null;
     this._initChart();
-    if (this._container) {
+    // No observer (a test DOM such as jsdom): there is no layout to follow either.
+    if (this._container && typeof ResizeObserver === 'function') {
       this._resizeObserver = new ResizeObserver(() => {
         this._chart?.resize();
         if (chartLayoutKey(this._canvasSize()) !== this._layoutKey) this._updateChart();

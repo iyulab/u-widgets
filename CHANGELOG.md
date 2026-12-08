@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`uw-chart` finishes its first render where `ResizeObserver` is missing** (a test DOM such as jsdom). It was an unhandled rejection, which ends a test run as failed although every assertion passes.
+
 ## [0.53.0] - 2026-11-27
 
 ### Added
