@@ -384,7 +384,7 @@ describe('formatValue — spreadsheet number-format codes', () => {
 
   it('the shared engine, given more integer placeholders than the platform writes, shows the plain value', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { applyNumberFormat } = await import('@iyulab/components/dist/utilities/numberFormat.js');
+    const { applyNumberFormat } = await import('@iyulab/components/utilities/number-format');
     setNumberCodeReader((value, code, locale) => applyNumberFormat(value, code, locale));
     expect(formatValue(1234.5, '0'.repeat(31), 'en')).toBe('1234.5');
     expect(warn).toHaveBeenCalledTimes(1);
@@ -398,7 +398,7 @@ describe('formatValue — spreadsheet number-format codes', () => {
   });
 
   it('the shared engine writes the same text the table and sheet write for one code', async () => {
-    const { applyNumberFormat } = await import('@iyulab/components/dist/utilities/numberFormat.js');
+    const { applyNumberFormat } = await import('@iyulab/components/utilities/number-format');
     setNumberCodeReader((value, code, locale) => applyNumberFormat(value, code, locale));
     expect(formatValue(1234.5, '#,##0.00', 'en')).toBe('1,234.50');
     expect(formatValue(0.256, '0.0%', 'en')).toBe('25.6%');
