@@ -6,6 +6,7 @@ import type { UWidgetSpec, UWidgetFieldDefinition, UWidgetAction, UWidgetEvent }
 import { getLocaleStrings, type UWidgetLocaleStrings } from '../core/locale.js';
 import { themeStyles } from '../styles/tokens.js';
 import { toFormdown } from '../core/formdown.js';
+import { answeredState, actionButtonState } from '../core/answered.js';
 
 /** formdown's part of the form — `<formdown-ui>` and the core it reads with — loaded when the first form is drawn, so
  *  a page that shows no form does not carry it (it is most of what the form widget weighs). */
@@ -146,6 +147,18 @@ export class UwForm extends LitElement {
       border-color: transparent;
     }
 
+    button:disabled {
+      cursor: default;
+      opacity: 0.5;
+    }
+
+    /* An answered input (options.interactive false with options.chosen): the chosen action keeps its full ink and
+       gains a ring, the others fade — which one was the answer reads at a glance. */
+    button[aria-pressed='true']:disabled {
+      opacity: 1;
+      box-shadow: inset 0 0 0 2px var(--u-widget-text, #1a1a2e);
+    }
+
     /* ── confirm ── */
     .confirm-container {
       display: flex;
@@ -278,21 +291,24 @@ export class UwForm extends LitElement {
   }
 
   private renderActions(actions: UWidgetAction[]) {
+    const state = answeredState(this.spec);
     return html`
       <div class="actions" part="actions">
-        ${actions.map(
-          (a) => html`
+        ${actions.map((a) => {
+          const button = actionButtonState(a, state);
+          return html`
             <button
               type="button"
               data-style=${a.style ?? 'default'}
-              ?disabled=${a.disabled}
+              ?disabled=${button.disabled}
+              aria-pressed=${button.pressed ?? nothing}
               @click=${() => this._onAction(a)}
               part="action-btn"
             >
               ${a.label}
             </button>
-          `,
-        )}
+          `;
+        })}
       </div>
     `;
   }
@@ -326,8 +342,16 @@ export class UwForm extends LitElement {
     return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value) ? value.slice(0, 16) : value;
   }
 
+  /** Answered (`options.interactive: false`): the widget sends nothing. */
+  private get _answered(): boolean {
+    return !answeredState(this.spec).interactive;
+  }
+
   private _onFieldChange = (e: CustomEvent<{ fieldName: string; value: unknown }>) => {
     e.stopPropagation();
+    // TODO(upstream: @formdown/ui form-wide read-only state) — the fields still take typing until
+    // `<formdown-ui>` has a form-wide read-only state; the widget only stops telling the host.
+    if (this._answered) return;
     const { fieldName, value } = e.detail;
     this._emitChange(fieldName, this._typed(fieldName, value));
   };
@@ -345,6 +369,7 @@ export class UwForm extends LitElement {
 
   private _onPick = (e: CustomEvent<{ field: string; value: string }>) => {
     e.stopPropagation();
+    if (this._answered) return;
     const fields = this._fields;
     if (!fields) return;
     const { field: name, value: s } = e.detail;
@@ -364,6 +389,7 @@ export class UwForm extends LitElement {
 
   private _onDecline = (e: CustomEvent<{ field: string }>) => {
     e.stopPropagation();
+    if (this._answered) return;
     this._emitEvent({
       type: 'suggestion-decline',
       widget: this.spec!.widget,
@@ -373,6 +399,7 @@ export class UwForm extends LitElement {
   };
 
   private _onConfirmKeydown = (e: KeyboardEvent) => {
+    if (this._answered) return;
     if (e.key === 'Escape') {
       const cancelAction = (this.spec?.actions ?? []).find((a) => a.action === 'cancel');
       if (cancelAction) {
@@ -405,6 +432,7 @@ export class UwForm extends LitElement {
   }
 
   private async _onAction(action: UWidgetAction) {
+    if (this._answered) return;
     if (this.spec?.widget === 'form' && action.action !== 'cancel' && !formdown) {
       // Pressed before the fields have loaded: check and read them once they have, not the bare spec.
       await loadFormdown();

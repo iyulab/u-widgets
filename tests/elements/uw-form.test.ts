@@ -456,6 +456,51 @@ describe('uw-form', () => {
     });
   });
 
+  describe('answered (options.interactive: false)', () => {
+    it('a form sends nothing — not its actions, not a field typed into — and shows which action was taken', async () => {
+      const el = createElement({
+        widget: 'form',
+        fields: [{ field: 'name', type: 'text' }],
+        data: { name: 'Ada' },
+        actions: [{ label: 'Send', action: 'submit' }, { label: 'Cancel', action: 'cancel' }],
+        options: { interactive: false, chosen: 'submit' },
+      });
+      await render(el);
+      const { listener } = events(el);
+      const [send, cancel] = Array.from(el.shadowRoot!.querySelectorAll('.actions button')) as HTMLButtonElement[];
+      send.click();
+      cancel.click();
+      type(fields(el).querySelector('input[name="name"]') as HTMLInputElement, 'Bob');
+      await new Promise((r) => setTimeout(r, 0));
+      expect(listener).not.toHaveBeenCalled();
+      expect([send.disabled, cancel.disabled]).toEqual([true, true]);
+      expect([send.getAttribute('aria-pressed'), cancel.getAttribute('aria-pressed')]).toEqual(['true', 'false']);
+    });
+
+    it('a confirm sends nothing on its buttons or on Escape', async () => {
+      const el = createElement({
+        widget: 'confirm',
+        actions: [{ label: 'OK', action: 'submit' }, { label: 'Cancel', action: 'cancel' }],
+        options: { interactive: false, chosen: 'cancel' },
+      });
+      const shadow = await render(el);
+      const { listener } = events(el);
+      for (const b of Array.from(shadow.querySelectorAll('button')) as HTMLButtonElement[]) b.click();
+      shadow.querySelector('.confirm-container')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(listener).not.toHaveBeenCalled();
+      expect(Array.from(shadow.querySelectorAll('button')).map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    });
+
+    it('without chosen nothing is drawn pressed; interactive alone keeps the buttons live', async () => {
+      const answered = createElement({ widget: 'confirm', actions: [{ label: 'OK', action: 'submit' }], options: { interactive: false } });
+      const live = createElement({ widget: 'confirm', actions: [{ label: 'OK', action: 'submit' }], options: { chosen: 'submit' } });
+      const [a, l] = [(await render(answered)).querySelector('button')!, (await render(live)).querySelector('button')!];
+      expect([a.disabled, a.hasAttribute('aria-pressed')]).toEqual([true, false]);
+      expect([l.disabled, l.hasAttribute('aria-pressed')]).toEqual([false, false]);
+    });
+  });
+
   describe('confirm widget', () => {
     it('renders the description and the actions', async () => {
       const el = createElement({

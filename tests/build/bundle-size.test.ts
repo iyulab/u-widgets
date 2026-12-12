@@ -110,7 +110,9 @@ describe('bundle size budget', () => {
     // and Korean.
     // Re-baselined from 22 KB for the header's `since` field and `timeZone` option, their descriptions and names in English
     // and Korean: 22.06 KB measured.
-    expect(size).toBeLessThan(22.5 * 1024);
+    // Re-baselined from 22.5 KB for `interactive` and `chosen` on the input widgets (form · confirm · actions) — an
+    // answered input drawn again — their descriptions and names in English and Korean: 22.54 KB measured.
+    expect(size).toBeLessThan(23 * 1024);
   });
 
   it('math bundle is under 2 KB gzip', () => {

@@ -555,6 +555,21 @@ describe('u-widget', () => {
     expect(received[0].widget).toBe('actions');
   });
 
+  it('an answered actions widget sends nothing and shows the action taken as pressed', async () => {
+    const el = createElement({
+      widget: 'actions',
+      actions: [{ label: 'Yes', action: 'yes' }, { label: 'No', action: 'no' }],
+      options: { interactive: false, chosen: 'no' },
+    });
+    const shadow = await render(el);
+    const received: UWidgetEvent[] = [];
+    el.addEventListener('u-widget-event', (e) => received.push(e.detail));
+    const buttons = Array.from(shadow.querySelectorAll('.actions-widget button')) as HTMLButtonElement[];
+    for (const b of buttons) b.click();
+    expect(received).toHaveLength(0);
+    expect(buttons.map((b) => [b.disabled, b.getAttribute('aria-pressed')])).toEqual([[true, 'false'], [true, 'true']]);
+  });
+
   it('actions widget renders nothing with empty actions', async () => {
     const el = createElement({
       widget: 'actions',

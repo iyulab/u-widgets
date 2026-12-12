@@ -569,6 +569,23 @@ Uses MathML output for zero-CSS Shadow DOM rendering. Invalid LaTeX shows an err
 
 Reserved actions: `submit`, `cancel`, `navigate`. Custom strings are forwarded to the host.
 
+### An input already answered
+
+A `form`, `confirm` or `actions` widget kept in a conversation or an activity feed is drawn again from the same spec
+after the person has answered. Give it `options.interactive: false` and it takes no input: its buttons are off, Escape
+does nothing and it sends no event. `options.chosen` names the action that was taken — the `action` the host received
+in the event (`"submit"` for a submitted form) — and draws that button pressed (`aria-pressed`, read as pressed by a
+screen reader), the others faded. A `form` shows its `data` in the fields.
+
+```jsonc
+{ "widget": "confirm", "description": "Delete this item?",
+  "actions": [{ "label": "Delete", "action": "submit" }, { "label": "Cancel", "action": "cancel" }],
+  "options": { "interactive": false, "chosen": "submit" } }
+```
+
+The fields of an answered `form` still take typing for now — the form engine has no form-wide read-only state yet;
+the widget sends nothing for them.
+
 ## Events
 
 ```typescript

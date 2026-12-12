@@ -52,6 +52,7 @@ const SAMPLES: Record<string, Record<string, unknown>> = {
   gallery: { data: [{ src: 'https://example.com/a.png' }, { src: 'https://example.com/b.png' }, { src: 'https://example.com/c.png' }] },
   math: { data: { expression: 'x^2 + y^2 = z^2' } },
   actions: { actions: [{ label: 'Analyze', action: 'analyze' }, { label: 'Export', action: 'export' }] },
+  confirm: { description: 'Delete this item?', actions: [{ label: 'Delete', action: 'delete' }, { label: 'Cancel', action: 'cancel' }] },
   divider: {},
   header: { data: { text: 'Plant', time: '2026-11-06T10:00:00+09:00' } },
 };
@@ -72,13 +73,17 @@ const FOR: Record<string, Record<string, unknown[]>> = {
   gauge: { form: ['tank'] },
   list: { layout: ['tiles'] },
   kv: { layout: ['grid'] },
-  actions: { layout: ['column'] },
+  actions: { layout: ['column'], chosen: ['analyze'] },
+  confirm: { chosen: ['delete'] },
   steps: { layout: ['horizontal'] },
 };
 /** An option another option has to be on for: the pictogram's glyph is read only by `form: 'pictogram'`, a grid's columns only by `layout: 'grid'`. */
 const WITH: Record<string, Record<string, Record<string, unknown>>> = {
   'bar-list': { glyph: { form: 'pictogram' }, glyphValue: { form: 'pictogram' } },
   kv: { columns: { layout: 'grid' } },
+  // The chosen action is drawn only on an answered input.
+  actions: { chosen: { interactive: false } },
+  confirm: { chosen: { interactive: false } },
 };
 // Not compared, each for a reason that names what covers it instead.
 const SKIPPED: Record<string, string> = {

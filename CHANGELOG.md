@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- **An input already answered — `options.interactive: false` and `options.chosen` on `form`, `confirm` and `actions`.**
+  A widget kept in a conversation and drawn again from the same spec no longer takes a second answer: its buttons are
+  off, Escape does nothing and it sends no event. `chosen` names the action that was taken (the `action` the event
+  carried) and draws that button pressed — `aria-pressed`, read as pressed by a screen reader — the others faded.
+  The default is unchanged (`interactive` is true). The fields of an answered `form` still take typing until the form
+  engine has a form-wide read-only state; the widget sends nothing for them.
+
 ## [0.53.0] - 2026-11-27
 
 ### Added
