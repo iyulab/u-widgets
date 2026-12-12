@@ -417,6 +417,17 @@ describe('uw-form', () => {
       expect(of('change')[0].data).toEqual({ field: 'tags', value: ['a', 'b'] });
     });
 
+    it('an answered form takes no pick and no decline, and leaves the field as it was', async () => {
+      const el = createElement(spec({ data: { title: 'Pump 1' }, options: { interactive: false } }));
+      await render(el);
+      const { listener } = events(el);
+      (fields(el).querySelector('[part~="suggestion"]') as HTMLButtonElement).click();
+      (fields(el).querySelector('[part~="decline"]') as HTMLButtonElement).click();
+      await render(el);
+      expect(listener).not.toHaveBeenCalled();
+      expect((fields(el).querySelector('input[name="title"]') as HTMLInputElement).value).toBe('Pump 1');
+    });
+
     it('declining reports it and changes nothing', async () => {
       const el = createElement(spec());
       await render(el);

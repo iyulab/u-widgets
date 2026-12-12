@@ -468,6 +468,8 @@ export class UwForm extends LitElement {
   }
 
   private _emitEvent(detail: UWidgetEvent) {
+    // An answered input sends nothing, whichever path got here — each handler above also stops before it changes anything.
+    if (this._answered) return;
     this.dispatchEvent(
       new CustomEvent('u-widget-internal', {
         detail,
