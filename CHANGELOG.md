@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Changed — breaking
+
+- **`@iyulab/u-widgets/components` needs `@iyulab/components` 4** (optional peer `^4.0.0`). That entry imports components
+  through the named subpaths that 4.0 introduced, so 3.x no longer works with it. An app that does not import it is not
+  affected.
+
 ### Added
 
 - **An input already answered — `options.interactive: false` and `options.chosen` on `form`, `confirm` and `actions`.**
