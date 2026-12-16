@@ -8,6 +8,10 @@
   through the named subpaths that 4.0 introduced, so 3.x no longer works with it. An app that does not import it is not
   affected.
 
+### Changed
+
+- **Requires `@formdown/core` and `@formdown/ui` 0.30.1.** A form field's outline can now be coloured apart from section and table lines with `--formdown-input-border-color`; unset, a form looks as before. A field the author declared `disabled` stays disabled when it has conditions, and a focused select shows its value when the host's `choices` change. A field's "other" choice now works: the text typed beside it is the field's value, and a value the field does not offer shows as "other" with the text filled in.
+
 ### Added
 
 - **An input already answered — `options.interactive: false` and `options.chosen` on `form`, `confirm` and `actions`.**
