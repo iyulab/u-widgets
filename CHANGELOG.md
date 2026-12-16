@@ -11,6 +11,12 @@
   The default is unchanged (`interactive` is true). The fields of an answered `form` still take typing until the form
   engine has a form-wide read-only state; the widget sends nothing for them.
 
+### Fixed
+
+- **The CDN script works on a page without `echarts`.** It threw `echarts is not defined` while loading and defined no
+  element at all; every widget but `chart.*` now draws, and a chart names the missing script in the console. The README
+  shows the script order.
+
 ## [0.53.0] - 2026-11-27
 
 ### Added
