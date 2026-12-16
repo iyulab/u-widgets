@@ -583,8 +583,9 @@ screen reader), the others faded. A `form` shows its `data` in the fields.
   "options": { "interactive": false, "chosen": "submit" } }
 ```
 
-The fields of an answered `form` still take typing for now — the form engine has no form-wide read-only state yet;
-the widget sends nothing for them.
+The fields of an answered `form` take no change either. They keep their focus and are read out with their values: a
+field one types into as read-only, a choice (checkbox, radio group, select) as unavailable. The host can still change
+what they show through `data`.
 
 ## Events
 

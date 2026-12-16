@@ -265,6 +265,7 @@ export class UwForm extends LitElement {
           body-html="escape"
           .content=${this._content}
           .fieldStates=${this.spec!.fieldStates ?? {}}
+          .readonly=${this._answered}
           .messages=${messagesOf(this._locale)}
           @formdown-change=${this._onFieldChange}
           @formdown-data-update=${this._stop}
@@ -349,8 +350,6 @@ export class UwForm extends LitElement {
 
   private _onFieldChange = (e: CustomEvent<{ fieldName: string; value: unknown }>) => {
     e.stopPropagation();
-    // TODO(upstream: @formdown/ui form-wide read-only state) — the fields still take typing until
-    // `<formdown-ui>` has a form-wide read-only state; the widget only stops telling the host.
     if (this._answered) return;
     const { fieldName, value } = e.detail;
     this._emitChange(fieldName, this._typed(fieldName, value));

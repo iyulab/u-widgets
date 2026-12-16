@@ -10,7 +10,7 @@
 
 ### Changed
 
-- **Requires `@formdown/core` and `@formdown/ui` 0.30.1.** A form field's outline can now be coloured apart from section and table lines with `--formdown-input-border-color`; unset, a form looks as before. A field the author declared `disabled` stays disabled when it has conditions, and a focused select shows its value when the host's `choices` change. A field's "other" choice now works: the text typed beside it is the field's value, and a value the field does not offer shows as "other" with the text filled in.
+- **Requires `@formdown/core` and `@formdown/ui` 0.31.0.** A form field's outline can now be coloured apart from section and table lines with `--formdown-input-border-color`; unset, a form looks as before. A field the author declared `disabled` stays disabled when it has conditions, and a focused select shows its value when the host's `choices` change. A field's "other" choice now works: the text typed beside it is the field's value, and a value the field does not offer shows as "other" with the text filled in.
 
 ### Added
 
@@ -18,8 +18,8 @@
   A widget kept in a conversation and drawn again from the same spec no longer takes a second answer: its buttons are
   off, Escape does nothing and it sends no event. `chosen` names the action that was taken (the `action` the event
   carried) and draws that button pressed — `aria-pressed`, read as pressed by a screen reader — the others faded.
-  The default is unchanged (`interactive` is true). The fields of an answered `form` still take typing until the form
-  engine has a form-wide read-only state; the widget sends nothing for them.
+  The default is unchanged (`interactive` is true). The fields of an answered `form` show their values and take no
+  change: they keep their focus and are read out, a field one types into as read-only, a choice as unavailable.
 
 ### Fixed
 
