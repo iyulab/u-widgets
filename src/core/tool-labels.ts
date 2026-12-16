@@ -111,6 +111,7 @@ const EN: ToolLabels = {
     wrap: 'Wrap lines',
     numbered: 'Numbered',
     interactive: 'Interactive',
+    chosen: 'Chosen action',
     sortable: 'Sortable',
     sort: 'Order',
     icon: 'Icon',
@@ -189,6 +190,9 @@ const EN: ToolLabels = {
     rating: { max: 'Icons' },
     divider: { label: 'Text' },
     table: { interactive: 'Rows can be picked' },
+    form: { interactive: 'Takes input' },
+    confirm: { interactive: 'Takes input' },
+    actions: { interactive: 'Takes input' },
   },
   widgetDataFields: {
     header: { level: 'Heading level' },

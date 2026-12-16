@@ -9,6 +9,7 @@ import { widgetEntry, type WidgetEntry } from '../core/entries.js';
 import { resolveLocale, onLocaleChange, getLocaleRevision, getLocaleStrings, formatTemplate, splitTemplate } from '../core/locale.js';
 import { themeStyles } from '../styles/tokens.js';
 import { normalizeFrame } from '../core/frame.js';
+import { answeredState, actionButtonState } from '../core/answered.js';
 import { isTone, toneStyles } from '../core/tone.js';
 import { frameStyles } from '../styles/frames.js';
 import { trackShadowWidget, untrackShadowWidget } from '../theme-sync.js';
@@ -161,6 +162,12 @@ export class UWidget extends LitElement {
       [part="action-btn"]:disabled {
         opacity: 0.5;
         cursor: default;
+      }
+
+      /* An answered actions widget (options.interactive false with options.chosen): the chosen one keeps its ink. */
+      [part="action-btn"][aria-pressed='true']:disabled {
+        opacity: 1;
+        box-shadow: inset 0 0 0 2px var(--u-widget-text, #1a1a2e);
       }
 
       /* ── widget title ── */
@@ -491,17 +498,22 @@ export class UWidget extends LitElement {
 
     const options = (spec.options ?? {}) as Record<string, unknown>;
     const layout = String(options.layout ?? 'wrap');
+    const state = answeredState(spec);
 
     return html`
       <div class="actions-widget" data-layout=${layout} part="actions" role="group" aria-label=${spec.title ?? this._strings.actions}>
-        ${actions.map((a) => html`
+        ${actions.map((a) => {
+          const button = actionButtonState(a, state);
+          return html`
           <button
             data-style=${a.style ?? 'default'}
-            ?disabled=${a.disabled}
+            ?disabled=${button.disabled}
+            aria-pressed=${button.pressed ?? nothing}
             @click=${() => this._dispatchAction(spec, a)}
             part="action-btn"
           >${a.label}</button>
-        `)}
+        `;
+        })}
       </div>
     `;
   }
