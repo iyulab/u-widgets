@@ -70,7 +70,7 @@ describe('u-widgets runtime locale switch', () => {
 
 describe('components bridge (@iyulab/u-widgets/components)', () => {
   it('Locale.set() moves the u-widgets default locale', async () => {
-    const { Locale } = await import('@iyulab/components/dist/utilities/Locale.js');
+    const { Locale } = await import('@iyulab/components/utilities/locale');
     await import('../../src/components.js');
     Locale.set('en');
     expect(getEffectiveLocale()).toBe('en');

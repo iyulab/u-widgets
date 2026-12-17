@@ -1,6 +1,9 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'path';
 
+/** The page's `echarts`, or nothing — naming the bare global throws on a page without it, before any widget is defined. */
+const ECHARTS = '(globalThis.echarts||{})';
+
 /**
  * CDN build: IIFE bundle for <script> tag usage.
  * Bundles lit, `@formdown/core` and all widgets. Only echarts remains external.
@@ -21,11 +24,11 @@ export default defineConfig({
       external: ['echarts', /^echarts\//],
       output: {
         globals: {
-          'echarts': 'echarts',
-          'echarts/core': 'echarts',
-          'echarts/charts': 'echarts',
-          'echarts/components': 'echarts',
-          'echarts/renderers': 'echarts',
+          'echarts': ECHARTS,
+          'echarts/core': ECHARTS,
+          'echarts/charts': ECHARTS,
+          'echarts/components': ECHARTS,
+          'echarts/renderers': ECHARTS,
         },
       },
       treeshake: false,

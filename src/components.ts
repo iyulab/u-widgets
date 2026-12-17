@@ -29,13 +29,13 @@
  * ```
  */
 
-import '@iyulab/components/dist/components/date-picker/UDatePicker.js';
-import { Locale } from '@iyulab/components/dist/utilities/Locale.js';
+import '@iyulab/components/date-picker';
+import { Locale } from '@iyulab/components/utilities/locale';
 import { getDefaultExtensionManager, type Field } from '@formdown/core';
-import { applyNumberFormat } from '@iyulab/components/dist/utilities/numberFormat.js';
+import { applyNumberFormat } from '@iyulab/components/utilities/number-format';
 import { setNumberCodeReader } from './core/format.js';
 import { setSearchMatcher } from './core/search.js';
-import { compareText as componentsCompareText } from '@iyulab/components/dist/utilities/collation.js';
+import { compareText as componentsCompareText } from '@iyulab/components/utilities/collation';
 import { setTextComparer } from './core/compare.js';
 import { setDefaultLocale } from './core/locale.js';
 
