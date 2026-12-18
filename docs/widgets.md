@@ -587,6 +587,10 @@ The fields of an answered `form` take no change either. They keep their focus an
 field one types into as read-only, a choice (checkbox, radio group, select) as unavailable. The host can still change
 what they show through `data`.
 
+A choice is made unavailable with `aria-disabled` and by ignoring its input, not with the DOM `disabled` attribute — so it
+stays in the tab order and a screen reader still reads its value. Do not look for `:disabled` or `[disabled]` to tell
+an answered form apart; read `options.interactive`.
+
 ## Events
 
 ```typescript
