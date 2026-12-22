@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-22
+
 ### Changed — breaking
 
 - **`@iyulab/u-widgets/components` needs `@iyulab/components` 4** (optional peer `^4.0.0`). That entry imports components
