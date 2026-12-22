@@ -24,6 +24,7 @@
 
 ### Fixed
 
+- **`uw-chart` finishes its first render where `ResizeObserver` is missing** (a test DOM such as jsdom). It was an unhandled rejection, which ends a test run as failed although every assertion passes.
 - **The CDN script works on a page without `echarts`.** It threw `echarts is not defined` while loading and defined no
   element at all; every widget but `chart.*` now draws, and a chart names the missing script in the console. The README
   shows the script order.
