@@ -97,8 +97,14 @@ widgetEntry('metric');          // undefined — the core entry renders it
 ### CDN
 
 ```html
+<!-- only for `chart.*` widgets, and before the next line -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@6/dist/echarts.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@iyulab/u-widgets/dist/u-widgets.global.js"></script>
+
+<u-widget spec='{"widget":"metric","data":{"value":42}}'></u-widget>
 ```
+
+Without the first script every other widget draws; a `chart.*` widget stays empty and says so in the console.
 
 ## Widget Types
 

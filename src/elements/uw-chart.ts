@@ -43,7 +43,8 @@ echartsUse([
 ]);
 
 function echartsUse(modules: unknown[]): void {
-  echarts.use(modules.filter(Boolean) as Parameters<typeof echarts.use>[0]);
+  // Without that global there is nothing to install into; the other widgets of the script still draw.
+  echarts.use?.(modules.filter(Boolean) as Parameters<typeof echarts.use>[0]);
 }
 
 /**
@@ -131,6 +132,11 @@ export class UwChart extends LitElement {
 
   private _initChart() {
     if (!this._container || !this.spec) return;
+
+    if (!('init' in echarts)) {
+      console.warn('[@iyulab/u-widgets] uw-chart: ECharts is not on the page — load the echarts script before u-widgets.global.js.');
+      return;
+    }
 
     try {
       this._chart = echarts.init(this._container);

@@ -569,6 +569,28 @@ Uses MathML output for zero-CSS Shadow DOM rendering. Invalid LaTeX shows an err
 
 Reserved actions: `submit`, `cancel`, `navigate`. Custom strings are forwarded to the host.
 
+### An input already answered
+
+A `form`, `confirm` or `actions` widget kept in a conversation or an activity feed is drawn again from the same spec
+after the person has answered. Give it `options.interactive: false` and it takes no input: its buttons are off, Escape
+does nothing and it sends no event. `options.chosen` names the action that was taken — the `action` the host received
+in the event (`"submit"` for a submitted form) — and draws that button pressed (`aria-pressed`, read as pressed by a
+screen reader), the others faded. A `form` shows its `data` in the fields.
+
+```jsonc
+{ "widget": "confirm", "description": "Delete this item?",
+  "actions": [{ "label": "Delete", "action": "submit" }, { "label": "Cancel", "action": "cancel" }],
+  "options": { "interactive": false, "chosen": "submit" } }
+```
+
+The fields of an answered `form` take no change either. They keep their focus and are read out with their values: a
+field one types into as read-only, a choice (checkbox, radio group, select) as unavailable. The host can still change
+what they show through `data`.
+
+A choice is made unavailable with `aria-disabled` and by ignoring its input, not with the DOM `disabled` attribute — so it
+stays in the tab order and a screen reader still reads its value. Do not look for `:disabled` or `[disabled]` to tell
+an answered form apart; read `options.interactive`.
+
 ## Events
 
 ```typescript

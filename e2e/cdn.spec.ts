@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
  * (It threw while loading, "reading 'install'", and every chart stayed a "module not loaded" notice.)
  */
 const root = fileURLToPath(new URL('..', import.meta.url));
-/** An installed package's folder, wherever the install put it — this one's `node_modules` or a workspace root's. */
+// Found the way Node finds it: an install may place a dependency above this package.
 const require = createRequire(import.meta.url);
 const packageDir = (name: string) => dirname(require.resolve(`${name}/package.json`));
 let out = '';

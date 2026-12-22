@@ -91,6 +91,7 @@ export const toolLabelsKo: ToolLabels = {
     wrap: '줄 바꿈',
     numbered: '번호 표시',
     interactive: '직접 입력',
+    chosen: '고른 동작',
     sortable: '정렬',
     sort: '순서',
     icon: '아이콘',
@@ -169,6 +170,9 @@ export const toolLabelsKo: ToolLabels = {
     rating: { max: '아이콘 수' },
     divider: { label: '텍스트' },
     table: { interactive: '조작 가능' },
+    form: { interactive: '입력 받음' },
+    confirm: { interactive: '입력 받음' },
+    actions: { interactive: '입력 받음' },
   },
   widgetDataFields: {
     header: { level: '제목 수준' },

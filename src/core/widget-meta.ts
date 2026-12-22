@@ -163,6 +163,7 @@ export const OPTION_DOCS: Readonly<Record<string, string>> = {
   numbered: 'Show numbered badges (default true)',
   // rating
   interactive: 'Allow user input (default false)',
+  chosen: 'The action taken (its `action`), drawn pressed when `interactive` is false',
   sortable: 'Sort by a column when its header is clicked (default true)',
   sort: 'Order the rows by value before `maxItems` cuts them: "desc" largest first, "asc" smallest first (default: the order the data came in)',
   icon: 'Icon type (star, heart, thumb)',
@@ -282,6 +283,7 @@ export const OPTION_TYPES: Readonly<Record<string, OptionTypeInfo>> = {
   wrap: { type: 'boolean', default: false },
   numbered: { type: 'boolean', default: true },
   interactive: { type: 'boolean', default: false },
+  chosen: { type: 'string' },
   sortable: { type: 'boolean', default: true },
   sort: choice(['asc', 'desc']),
   icon: choice(['star', 'heart', 'thumb'], 'star'),
@@ -307,10 +309,15 @@ export const OPTION_TYPES: Readonly<Record<string, OptionTypeInfo>> = {
   face: choice(['plain', 'pill'], 'plain'),
 };
 
+/** `interactive` on an input widget: false draws it answered — kept in a conversation and drawn again. */
+const ANSWERED_DESC = 'Takes input (default true); false draws it answered — nothing changes or sends, `chosen` is drawn pressed';
+
 /** Where an option's type, choices, default or meaning differ for one widget. */
 const WIDGET_OPTION_OVERRIDES: Readonly<Record<string, Readonly<Record<string, Partial<OptionTypeInfo> & { desc?: string }>>>> = {
   gauge: { min: { default: 0 }, max: { default: 100 }, form: { ...choice(['arc', 'vertical', 'tank', 'thermometer'], 'arc'), desc: 'How the reading is drawn: an arc (default), or a level rising in a column, a tank or a thermometer' } },
   progress: { min: { default: 0 }, max: { default: 100 } },
+  form: { interactive: { default: true, desc: ANSWERED_DESC } },
+  confirm: { interactive: { default: true, desc: ANSWERED_DESC } },
   table: {
     interactive: { default: true, desc: 'Search, sorting, pages and picking a row — false for a table only to be looked at (a wall, a board)' },
     maxItems: { desc: 'Show at most this many rows (when not paged), then a line saying how many more' },
@@ -323,7 +330,7 @@ const WIDGET_OPTION_OVERRIDES: Readonly<Record<string, Readonly<Record<string, P
   kv: { layout: choice(['vertical', 'horizontal', 'grid'], 'vertical'), columns: { default: 2, desc: 'Number of grid columns (grid layout)' } },
   steps: { layout: choice(['vertical', 'horizontal'], 'vertical') },
   list: { layout: choice(['list', 'tiles'], 'list') },
-  actions: { layout: choice(['wrap', 'column'], 'wrap') },
+  actions: { layout: choice(['wrap', 'column'], 'wrap'), interactive: { default: true, desc: ANSWERED_DESC } },
   divider: { label: { desc: 'Text on the line' } },
 };
 
@@ -412,8 +419,8 @@ export const WIDGET_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   'bar-list': ['max', 'form', 'glyph', 'glyphValue', 'maxItems', 'sort', 'compact'],
   'table': ['pageSize', 'compact', 'searchable', 'sortable', 'interactive', 'maxItems', 'header'],
   'list': ['compact', 'layout', 'maxItems'],
-  'form': ['locale'],
-  'confirm': [],
+  'form': ['locale', 'interactive', 'chosen'],
+  'confirm': ['interactive', 'chosen'],
   'markdown': [],
   'image': [],
   'callout': ['live'],
@@ -430,7 +437,7 @@ export const WIDGET_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   'video': ['autoplay', 'controls', 'loop', 'muted'],
   'gallery': ['columns', 'aspectRatio'],
   'math': ['displayMode'],
-  'actions': ['layout'],
+  'actions': ['layout', 'interactive', 'chosen'],
   'divider': ['label', 'spacing'],
   'header': ['timeZone'],
 };
