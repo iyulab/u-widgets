@@ -450,9 +450,9 @@ describe('uw-gauge — forms, band, marks and tone', () => {
     const arc = await gauge({ marks: [{ at: 90, label: 'Trip' }, { at: 10 }, { label: 'no place' }] });
     expect(arc.querySelectorAll('[part="mark"]')).toHaveLength(2);
     expect([...arc.querySelectorAll('.gauge-mark')].map(t => t.textContent)).toEqual(['Trip']);
-    expect(arc.querySelector('svg')?.getAttribute('viewBox')).toBe('-18 -14 236 209');
+    expect(arc.querySelector('svg')?.getAttribute('viewBox')).toBe('-18 -14 236 182');
     const plain = await gauge({});
-    expect(plain.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 200 195');
+    expect(plain.querySelector('svg')?.getAttribute('viewBox')).toBe('0 6 200 146');
     const tank = await gauge({ form: 'tank', marks: [{ at: 80, label: 'High' }] });
     expect(tank.querySelector('.gauge-mark')?.textContent).toBe('High');
   });

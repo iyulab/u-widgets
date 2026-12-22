@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **An arc gauge opens at its foot.** The arc was drawn a quarter turn round: the scale began at the lower right and its opening faced right, so a reading's place on the arc did not read as low or high. It now runs from the lower left over the top to the lower right, and takes less height for the same width.
+
 ## [0.54.0] - 2026-12-22
 
 ### Changed — breaking

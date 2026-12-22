@@ -119,7 +119,7 @@ export class UwGauge extends LitElement {
       overflow-y: auto;
     }
 
-    /* width/height 속성(200×195)이 고유 크기·비율을 준다. 가로는 max-width 로, 세로는 flex 축소로
+    /* width/height 속성(200×146)이 고유 크기·비율을 준다. 가로는 max-width 로, 세로는 flex 축소로
        제약을 받는다 — 퍼센트 max-height 는 호스트가 max-height 만 줬을 때 확정되지 않아 걸리지
        않았고(실측: 156px 그대로 56px 스크롤), flex 축소는 두 경우 모두 컨테이너의 실제 높이를
        따른다. 줄어든 상자 안에서 preserveAspectRatio(meet)가 비율을 지킨다. */
@@ -328,7 +328,8 @@ export class UwGauge extends LitElement {
     marks: { at: number; label: string }[],
   ) {
     const cx = 100, cy = 100, r = 80;
-    const startAngle = 150;
+    // Clockwise from the top: up from the lower left, over, and down to the lower right — the opening at the foot.
+    const startAngle = 240;
     const totalAngle = 240;
     const angle = (f: number) => startAngle + totalAngle * f;
 
@@ -366,7 +367,7 @@ export class UwGauge extends LitElement {
         : nothing}`;
     });
     // Mark labels sit outside the arc — the drawing widens to hold them.
-    const box = marks.some(m => m.label) ? { x: -18, y: -14, w: 236, h: 209 } : { x: 0, y: 0, w: 200, h: 195 };
+    const box = marks.some(m => m.label) ? { x: -18, y: -14, w: 236, h: 182 } : { x: 0, y: 6, w: 200, h: 146 };
 
     return html`
         <svg class="gauge-svg" width=${box.w} height=${box.h} viewBox="${box.x} ${box.y} ${box.w} ${box.h}" role="presentation" aria-hidden="true">

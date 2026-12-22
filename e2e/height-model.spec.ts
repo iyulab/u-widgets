@@ -218,7 +218,7 @@ test.describe('크기 계약 — 호스트 제약이 내부에 닿는다', () =>
     /* ⚠데모의 compose spec 은 layout:'grid' 라 렌더 루트가 layout-grid 다 — 처음에 layout-stack
        을 골랐더니 대상을 못 찾아 inner 가 null 로 왔고, 위에 넣은 «공허하면 빨개진다» 선행
        단언이 정확히 그것을 잡았다(위젯 결함이 아니라 케이스 정의 오류였다). */
-    ['compose', '.layout-grid', 1, 120],     // 자연 192
+    ['compose', '.layout-grid', 1, 90],      // 자연 117 — 계기가 높이를 정한다
   ];
 
   for (const [widget, sel, repeat, limit] of ROOTS) {
