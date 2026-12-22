@@ -84,6 +84,12 @@ function normalizePolarity(value: unknown): Polarity | undefined {
   return undefined;
 }
 
+/** The direction a change's sign says. */
+function directionOf(change: unknown): MetricData['trend'] {
+  const n = change == null || change === '' ? NaN : Number(change);
+  return Number.isNaN(n) ? undefined : n > 0 ? 'up' : n < 0 ? 'down' : 'flat';
+}
+
 /**
  * Whether the change is good news. Direction (`trend`) and judgement are separate: a defect rate going up is bad.
  * `neutral` shows the direction without judging it; no polarity keeps the old reading (up is good).
@@ -114,8 +120,10 @@ function toMetricData(
     prefix: data.prefix as string | undefined,
     suffix: data.suffix as string | undefined,
     change: data.change as number | undefined,
-    trend: data.trend as MetricData['trend'],
-    polarity: normalizePolarity(data.polarity),
+    // A change says its own direction by its sign; `trend` is for a source that decides it (a move too small to count).
+    trend: (data.trend as MetricData['trend']) ?? directionOf(data.change),
+    // Whether that direction is good is not in the sign: with neither word given, it is shown without a judgement.
+    polarity: normalizePolarity(data.polarity) ?? (data.trend == null ? 'neutral' : undefined),
     changeUnit: typeof data.changeUnit === 'string' ? data.changeUnit : undefined,
     target:
       typeof data.target === 'number' || (typeof data.target === 'string' && data.target !== '')

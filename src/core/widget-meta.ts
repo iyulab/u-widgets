@@ -142,6 +142,7 @@ export const OPTION_DOCS: Readonly<Record<string, string>> = {
   grid: 'Show/hide grid lines',
   animate: 'Enable/disable animation',
   showLabel: 'Show/hide data labels',
+  lastValue: 'Mark the newest point of each line and write its value over it (line/area)',
   xFormat: 'X-axis label format, as a value format is written — number:1, compact, currency:KRW, percent, date, time',
   yFormat: 'Y-axis label format, as a value format is written — number:1, compact, currency:KRW, percent, date, time',
   valueAxisZero: 'Value axis reaches zero (default); false spans the data — for values far from zero (bar/line/area)',
@@ -183,14 +184,14 @@ export const OPTION_DOCS: Readonly<Record<string, string>> = {
   spacing: 'Spacing size (small, default, large)',
   cell: 'Cell shape: square (label inside), chip (a wider pill) or dot (the tone alone)',
   counts: 'Add a key: how many cells are in each tone',
-  form: 'How each value is drawn: bar (default) or pictogram (a row of glyphs)',
+  form: 'How each value is drawn: bar (default), segments (a bar cut into twenty) or pictogram (a row of glyphs)',
   glyph: 'The glyph a pictogram repeats (default ●)',
   glyphValue: 'How much one glyph stands for (default 1)',
   face: 'How each item is drawn: plain (default) or pill (a rounded fill of its tone around the mark and words)',
   maxItems: 'Show at most this many rows, then a line saying how many more',
   overflow: 'What a box too small does with the rest: clip (default), fade or scroll',
   live: 'Whether the box is announced to assistive technology as it appears: auto (default; warn and alarm assertively, the other tones politely) or off (for content already written — a saved report, an earlier conversation)',
-  frame: 'Draw inside a frame: card, flat, glow, plate, ticket, postage, tape, bevel, well, block or double — or none, for no frame and none of its padding (compose: each child)',
+  frame: 'Draw inside a frame: card, glass, flat, glow, plate, ticket, postage, tape, bevel, well, block or double — or none, for no frame and none of its padding (compose: each child)',
 };
 
 /**
@@ -267,6 +268,7 @@ export const OPTION_TYPES: Readonly<Record<string, OptionTypeInfo>> = {
   grid: { type: 'boolean', default: true },
   animate: { type: 'boolean', default: true },
   showLabel: { type: 'boolean' },
+  lastValue: { type: 'boolean', default: false },
   xFormat: { type: 'string' },
   yFormat: { type: 'string' },
   valueAxisZero: { type: 'boolean', default: true },
@@ -303,7 +305,7 @@ export const OPTION_TYPES: Readonly<Record<string, OptionTypeInfo>> = {
   maxItems: { type: 'number' },
   cell: choice(['square', 'chip', 'dot'], 'square'),
   counts: { type: 'boolean', default: false },
-  form: choice(['bar', 'pictogram'], 'bar'),
+  form: choice(['bar', 'segments', 'pictogram'], 'bar'),
   glyph: { type: 'string' },
   glyphValue: { type: 'number', default: 1 },
   face: choice(['plain', 'pill'], 'plain'),
@@ -314,7 +316,7 @@ const ANSWERED_DESC = 'Takes input (default true); false draws it answered — n
 
 /** Where an option's type, choices, default or meaning differ for one widget. */
 const WIDGET_OPTION_OVERRIDES: Readonly<Record<string, Readonly<Record<string, Partial<OptionTypeInfo> & { desc?: string }>>>> = {
-  gauge: { min: { default: 0 }, max: { default: 100 }, form: { ...choice(['arc', 'vertical', 'tank', 'thermometer'], 'arc'), desc: 'How the reading is drawn: an arc (default), or a level rising in a column, a tank or a thermometer' } },
+  gauge: { min: { default: 0 }, max: { default: 100 }, form: { ...choice(['arc', 'segments', 'vertical', 'tank', 'thermometer'], 'arc'), desc: 'How the reading is drawn: an arc (default), an arc of segments, or a level rising in a column, a tank or a thermometer' } },
   progress: { min: { default: 0 }, max: { default: 100 } },
   form: { interactive: { default: true, desc: ANSWERED_DESC } },
   confirm: { interactive: { default: true, desc: ANSWERED_DESC } },
@@ -400,8 +402,8 @@ function withNamesAndEnums(fields: Record<string, readonly Omit<DataFieldInfo, '
 /** Relevant option keys per widget type. Only lists keys from OPTION_DOCS. */
 export const WIDGET_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   'chart.bar': ['stack', 'horizontal', 'histogram', 'colors', 'series', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'unit', 'valueAxisZero', 'legend', 'grid', 'animate', 'showLabel', 'echarts'],
-  'chart.line': ['smooth', 'stack', 'step', 'colors', 'series', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'unit', 'valueAxisZero', 'xAxisType', 'legend', 'grid', 'animate', 'showLabel', 'echarts'],
-  'chart.area': ['smooth', 'stack', 'colors', 'series', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'unit', 'valueAxisZero', 'xAxisType', 'legend', 'grid', 'animate', 'showLabel', 'echarts'],
+  'chart.line': ['smooth', 'stack', 'step', 'colors', 'series', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'unit', 'valueAxisZero', 'xAxisType', 'legend', 'grid', 'animate', 'showLabel', 'lastValue', 'echarts'],
+  'chart.area': ['smooth', 'stack', 'colors', 'series', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'unit', 'valueAxisZero', 'xAxisType', 'legend', 'grid', 'animate', 'showLabel', 'lastValue', 'echarts'],
   'chart.pie': ['donut', 'colors', 'legend', 'animate', 'showLabel', 'echarts'],
   'chart.scatter': ['colors', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'legend', 'grid', 'animate', 'echarts'],
   'chart.radar': ['colors', 'legend', 'animate', 'showLabel', 'echarts'],
@@ -460,7 +462,7 @@ export const WIDGET_DATA_FIELDS: Readonly<Record<string, readonly DataFieldInfo[
     { key: 'target', type: 'number | string', desc: 'Comparison value, formatted like the value' },
     { key: 'icon', type: 'string', desc: 'Emoji or short text icon' },
     { key: 'note', type: 'string', desc: 'A line under the value' },
-    { key: 'meter', type: '{ value, min?, max?, unit?, format?, tone?, form?, target? }', desc: 'A value against its range, as a bar or a ring (form: "ring"; min 0, max 100 unless given); target marks the bar' },
+    { key: 'meter', type: '{ value, min?, max?, unit?, format?, tone?, form?, target? }', desc: 'A value against its range, as a bar, a segmented bar or a ring (form: "segments" or "ring"; min 0, max 100 unless given); target marks the bar' },
     { key: 'sparkline', type: 'number[]', desc: 'Recent values, oldest first, drawn as a small line under the value' },
     { key: 'tone', type: '"ok" | "info" | "watch" | "warn" | "alarm" | "off" | "idle" | "accent" | "past" | "now" | "next"', desc: 'State tone of the value' },
     { key: 'emphasis', type: '"invert" | "hatch" | "stamp" | "blink" | "strike"', desc: 'A second channel besides colour' },
@@ -478,7 +480,7 @@ export const WIDGET_DATA_FIELDS: Readonly<Record<string, readonly DataFieldInfo[
     { key: 'target', type: 'number | string', desc: 'Comparison value, formatted like the value' },
     { key: 'icon', type: 'string', desc: 'Emoji or short text icon' },
     { key: 'note', type: 'string', desc: 'A line under the value' },
-    { key: 'meter', type: '{ value, min?, max?, unit?, format?, tone?, form?, target? }', desc: 'A value against its range, as a bar or a ring (form: "ring"; min 0, max 100 unless given); target marks the bar' },
+    { key: 'meter', type: '{ value, min?, max?, unit?, format?, tone?, form?, target? }', desc: 'A value against its range, as a bar, a segmented bar or a ring (form: "segments" or "ring"; min 0, max 100 unless given); target marks the bar' },
     { key: 'sparkline', type: 'number[]', desc: 'Recent values, oldest first, drawn as a small line under the value' },
     { key: 'tone', type: '"ok" | "info" | "watch" | "warn" | "alarm" | "off" | "idle" | "accent" | "past" | "now" | "next"', desc: 'State tone of the value' },
     { key: 'emphasis', type: '"invert" | "hatch" | "stamp" | "blink" | "strike"', desc: 'A second channel besides colour' },
@@ -579,7 +581,7 @@ export const WIDGET_DATA_FIELDS: Readonly<Record<string, readonly DataFieldInfo[
     { key: 'glyph', type: 'string', desc: 'The badge\'s mark (default: the tone\'s — ✓ ▲ ✕ …)' },
     { key: 'emphasis', type: '"invert" | "hatch" | "stamp" | "blink" | "strike"', desc: 'A second channel besides colour (stamp: the badge as a stamp)' },
     { key: 'readings', type: 'Array<{ label, value, unit?, format?, tone? }>', desc: 'A few label · value pairs' },
-    { key: 'meter', type: '{ value, min?, max?, unit?, format?, tone?, form?, target? }', desc: 'A value against its range, as a bar or a ring (form: "ring"; min 0, max 100 unless given); target marks the bar' },
+    { key: 'meter', type: '{ value, min?, max?, unit?, format?, tone?, form?, target? }', desc: 'A value against its range, as a bar, a segmented bar or a ring (form: "segments" or "ring"; min 0, max 100 unless given); target marks the bar' },
     { key: 'image', type: 'string', desc: 'The card\'s picture: a URL or an inline image (data:image/…)' },
     { key: 'icon', type: 'string', desc: 'A short text or emoji as the picture, when there is no image' },
     { key: 'note', type: 'string', desc: 'A line at the foot' },

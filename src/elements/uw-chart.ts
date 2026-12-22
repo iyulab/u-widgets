@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
-import { toEChartsOption, chartLayoutKey, type ChartSize } from '../renderers/echarts-adapter.js';
+import { toEChartsOption, chartLayoutKey, fadeAreas, type ChartSize } from '../renderers/echarts-adapter.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
 
@@ -208,6 +208,7 @@ export class UwChart extends LitElement {
 
     // Inject text/axis/grid theme from CSS variables
     this._applyThemeStyle(option);
+    fadeAreas(option, (color, alpha) => echarts.color.modifyAlpha(color, alpha) as string | undefined);
 
     this._chart.setOption(option, true);
   }
@@ -258,9 +259,12 @@ export class UwChart extends LitElement {
     if (option.xAxis) option.xAxis = mergeAxisTheme(option.xAxis);
     if (option.yAxis) option.yAxis = mergeAxisTheme(option.yAxis);
 
+    // The last values' words are read as text — in the text colour.
     // Reference lines' labels — in the secondary text colour unless a line gives its own (a data item's label wins).
     const series = Array.isArray(option.series) ? (option.series as Record<string, unknown>[]) : [];
     for (const s of series) {
+      const mark = s.markPoint as { label?: Record<string, unknown> } | undefined;
+      if (mark?.label) s.markPoint = { ...mark, label: { color: textColor, ...(label ? { fontSize: label } : {}), ...mark.label } };
       const markLine = s.markLine as Record<string, unknown> | undefined;
       if (!markLine) continue;
       s.markLine = { ...markLine, label: { color: secondaryColor || textColor, ...(markLine.label as Record<string, unknown> ?? {}) } };

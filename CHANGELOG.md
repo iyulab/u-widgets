@@ -2,9 +2,21 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`options.lastValue` on `chart.line` and `chart.area`** — a dot on each line's newest point with its value written over it, in the value format and unit.
+- **`segments`, one word for an instrument's cut scale** — `options.form: "segments"` on `gauge` (an arc of segments) and `bar-list`, and `form: "segments"` on a `meter` (`metric`, `stat-group`, `status-card`). A bar lights whole segments of twenty: any amount lights one, only a full scale lights all.
+- **`options.frame: "glass"`** — a see-through pane that blurs what is under it, for a widget over a drawing or a picture. A reader who asks for less transparency gets the paper whole.
+
 ### Fixed
 
 - **An arc gauge opens at its foot.** The arc was drawn a quarter turn round: the scale began at the lower right and its opening faced right, so a reading's place on the arc did not read as low or high. It now runs from the lower left over the top to the lower right, and takes less height for the same width.
+
+### Changed
+
+- **A `change` without a `trend` shows the direction of its sign** — an arrow, and with a `polarity` the good or bad colour. It was drawn grey, with no arrow; without a `polarity` it stays grey.
+- **An area chart's fill fades from its line to the baseline** instead of a nearly solid block, so the line and the grid under it stay readable. Stacked areas, areas with values below zero and a chart that gives its own `echarts.series[].areaStyle` are drawn as before.
+- **A line of more than sixteen points draws no dot on each point.** Hovering still shows the point. A series that names a `symbol`, a chart with `conditionalStyles` and a line with a point alone between gaps keep their dots.
 
 ## [0.54.0] - 2026-12-22
 

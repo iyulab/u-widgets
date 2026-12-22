@@ -20,8 +20,8 @@ interface GaugeMark {
   label?: string;
 }
 
-/** How the reading is drawn: an arc, or a level that rises — a column, a tank, a thermometer. */
-const GAUGE_FORMS = ['arc', 'vertical', 'tank', 'thermometer'] as const;
+/** How the reading is drawn: an arc, an arc of segments, or a level that rises — a column, a tank, a thermometer. */
+const GAUGE_FORMS = ['arc', 'segments', 'vertical', 'tank', 'thermometer'] as const;
 type GaugeForm = (typeof GAUGE_FORMS)[number];
 
 interface GaugeOptions {
@@ -60,6 +60,9 @@ function resolveColor(color: string): string {
   return COLOR_MAP[color] ?? color;
 }
 
+/** How many steps a segmented arc has — a line at each, both ends included. */
+const ARC_STEPS = 40;
+
 /** Width (viewBox units) the centre text may take — the inner span of the arc. */
 const CENTER_TEXT_WIDTH = 130;
 
@@ -89,7 +92,7 @@ function describeArc(cx: number, cy: number, r: number, startDeg: number, endDeg
 /**
  * <uw-gauge> — Gauge widget: a reading against its scale.
  *
- * Drawn as an arc, or as a level that rises — a column, a tank or a thermometer. The scale runs from `data.min` to
+ * Drawn as an arc (whole, or cut into segments), or as a level that rises — a column, a tank or a thermometer. The scale runs from `data.min` to
  * `data.max`; thresholds and marks colour and label points along it.
  */
 @customElement('uw-gauge')
@@ -135,6 +138,8 @@ export class UwGauge extends LitElement {
     .gauge-track {
       stroke: var(--u-widget-border, #e2e8f0);
     }
+    line.gauge-track, line.gauge-fill { stroke-width: 4; }
+    line.gauge-track { stroke: color-mix(in srgb, var(--u-widget-text-secondary, #5b6777) 28%, transparent); }
 
     /* 글자 크기는 viewBox 단위다. 기본 표시 폭 160px 에서 viewBox 200 이 0.8 배로 그려지므로
        ×1.25 를 걸어 종전 HTML 겹침과 같은 픽셀 크기(1.75rem · caption · overline)가 되게 한다. */
@@ -289,10 +294,10 @@ export class UwGauge extends LitElement {
       .map(m => ({ at: Number(m.at), label: m.label == null ? '' : String(m.label) }));
     const band = this.getBand(opts);
     this._subtitle = activeLabel;
-    this._subtitleWidth = form === 'arc' ? CENTER_TEXT_WIDTH : LEVEL_TEXT_WIDTH;
+    this._subtitleWidth = form === 'arc' || form === 'segments' ? CENTER_TEXT_WIDTH : LEVEL_TEXT_WIDTH;
 
-    const body = form === 'arc'
-      ? this.renderArc(pct, fraction, color, shown, opts.unit, activeLabel, band, marks)
+    const body = form === 'arc' || form === 'segments'
+      ? this.renderArc(form === 'segments', pct, fraction, color, shown, opts.unit, activeLabel, band, marks)
       : this.renderLevel(form, pct, fraction, color, shown, opts.unit, activeLabel, band, marks);
 
     return html`
@@ -318,6 +323,7 @@ export class UwGauge extends LitElement {
   }
 
   private renderArc(
+    segments: boolean,
     pct: number,
     fraction: (v: number) => number,
     color: string,
@@ -357,6 +363,15 @@ export class UwGauge extends LitElement {
       const rad = ((angle(f) - 90) * Math.PI) / 180;
       return [cx + radius * Math.cos(rad), cy + radius * Math.sin(rad)] as const;
     };
+    const steps = segments
+      ? Array.from({ length: ARC_STEPS + 1 }, (_, i) => {
+          const f = i / ARC_STEPS;
+          const lit = pct > 0 && f <= pct + 1e-9;
+          const [x1, y1] = at(f, r - 7);
+          const [x2, y2] = at(f, r + 7);
+          return svg`<line class=${lit ? 'gauge-fill' : 'gauge-track'} x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke=${lit ? color : nothing}></line>`;
+        })
+      : nothing;
     const bandPath = band ? describeArc(cx, cy, r + 13, angle(fraction(band.lo)), angle(fraction(band.hi))) : null;
     const ticks = marks.map((m) => {
       const [x1, y1] = at(fraction(m.at), r - 8);
@@ -371,8 +386,8 @@ export class UwGauge extends LitElement {
 
     return html`
         <svg class="gauge-svg" width=${box.w} height=${box.h} viewBox="${box.x} ${box.y} ${box.w} ${box.h}" role="presentation" aria-hidden="true">
-          <path class="gauge-track" d="${trackPath}" fill="none" stroke-width="12" stroke-linecap="round"></path>
-          <path class="gauge-fill" d="${fillPath ?? 'M0 0'}" fill="none" stroke="${fillPath ? color : 'none'}" stroke-width="12" stroke-linecap="round"></path>
+          ${segments ? steps : svg`<path class="gauge-track" d="${trackPath}" fill="none" stroke-width="12" stroke-linecap="round"></path>
+          <path class="gauge-fill" d="${fillPath ?? 'M0 0'}" fill="none" stroke="${fillPath ? color : 'none'}" stroke-width="12" stroke-linecap="round"></path>`}
           ${bandPath ? svg`<path class="gauge-band" part="band" d=${bandPath} fill="none" stroke-width="4" stroke-linecap="round"></path>` : nothing}
           ${ticks}
           ${texts}
@@ -384,7 +399,7 @@ export class UwGauge extends LitElement {
    * (`thermometer`). The reading is written above it; the band runs beside it on the left, the marks on the right.
    */
   private renderLevel(
-    form: Exclude<GaugeForm, 'arc'>,
+    form: Exclude<GaugeForm, 'arc' | 'segments'>,
     pct: number,
     fraction: (v: number) => number,
     color: string,

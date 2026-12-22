@@ -53,7 +53,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('charts bundle is under 11.75 KB gzip', () => {
+  it('charts bundle is under 12.75 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-charts.js'));
     // includes format.ts for axis label formatting. Re-baselined from 7 KB when the host became a
     // flex column so a constrained host reaches the chart area (0.18.2) — that is real CSS, and it
@@ -81,7 +81,9 @@ describe('bundle size budget', () => {
     // (11.26 KB before) — the line pattern drawn once per colour, the words read per row and the segment's style.
     // Re-baselined from 11.75 KB for the values a bar, a line and an area write on request (`showLabel`) and the labels
     // a radar, a funnel and a treemap now take: measured 11.79 KB with them — the label formatter in the value format.
-    expect(size).toBeLessThan(12 * 1024);
+    // Re-baselined from 12 KB for areas that fade, the dots left out of a long line and the last value (`lastValue`): measured
+    // 12.48 KB with them — the gradient in the series' colour, the newest point found per series and its value written.
+    expect(size).toBeLessThan(12.75 * 1024);
   });
 
   it('tools bundle (with its names chunk) is under 22 KB gzip', () => {

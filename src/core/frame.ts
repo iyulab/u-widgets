@@ -2,6 +2,7 @@
  * The frames a widget can be drawn in — the panel around it, so a page need not draw one under it:
  *
  * - `card` — a surface with a border, the radius and the shadow tokens.
+ * - `glass` — a see-through pane: the surface let through and blurred, a light edge — over a drawing or a picture.
  * - `flat` — the surface alone, no border or shadow.
  * - `glow` — a card whose border and halo take the widget's tone (`data-tone`), or the accent.
  * - `plate` — a heavy rule with an inner hairline, like an engraved plate.
@@ -19,7 +20,7 @@
  * Every frame reads the palette tokens — `--u-widget-bg` (the paper), `--u-widget-text` (the ink),
  * `--u-widget-border` (the rules) — so a page that sets them on the widget sets its frames too.
  */
-export const FRAMES = ['card', 'flat', 'glow', 'plate', 'ticket', 'postage', 'tape', 'bevel', 'well', 'block', 'double'] as const;
+export const FRAMES = ['card', 'glass', 'flat', 'glow', 'plate', 'ticket', 'postage', 'tape', 'bevel', 'well', 'block', 'double'] as const;
 
 export type Frame = (typeof FRAMES)[number];
 

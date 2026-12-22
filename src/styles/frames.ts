@@ -16,6 +16,19 @@ export const frameStyles = css`
     border: 1px solid var(--u-widget-border, #e2e8f0);
     box-shadow: var(--u-widget-shadow);
   }
+  /* A paper that is see-through already lets more through; a reader who asks for less transparency gets the paper whole. */
+  [data-frame='glass'] {
+    background: color-mix(in srgb, var(--u-widget-bg, #fff) 64%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(1.25);
+    backdrop-filter: blur(14px) saturate(1.25);
+    border: 1px solid color-mix(in srgb, var(--u-widget-text, #1a1a2e) 15%, transparent);
+    box-shadow:
+      inset 0 1px 0 color-mix(in srgb, #fff 22%, transparent),
+      var(--u-widget-shadow);
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    [data-frame='glass'] { background: var(--u-widget-bg, #fff); }
+  }
   [data-frame='glow'] {
     border: 1px solid color-mix(in srgb, var(--tone, var(--u-widget-primary)) 45%, var(--u-widget-border, #e2e8f0));
     box-shadow: 0 0 18px color-mix(in srgb, var(--tone, var(--u-widget-primary)) 30%, transparent);

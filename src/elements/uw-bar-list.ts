@@ -3,6 +3,7 @@ import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { localeStringsOf, formatTemplate } from '../core/locale.js';
 import { formatValue } from '../core/format.js';
+import { segmentFraction, segmentStyles } from '../core/meter.js';
 import { normalizeTone, toneStyles, type Tone } from '../core/tone.js';
 import { themeStyles } from '../styles/tokens.js';
 
@@ -34,13 +35,14 @@ function positive(value: unknown): number | undefined {
  * Each item is `{ label, value, max?, unit?, format?, tone?, note? }`. The bars share one scale — `options.max`, else
  * the largest value — unless an item has its own `max` (a stock against its own shelf). A tone colours an item's bar.
  * `options.form: "pictogram"` draws each value as glyphs (`options.glyph`, one per `options.glyphValue`), with the rest
- * of the item's scale as faint glyphs; a row that would need more than sixty glyphs is a bar. `options.maxItems` shows
+ * of the item's scale as faint glyphs; a row that would need more than sixty glyphs is a bar. `"segments"` cuts the bar
+ * into twenty segments, as an instrument's is, and lights whole ones. `options.maxItems` shows
  * the first rows and says how many more; `options.sort` (`desc` or `asc`) orders the rows by value first, so the first rows
  * are the largest or the smallest — a top three — while the bars still share the scale of all of them.
  */
 @customElement('uw-bar-list')
 export class UwBarList extends LitElement {
-  static styles = [themeStyles, toneStyles, css`
+  static styles = [themeStyles, toneStyles, segmentStyles, css`
     :host {
       display: flex;
       flex-direction: column;
@@ -71,9 +73,8 @@ export class UwBarList extends LitElement {
     }
     .row[data-tone] .value { color: var(--tone); }
 
+    .bar:not([data-segments]) { height: 8px; border-radius: 4px; }
     .bar {
-      height: 8px;
-      border-radius: 4px;
       background: color-mix(in srgb, var(--u-widget-text-secondary, #5b6777) 18%, transparent);
       overflow: hidden;
     }
@@ -105,7 +106,8 @@ export class UwBarList extends LitElement {
     .rows[data-compact] .label { grid-column: 1; grid-row: 1; }
     .rows[data-compact] .bar,
     .rows[data-compact] .glyphs { grid-column: 2; grid-row: 1; }
-    .rows[data-compact] .bar { height: 6px; border-radius: 3px; }
+    .rows[data-compact] .bar { height: 6px; }
+    .rows[data-compact] .bar:not([data-segments]) { border-radius: 3px; }
     .rows[data-compact] .value { grid-column: 3; grid-row: 1; }
     .rows[data-compact] .note { grid-column: 1 / -1; }
     .more {
@@ -128,6 +130,7 @@ export class UwBarList extends LitElement {
     const options = this.spec?.options ?? {};
     const scale = positive(options.max) ?? Math.max(...rows.map(r => r.value), 0);
     const pictogram = options.form === 'pictogram';
+    const segments = options.form === 'segments';
     const glyph = text(options.glyph) ?? '●';
     const per = positive(options.glyphValue) ?? 1;
     const limit = typeof options.maxItems === 'number' && options.maxItems > 0 ? Math.floor(options.maxItems) : undefined;
@@ -152,7 +155,7 @@ export class UwBarList extends LitElement {
               </div>
               ${asGlyphs
                 ? html`<div class="glyphs" part="glyphs" aria-hidden="true">${glyph.repeat(on)}<span class="rest">${glyph.repeat(all - on)}</span></div>`
-                : html`<div class="bar" part="bar" aria-hidden="true"><div class="fill" style="width:${(fraction * 100).toFixed(1)}%"></div></div>`}
+                : html`<div class="bar" part="bar" ?data-segments=${segments} aria-hidden="true"><div class="fill" style="width:${((segments ? segmentFraction(fraction) : fraction) * 100).toFixed(1)}%"></div></div>`}
               ${r.note ? html`<div class="note" part="note">${r.note}</div>` : nothing}
             </li>`;
         })}

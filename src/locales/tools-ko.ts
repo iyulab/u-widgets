@@ -75,6 +75,7 @@ export const toolLabelsKo: ToolLabels = {
     grid: '격자선',
     animate: '애니메이션',
     showLabel: '값 표시',
+    lastValue: '마지막 값 표시',
     xFormat: 'X축 서식',
     yFormat: 'Y축 서식',
     valueAxisZero: '값 축을 0부터',

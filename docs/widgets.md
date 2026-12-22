@@ -41,7 +41,7 @@ Only `widget` is required. Everything else is optional or auto-inferred.
 | `chart.gantt` | Gantt / interval chart | `y`, `start`, `end`, `label?`, `color?` (bars of a group share a colour), `texture?` (words per interval: `hatch` — diagonal lines, `dashed` — a dashed outline, no fill; both together are lines inside a dashed outline) |
 | `metric` | Single KPI value | — (uses data shape) |
 | `stat-group` | Multiple KPIs in a row — cells never shrink below their value; overflow wraps to new rows | — (uses data shape) |
-| `gauge` | A reading against its scale — an arc, a column, a tank or a thermometer ([Gauge](#gauge)) | — (uses `data.value`, and `data.min` / `data.max` for the scale when given; the shown value is `options.format`, default `number`, in the widget's locale) |
+| `gauge` | A reading against its scale — an arc, an arc of segments, a column, a tank or a thermometer ([Gauge](#gauge)) | — (uses `data.value`, and `data.min` / `data.max` for the scale when given; the shown value is `options.format`, default `number`, in the widget's locale) |
 | `progress` | Progress bar | — (uses `data.value`) |
 | `bar-list` | Items compared as bars or glyph counts | — (uses `data[].label`, `data[].value` — [Bar list](#bar-list)) |
 | `table` | Data table (sortable) | `columns` (auto-inferred) |
@@ -264,7 +264,7 @@ an offset is a wall clock where it was made and no zone moves it. Narrow, the fa
 
 `gauge` is a reading against its scale (`options.min` 0 to `options.max` 100, `options.unit`, the value written as
 `options.format` says). A scale the source gives — a capacity, a floor — rides in the data (`data.min`, `data.max`) and
-wins over the options, in every form; the options are the scale where the data gives none. `options.form` draws it as an `arc` (the default) or as a level rising from the bottom — a
+wins over the options, in every form; the options are the scale where the data gives none. `options.form` draws it as an `arc` (the default), an arc cut into `segments` as an instrument's is, or as a level rising from the bottom — a
 `vertical` column, a `tank` or a `thermometer` — with the reading written above it. Its colour is `data.tone` when the
 state is decided elsewhere, else the `options.thresholds` step it is under: `[{ to, color | tone, label? }]`, the label
 written under the reading. `options.band: { lo, hi }` is the acceptable range, drawn beside the scale in the `ok` tone
@@ -283,6 +283,7 @@ level, an alarm limit.
 is `[{ label, value, max?, unit?, format?, tone?, note? }]`: each row its label, its value written as `format` and
 `unit` say, and a bar under them in its tone (or the primary colour), with an optional `note` below. The bars share one
 scale — `options.max`, else the largest value — unless an item has its own `max` (a stock against its own shelf).
+`options.form: "segments"` cuts the bar into twenty and lights whole segments — any amount lights one, only a full scale all.
 `options.form: "pictogram"` draws each value as a row of glyphs instead: `options.glyph` (default `●`), one for each
 `options.glyphValue` (default 1), the rest of the item's scale as faint glyphs; a row that would need more than sixty
 glyphs is drawn as a bar. `options.maxItems` shows that many rows and a line saying how many more; `options.sort` (`"desc"` or `"asc"`) orders the rows by value before that cut, so `maxItems` shows the largest or the smallest ones — a top three — while the bars keep the scale of all the rows. `options.compact: true` puts each row on one
@@ -362,7 +363,7 @@ the figure in its format and unit («Target 2.5 %»).
 ### Meters
 
 A `meter` is a value against its range: `{ value, min?, max?, unit?, format?, tone?, form?, target? }` — `min` 0 and `max` 100
-unless given, the value written beside it as `format` and `unit` say. `form` is `bar` (the default) or `ring`. It takes
+unless given, the value written beside it as `format` and `unit` say. `form` is `bar` (the default), `segments` (the bar cut into twenty) or `ring`. It takes
 its own `tone`'s colour, else its widget's or item's, else the primary one, and is announced as a meter of that range
 with the written value. On a `metric`, a meter of the figure itself writes nothing beside it — the figure is above. A
 value outside the range fills the meter to its end; a meter with no number, or a `max` not
@@ -428,10 +429,11 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 | `stacked` | `boolean` | bar, line, area | Stack series |
 | `horizontal` | `boolean` | bar, line, scatter | Swap axes — the categories then run top to bottom in the data's order |
 | `valueAxisZero` | `boolean` | bar, line, area | `false` spans the value axis over the data instead of always reaching zero — for values that move far from zero, such as a control chart around its centre line or a process temperature. Default `true`. Follows the value axis when `horizontal`; reaches every value axis of a chart with two |
-| `smooth` | `boolean` | line, area | Smooth curves |
+| `smooth` | `boolean` | line, area | Smooth curves. A line of more than sixteen points draws no dot on each (hovering shows the point) unless its `series` entry names a `symbol` |
 | `xAxisType` | `'category' \| 'value'` | line, area | `'value'` puts each point at its numeric `x` — a profile over uneven times or distances — instead of evenly spaced categories. The x axis then starts at the data, not at zero. Default `'category'` |
 | `referenceLines` | `object[]` | bar, line, area, scatter, histogram, gantt | Lines at a value — a limit, a target: `axis` (`'y'` the value axis of an upright chart, `'x'` the category or time axis; on a `horizontal` bar chart the values run along `'x'`), `value`, `label`, `color`, `style` (`'solid'`, `'dashed'`, `'dotted'`). A value-axis line past the data widens the axis to reach it |
 | `series` | `object[]` | bar, line, area | Per-series settings, in `mapping.y` order: `label` (the name in the legend and tooltip — the field name otherwise, which is often a source's code such as `PM`), `color`, `lineStyle` (`'solid'`, `'dashed'` or `'dotted'` as in `referenceLines`, or an ECharts `lineStyle` object such as `{ "type": "dashed", "width": 2 }`), `symbol`, `type`, `yAxisIndex` |
+| `lastValue` | `boolean` | line, area | A dot on each line's newest point with its value over it, in the value format and unit — where the series is now |
 | `donut` | `boolean` | pie | Donut chart |
 | `showLabel` | `boolean` | bar, line, area, radar, pie, funnel, treemap, heatmap, gantt | Show data labels (bar, line, area, radar: the value, in the value format and unit — off unless `true`; pie, funnel, treemap, heatmap, gantt: on unless `false`) |
 | `categories` | `string[]` | gantt | Row order top to bottom; listed rows stay on the axis without intervals |
@@ -852,6 +854,7 @@ page — `theme="light"` on a light paper in a dark page — so the tone colours
 | Frame | Looks like |
 |---|---|
 | `card` | a surface with a border and the shadow |
+| `glass` | the surface see-through and what is under it blurred, a light edge — over a drawing or a picture; whole for a reader who asks for less transparency |
 | `flat` | the surface alone |
 | `glow` | a card with a halo in the accent (or in `--tone`, when the page sets it) |
 | `plate` | a heavy rule with an inner hairline — an engraved plate |

@@ -159,6 +159,8 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
   // showLabel: true — each bar, point or area step writes its value, in the value format and unit the tooltip uses.
   if (isCartesian && options.showLabel === true) applyValueLabels(result, widget, options, valueFormat, locale, unit);
 
+  if (isCartesian && options.lastValue === true) formatLastValues(result, valueFormat, locale, unit);
+
   // valueAxisZero: false — the value axis spans the data instead of always reaching zero, for a series that
   // moves far from zero (a control chart around its centre line, a process temperature). ECharts calls it `scale`.
   if (isCartesian && options.valueAxisZero === false) {
@@ -204,7 +206,8 @@ function markLineRoom(result: Record<string, unknown>): { markLineLabel: number;
     .filter((m) => m.yAxis !== undefined && (m.label as { position?: string } | undefined)?.position === 'end')
     // Without a formatter the words are the line's value.
     .map((m) => String((m.label as { formatter?: unknown }).formatter ?? m.yAxis).length * 12 + 8));
-  return { markLineLabel: markLines.length > 0 ? 14 : 0, besideRight };
+  const marksLast = ((result.series as Record<string, unknown>[] | undefined) ?? []).some((s) => s.markPoint !== undefined);
+  return { markLineLabel: markLines.length > 0 || marksLast ? 14 : 0, besideRight };
 }
 
 /**
@@ -589,6 +592,7 @@ function buildCartesian(
     };
     if (options._area) s.areaStyle = {};
     if (options.smooth) s.smooth = true;
+    if (type === 'line' && !condStyles?.length && hidesPoints(data, field)) s.showSymbol = false;
     if (options.step) s.step = options.step === true ? 'end' : options.step;
 
     // Apply per-series overrides from options.series[i]
@@ -600,7 +604,10 @@ function buildCartesian(
       }
       const lineStyle = seriesLineStyle(override.lineStyle, i);
       if (lineStyle) s.lineStyle = { ...(s.lineStyle as Record<string, unknown> ?? {}), ...lineStyle };
-      if (override.symbol !== undefined) s.symbol = override.symbol;
+      if (override.symbol !== undefined) {
+        s.symbol = override.symbol;
+        delete s.showSymbol;
+      }
       if (override.label) s.name = override.label;
       if (override.type) s.type = override.type;
       if (override.yAxisIndex !== undefined) s.yAxisIndex = override.yAxisIndex;
@@ -652,6 +659,9 @@ function buildCartesian(
     });
   }
 
+  const marksLast = type === 'line' && options.lastValue === true;
+  if (marksLast) markLastValues(seriesItems, data, yFields, { stack: !!options.stack, horizontal, xField: valueX ? xField : undefined });
+
   // Reference lines → ECharts markLine on first series
   const refLines = options.referenceLines as ReferenceLineOption[] | undefined;
   if (Array.isArray(refLines) && refLines.length > 0 && seriesItems.length > 0) {
@@ -663,7 +673,8 @@ function buildCartesian(
       // room for it there) rather than over a bar.
       const reach = (row: unknown) => Math.max(...yFields.map((f) => Number((row as Record<string, unknown>)[f]) || 0));
       const line = Number(value);
-      if (data.length === 0 || reach(data[data.length - 1]) < line) return 'insideEndTop';
+      // The right end is the last value's, when it is written there.
+      if (data.length === 0 || (!marksLast && reach(data[data.length - 1]) < line)) return 'insideEndTop';
       return reach(data[0]) < line ? 'insideStartTop' : 'end';
     });
   }
@@ -1631,6 +1642,78 @@ function applyValueLabels(
       };
     }
     return { ...s, label };
+  });
+}
+
+/** Writes the last values' marks (`markLastValues`) the way the tooltip writes the chart's values. */
+function formatLastValues(result: Record<string, unknown>, fmt: string | undefined, locale?: string, unit?: string): void {
+  const format = fmt ? buildAxisFormatter(fmt, locale, false, unit) : (value: number | string) => formatValue(value, 'number', locale);
+  for (const s of (result.series as Record<string, unknown>[] | undefined) ?? []) {
+    const mark = s.markPoint as { label?: Record<string, unknown> } | undefined;
+    if (mark?.label) mark.label.formatter = (params: { value?: unknown }) => format(params.value as number);
+  }
+}
+
+/** More points than this in a line and a dot on each hides the line's own shape — hovering still shows the point. */
+const MAX_POINT_DOTS = 16;
+
+const finite = (value: unknown): number | undefined => {
+  const n = value == null || value === '' ? NaN : Number(value);
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/** Whether a line drops the dots on its points: many points, none alone between gaps — a lone point is only its dot. */
+function hidesPoints(rows: Record<string, unknown>[], field: string): boolean {
+  if (rows.length <= MAX_POINT_DOTS) return false;
+  const has = (i: number) => finite(rows[i]?.[field]) !== undefined;
+  return !rows.some((_, i) => has(i) && !has(i - 1) && !has(i + 1));
+}
+
+/** `options.lastValue`: a dot on each line's newest point with its value written over it — where the series is now. */
+function markLastValues(
+  series: Record<string, unknown>[],
+  rows: Record<string, unknown>[],
+  fields: string[],
+  { stack, horizontal, xField }: { stack: boolean; horizontal: boolean; xField?: string },
+): void {
+  fields.forEach((field, i) => {
+    let at = rows.length - 1;
+    while (at >= 0 && finite(rows[at][field]) === undefined) at--;
+    if (at < 0 || !series[i]) return;
+    const value = finite(rows[at][field])!;
+    // A stacked line is drawn over the ones below it.
+    const height = stack ? fields.slice(0, i + 1).reduce((sum, f) => sum + (finite(rows[at][f]) ?? 0), 0) : value;
+    const along = xField ? finite(rows[at][xField]) : at;
+    if (along === undefined) return;
+    series[i].markPoint = {
+      symbol: 'circle',
+      symbolSize: 9,
+      silent: true,
+      data: [{ coord: horizontal ? [height, along] : [along, height], value }],
+      // The words end at the point: it stands at the plot's right edge.
+      label: { show: true, position: 'top', align: 'right', distance: 6, fontWeight: 700 },
+    };
+  });
+}
+
+/**
+ * Areas fade from their line down to the baseline, so the shape is read from the line and the grid stays visible under it.
+ * Only a plain area of values that do not go below zero: a stacked one is read by its filled band, and a style the spec
+ * gives (`echarts.series[].areaStyle`) stands. `withAlpha` writes a colour at an opacity, or nothing for one it cannot read.
+ */
+export function fadeAreas(option: Record<string, unknown>, withAlpha: (color: string, alpha: number) => string | undefined): void {
+  const palette = Array.isArray(option.color) ? option.color : [];
+  ((option.series as Record<string, unknown>[] | undefined) ?? []).forEach((s, i) => {
+    const area = s.areaStyle as Record<string, unknown> | undefined;
+    if (!area || Object.keys(area).length > 0 || s.stack != null) return;
+    const valueOf = (d: unknown): unknown => (Array.isArray(d) ? d[d.length - 1] : d && typeof d === 'object' ? valueOf((d as { value?: unknown }).value) : d);
+    if (((s.data as unknown[] | undefined) ?? []).some((d) => (finite(valueOf(d)) ?? 0) < 0)) return;
+    const color = (s.itemStyle as { color?: unknown } | undefined)?.color ?? palette[i % (palette.length || 1)];
+    if (typeof color !== 'string') return;
+    const top = withAlpha(color, 0.42);
+    const foot = withAlpha(color, 0.03);
+    if (!top || !foot) return;
+    s.areaStyle = { opacity: 1, color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: top }, { offset: 1, color: foot }] } };
   });
 }
 

@@ -506,6 +506,16 @@ describe('uw-metric', () => {
       expect((await change({})).getAttribute('data-sense')).toBe('neutral');
     });
 
+    it('without a trend shows the direction of its sign, judged only by a polarity', async () => {
+      const up = await change({});
+      expect(up.getAttribute('data-trend')).toBe('up');
+      expect(up.textContent).toContain('\u2191');
+      expect((await change({ change: -0.4 })).getAttribute('data-trend')).toBe('down');
+      expect((await change({ change: 0 })).getAttribute('data-trend')).toBe('flat');
+      expect((await change({ polarity: 'lower-better' })).getAttribute('data-sense')).toBe('bad');
+      expect((await change({ change: -0.4, polarity: 'lower-better' })).getAttribute('data-sense')).toBe('good');
+    });
+
     it('lower-better turns a rise into bad news — the arrow still points up', async () => {
       const el = await change({ trend: 'up', polarity: 'lower-better' });
       expect(el.getAttribute('data-sense')).toBe('bad');

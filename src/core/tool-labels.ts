@@ -95,6 +95,7 @@ const EN: ToolLabels = {
     grid: 'Grid lines',
     animate: 'Animation',
     showLabel: 'Value labels',
+    lastValue: 'Last value',
     xFormat: 'X-axis format',
     yFormat: 'Y-axis format',
     valueAxisZero: 'Value axis from zero',
