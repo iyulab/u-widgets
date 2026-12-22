@@ -301,8 +301,8 @@ export class UwCode extends LitElement {
       color: var(--u-widget-text, #1a1a2e);
     }
     .code-copy[data-copied] {
-      color: var(--u-widget-positive, #15803d);
-      border-color: var(--u-widget-positive, #15803d);
+      color: var(--u-widget-positive-text, #15803d);
+      border-color: var(--u-widget-positive-text, #15803d);
     }
 
     .code-body {

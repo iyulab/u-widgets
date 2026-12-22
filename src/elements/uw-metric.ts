@@ -209,11 +209,11 @@ export class UwMetric extends LitElement {
 
     /* Colour says good or bad news, not direction — the arrow says direction (polarity decides which is which). */
     .metric-change[data-sense='good'] {
-      color: var(--u-widget-positive, #15803d);
+      color: var(--u-widget-positive-text, #15803d);
     }
 
     .metric-change[data-sense='bad'] {
-      color: var(--u-widget-negative, #dc2626);
+      color: var(--u-widget-negative-text, #dc2626);
     }
 
     .metric-change[data-sense='neutral'] {
@@ -239,7 +239,7 @@ export class UwMetric extends LitElement {
       flex: 0 1 28px;
       min-height: 0;
       margin-top: 4px;
-      color: var(--u-widget-primary, #4f46e5);
+      color: var(--u-widget-primary-text, #4f46e5);
       overflow: visible;
     }
     .metric-sparkline .line { fill: none; stroke: currentColor; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }

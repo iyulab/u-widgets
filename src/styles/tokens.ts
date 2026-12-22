@@ -70,22 +70,28 @@ export const themeStyles = css`
     --u-widget-positive: #15803d; /* 5.02 on bg (was #16a34a = 3.30) */
     --u-widget-negative: #dc2626;
 
+    /* The same three as text or an icon on the background. A fill has to carry on-* text, which can leave it too dark to
+       be read as text on a dark ground — a theme whose fills are such sets these apart. */
+    --u-widget-primary-text: var(--u-widget-primary);
+    --u-widget-positive-text: var(--u-widget-positive);
+    --u-widget-negative-text: var(--u-widget-negative);
+
     /* on-color for filled surfaces; flips per theme (see CHANGELOG 0.14.0) */
     --u-widget-on-primary: #ffffff;
     --u-widget-on-negative: #ffffff;
     --u-widget-on-positive: #ffffff;
 
     /* ── Tones (core/tone.ts) — a state's colour; the four with a semantic colour already follow it ── */
-    --u-widget-tone-ok: var(--u-widget-positive);
+    --u-widget-tone-ok: var(--u-widget-positive-text);
     --u-widget-tone-info: #2563eb; /* 5.17 on bg — its own blue, not the accent */
     --u-widget-tone-watch: #a16207; /* 4.92 */
     /* 5.02 on bg — darker than the warning colour (a fill, a chart's series): a tone is read as text and as a mark, and
        #d97706 was 3.19 on bg and 2.75 on its own badge. */
     --u-widget-tone-warn: #b45309;
-    --u-widget-tone-alarm: var(--u-widget-negative);
+    --u-widget-tone-alarm: var(--u-widget-negative-text);
     --u-widget-tone-off: #78716c; /* 4.80 — a warm grey, apart from idle */
     --u-widget-tone-idle: #64748b; /* 4.76 — a cool grey */
-    --u-widget-tone-accent: var(--u-widget-primary);
+    --u-widget-tone-accent: var(--u-widget-primary-text);
     --u-widget-tone-past: var(--u-widget-text-secondary);
     --u-widget-tone-now: var(--u-widget-tone-info);
     --u-widget-tone-next: var(--u-widget-text);

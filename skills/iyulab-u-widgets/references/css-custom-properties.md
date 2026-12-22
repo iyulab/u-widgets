@@ -55,9 +55,15 @@ large-text wall display, rescales the widgets and their charts with it.
 | `--u-widget-primary` | `#4f46e5` | `#818cf8` |
 | `--u-widget-positive` | `#15803d` | `#4ade80` |
 | `--u-widget-negative` | `#dc2626` | `#f87171` |
+| `--u-widget-primary-text` | `--u-widget-primary` | `--u-widget-primary` |
+| `--u-widget-positive-text` | `--u-widget-positive` | `--u-widget-positive` |
+| `--u-widget-negative-text` | `--u-widget-negative` | `--u-widget-negative` |
 | `--u-widget-on-primary` | `#ffffff` | `#1e1e2e` |
 | `--u-widget-on-negative` | `#ffffff` | `#1e1e2e` |
 | `--u-widget-on-positive` | `#ffffff` | `#1e1e2e` |
+
+`*-text` tokens are the same color as text or an icon on the background. `themes/components.css` sets them to the
+`-strong` colors; with that sheet loaded, set `--u-widget-primary-text` along with your own `--u-widget-primary`.
 
 `on-*` tokens are the text/icon color used *on top of* the matching filled surface (e.g.
 `on-primary` on a `--u-widget-primary` button) — they flip per theme rather than staying a fixed

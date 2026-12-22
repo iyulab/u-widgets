@@ -94,7 +94,7 @@ export class UwCitation extends LitElement {
       white-space: nowrap;
     }
     .cite-item[data-link] .cite-title {
-      color: var(--u-widget-primary, #4f46e5);
+      color: var(--u-widget-primary-text, #4f46e5);
     }
 
     .cite-url {

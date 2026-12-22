@@ -20,12 +20,17 @@
   carried) and draws that button pressed — `aria-pressed`, read as pressed by a screen reader — the others faded.
   The default is unchanged (`interactive` is true). The fields of an answered `form` show their values and take no
   change: they keep their focus and are read out, a field one types into as read-only, a choice as unavailable.
+- **`--u-widget-primary-text`, `--u-widget-positive-text` and `--u-widget-negative-text`** — the accent, positive and negative colours as text or an icon on the background. Each follows its colour unless set. The tones `ok`, `alarm` and `accent` follow these three.
 
 ### Fixed
 
+- **`uw-chart` finishes its first render where `ResizeObserver` is missing** (a test DOM such as jsdom). It was an unhandled rejection, which ends a test run as failed although every assertion passes.
 - **The CDN script works on a page without `echarts`.** It threw `echarts is not defined` while loading and defined no
   element at all; every widget but `chart.*` now draws, and a chart names the missing script in the console. The README
   shows the script order.
+- **Links, changes, step labels, error messages and toned text are readable in the dark theme of `@iyulab/components`.** `themes/components.css` gave text the colour made for a fill under white text: 3.07:1, 3.80:1 and 2.74:1 on the dark background. Text now takes the `-strong` colours (at least 4.5:1); fills keep theirs. In the light theme the same text is a step darker. A page that loads this sheet and sets its own `--u-widget-primary` on `u-widget` should set `--u-widget-primary-text` with it.
+- **`themes/shadcn.css` applies.** Its light block was dropped by the browser (the comment above it closed too early), and it wrapped Shadcn's variables in `hsl()`, which is not a colour when they hold `oklch(…)` or `hsl(…)` as they do with Tailwind v4. It now reads the variables as they are. Variables that still hold bare channels (`--primary: 222 47% 11%`) have to be wrapped in `hsl()`, as Shadcn's Tailwind v4 guide describes. The text on a primary or destructive button comes from Shadcn too, the colours Shadcn does not have follow the page's `.dark` class rather than the system setting, and a page's own `u-widget` rule now wins in dark mode as well.
+- **Both theme sheets reach `uw-bar-list`, `uw-header`, `uw-status-card` and `uw-status-grid` used on their own.** They were missing from the sheets' selectors and kept the default colours.
 
 ## [0.53.0] - 2026-11-27
 

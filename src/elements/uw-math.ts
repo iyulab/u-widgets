@@ -38,7 +38,7 @@ export class UwMath extends LitElement {
       border: 1px solid var(--u-widget-negative, #dc2626);
       background: color-mix(in srgb, var(--u-widget-negative, #dc2626) 8%, var(--u-widget-bg, #fff));
       font-size: var(--u-widget-font-size-label, 0.8125rem);
-      color: var(--u-widget-negative, #dc2626);
+      color: var(--u-widget-negative-text, #dc2626);
     }
 
     .math-error code {

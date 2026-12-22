@@ -98,7 +98,7 @@ export class UwContent extends LitElement {
     }
 
     .markdown a {
-      color: var(--u-widget-primary, #4f46e5);
+      color: var(--u-widget-primary-text, #4f46e5);
       text-decoration: none;
     }
 
