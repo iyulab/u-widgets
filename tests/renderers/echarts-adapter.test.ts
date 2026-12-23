@@ -1904,6 +1904,18 @@ describe('toEChartsOption', () => {
       expect(fmt({ unit: 'kg', horizontal: true }, 'xAxis')(50)).toBe('50\u00a0kg');
     });
 
+    it('spaces the ticks of a value axis no closer than its fixed digits can tell apart', () => {
+      const axis = (options: Record<string, unknown>, key: 'xAxis' | 'yAxis' = 'yAxis') =>
+        (toEChartsOption({ widget: 'chart.line', data: [{ h: 'a', v: 0 }, { h: 'b', v: 2 }], mapping: { x: 'h', y: 'v' }, options })[key] as Record<string, unknown>).minInterval;
+      expect(axis({ yFormat: 'number:0' })).toBe(1);
+      expect(axis({ yFormat: 'percent:1', unit: 'x' })).toBe(0.1);
+      expect(axis({ yFormat: 'number' })).toBeUndefined();
+      expect(axis({})).toBeUndefined();
+      // The spec's own spacing wins, and a category axis has none.
+      expect(axis({ yFormat: 'number:0', echarts: { yAxis: { minInterval: 5 } } })).toBe(5);
+      expect(axis({ xFormat: 'number:0' }, 'xAxis')).toBeUndefined();
+    });
+
     it('applies yFormat with a currency', () => {
       const result = toEChartsOption(spec({
         widget: 'chart.bar',
