@@ -183,7 +183,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('shared chunks total is under 12.5 KB gzip', () => {
+  it('shared chunks total is under 12.75 KB gzip', () => {
     const files = readdirSync(DIST);
     // The editor names chunk is loaded only by `./tools` and its locales — counted in the tools budget, as the chunk only charts
     // load is in theirs.
@@ -221,6 +221,7 @@ describe('bundle size budget', () => {
     // Re-baselined from 11.9 KB for the tone names, which the waterfall now reads too: 12.05 KB measured. The names were
     // taken out of the module with the tone styles first; with those it was 12.98 KB.
     // Re-baselined from 12.25 KB: 12.25 KB and 4 bytes measured, the names `./static` takes from these chunks.
-    expect(totalGzip).toBeLessThan(12.5 * 1024);
+    // Re-baselined from 12.5 KB: the plain codes and the tone names stand together here for the first time — 12.64 KB measured.
+    expect(totalGzip).toBeLessThan(12.75 * 1024);
   });
 });
