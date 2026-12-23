@@ -40,6 +40,10 @@ describe('chart.gantt texture', () => {
     { row: 'B', start: 0, end: 4, how: 'dashed' },
     { row: 'B', start: 4, end: 8, how: 'glow' },
   ];
+  const LINES = expect.objectContaining({
+    repeat: 'repeat',
+    svgElement: expect.objectContaining({ tag: 'path', attrs: expect.objectContaining({ stroke: '#123456' }) }),
+  });
   const style = (result: Obj, i: number) => (render((result.series as ObjArray)[0]!, i).style as Obj);
 
   it('draws an interval with no texture, or a word it does not know, as a plain bar — the colour filled', () => {
@@ -50,16 +54,15 @@ describe('chart.gantt texture', () => {
     expect(style(none, 3)).toEqual({ fill: '#123456' });
   });
 
-  it('draws `dashed` as a dashed outline in the colour with no fill — and `hatch` as lines (the plain colour where no page can draw them)', () => {
+  it('draws `dashed` as a dashed outline in the colour with no fill — and `hatch` as lines in the colour, without a document too', () => {
     const result = gantt({ data: TIMELINE, mapping: { y: 'row', start: 'start', end: 'end', texture: 'how' } });
     expect(style(result, 3)).toEqual({ fill: 'transparent', stroke: '#123456', lineWidth: 1.5, lineDash: [4, 3] });
-    // (this test runs with no document, so the line pattern is its fallback: the plain colour)
-    expect(style(result, 1)).toEqual({ fill: '#123456' });
+    expect(style(result, 1)).toEqual({ fill: LINES });
   });
 
   it('draws both words as a hatched interval with a dashed outline, whatever the case and the separator', () => {
     const result = gantt({ data: TIMELINE, mapping: { y: 'row', start: 'start', end: 'end', texture: 'how' } });
-    expect(style(result, 2)).toEqual({ fill: '#123456', stroke: '#123456', lineWidth: 1.5, lineDash: [4, 3] });
+    expect(style(result, 2)).toEqual({ fill: LINES, stroke: '#123456', lineWidth: 1.5, lineDash: [4, 3] });
   });
 
   it('says the texture in the tooltip is not needed — the row, label and endpoints are what it names', () => {

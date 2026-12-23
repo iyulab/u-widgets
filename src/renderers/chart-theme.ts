@@ -9,6 +9,13 @@ export interface ChartTheme {
   fontPx(name: string): number;
 }
 
+/** ECharts' colour functions (`echarts.color`) the theme needs; each gives nothing for a colour it cannot read. */
+export interface ColorTools {
+  parse(color: string): number[] | undefined;
+  lum(color: string, backgroundLum: number): number;
+  modifyAlpha(color: string, alpha: number): string | void;
+}
+
 /** The series palette: `--u-widget-chart-color-N` (1-based), or the primary colour alone when no palette is defined. */
 export function themeColors({ token }: ChartTheme): string[] {
   const colors: string[] = [];
@@ -26,7 +33,7 @@ export function applyChartTheme(
   spec: UWidgetSpec,
   option: Record<string, unknown>,
   theme: ChartTheme,
-  withAlpha: (color: string, alpha: number) => string | undefined,
+  color: ColorTools,
 ): void {
   const options = spec.options as Record<string, unknown> | undefined;
   if (!Array.isArray(options?.colors) || options.colors.length === 0) {
@@ -36,7 +43,12 @@ export function applyChartTheme(
   if (!(options?.echarts as Record<string, unknown> | undefined)?.backgroundColor && theme.token('--u-widget-bg')) {
     option.backgroundColor = 'transparent';
   }
+  // ECharts tells a dark page from its own background, and ours is transparent: unsaid, it outlines labels in white.
+  const bg = theme.token('--u-widget-bg');
+  if (option.darkMode === undefined && bg && color.parse(bg)) option.darkMode = color.lum(bg, 1) < 0.4;
+  const withAlpha = (value: string, alpha: number) => (color.modifyAlpha(value, alpha) || undefined);
   applyThemeStyle(option, theme);
+  applyPartStyle(option, theme, withAlpha);
   resolveColors(option, theme);
   fadeAreas(option, withAlpha);
 }
@@ -97,6 +109,33 @@ function applyThemeStyle(option: Record<string, unknown>, theme: ChartTheme): vo
   if (option.legend && typeof option.legend === 'object') {
     const leg = option.legend as Record<string, unknown>;
     option.legend = { ...leg, textStyle: { ...(label ? { fontSize: label } : {}), ...(leg.textStyle as Record<string, unknown> ?? {}), color: textColor } };
+  }
+}
+
+/** The parts ECharts paints in colours made for a white page: a radar's web, a colour scale's ends, the inside of a box, the gap between funnel steps. */
+function applyPartStyle(option: Record<string, unknown>, { token }: ChartTheme, withAlpha: (color: string, alpha: number) => string | undefined): void {
+  type Style = Record<string, unknown> | undefined;
+  const secondary = token('--u-widget-text-secondary') || token('--u-widget-text');
+  const border = token('--u-widget-border');
+  const bg = token('--u-widget-bg');
+  const radar = option.radar as Record<string, Style> | undefined;
+  if (radar && !Array.isArray(radar)) {
+    const band = border && withAlpha(border, 0.25);
+    const line = (part: Style) => ({ ...part, lineStyle: { ...(border && { color: border }), ...(part?.lineStyle as Style) } });
+    option.radar = {
+      ...radar,
+      axisName: { ...(secondary && { color: secondary }), ...radar.axisName },
+      axisLine: line(radar.axisLine),
+      splitLine: line(radar.splitLine),
+      ...(band && { splitArea: { areaStyle: { color: [band, 'transparent'] }, ...radar.splitArea } }),
+    };
+  }
+  const scale = option.visualMap as Record<string, unknown> | undefined;
+  if (scale && !Array.isArray(scale) && secondary) option.visualMap = { ...scale, textStyle: { color: secondary, ...(scale.textStyle as Style) } };
+  if (!bg) return;
+  for (const s of (Array.isArray(option.series) ? option.series : []) as Record<string, Style | string>[]) {
+    if (s.type === 'boxplot') s.itemStyle = { color: bg, ...(s.itemStyle as Style) };
+    if (s.type === 'funnel') s.itemStyle = { borderColor: bg, ...(s.itemStyle as Style) };
   }
 }
 

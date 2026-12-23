@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
-import { toEChartsOption, chartLayoutKey, type ChartSize } from '../renderers/echarts-adapter.js';
+import { toEChartsOption, chartLayoutKey, fitToVersion, type ChartSize } from '../renderers/echarts-adapter.js';
 import { applyChartTheme, themeColors, type ChartTheme } from '../renderers/chart-theme.js';
 import { applyLineLabels, layLineLabels, readLineLabels, type DrawnLineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
 import { categoryBands, chartCategories, type ChartCategories } from '../renderers/chart-categories.js';
@@ -272,7 +272,8 @@ export class UwChart extends LitElement {
     this._layoutKey = chartLayoutKey(size);
     this._themeKey = this._readThemeKey();
     const option = toEChartsOption(this.spec, size);
-    applyChartTheme(this.spec, option, this._theme, (color, alpha) => echarts.color.modifyAlpha(color, alpha) as string | undefined);
+    applyChartTheme(this.spec, option, this._theme, echarts.color);
+    fitToVersion(option, echarts.version);
 
     this._chart.setOption(option, true);
 

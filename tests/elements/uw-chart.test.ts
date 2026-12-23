@@ -7,6 +7,8 @@ const mockResize = vi.fn();
 const mockOn = vi.fn();
 
 vi.mock('echarts/core', () => ({
+  version: '6.1.0',
+  color: { parse: () => undefined, lum: () => 1, modifyAlpha: () => undefined },
   default: {
     use: vi.fn(),
     init: vi.fn(() => ({

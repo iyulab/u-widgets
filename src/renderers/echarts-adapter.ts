@@ -260,6 +260,22 @@ function followLegendToFoot(result: Record<string, unknown>, passthrough: Record
   result.grid = { ...grid, top: (grid.top as number) - 20, bottom: (grid.bottom as number) + 28 };
 }
 
+/**
+ * Say a built option's layout in the words of the ECharts that draws it. The grid is fitted with ECharts 6's outer bounds, which
+ * 5.x does not know — its axis labels ran off the canvas — and `containLabel`, its word for it, is one 6 warns about. A radar's
+ * legend, at the foot of a smaller web in 6, stood over the top axis name in 5.
+ */
+export function fitToVersion(option: Record<string, unknown>, version: string): void {
+  if (!(parseInt(version, 10) < 6)) return;
+  const grid = option.grid as Record<string, unknown> | undefined;
+  if (grid?.outerBoundsMode === 'same') option.grid = { containLabel: true, ...grid };
+  const legend = option.legend as Record<string, unknown> | undefined;
+  if (option.radar && legend && legend.top === undefined && legend.bottom === undefined) {
+    option.legend = { ...legend, bottom: 16 };
+    option.radar = { radius: '50%', ...(option.radar as Record<string, unknown>) };
+  }
+}
+
 /** The pixel size of the canvas a chart is drawn into. */
 export interface ChartSize {
   width: number;
@@ -1256,37 +1272,70 @@ function buildHistogram(
   return result;
 }
 
-/** Gap between adjacent segments on one row, and the narrowest drawn segment (px). */
-/** One diagonal-line pattern per colour, drawn once: a canvas cannot be had without a document, and a chart is only drawn in one. */
-const hatchPatterns = new Map<string, { image: HTMLCanvasElement; repeat: 'repeat' }>();
-function hatchPattern(color: string): { image: HTMLCanvasElement; repeat: 'repeat' } | undefined {
-  if (typeof document === 'undefined') return undefined;
+/**
+ * A pattern of diagonal lines as ECharts takes it: `image` for a canvas, `svgElement` for an SVG. ECharts reads `image` first, so
+ * whoever draws to SVG leaves it out.
+ */
+export interface HatchPattern {
+  image?: HTMLCanvasElement;
+  svgElement: { tag: string; key: string; attrs: Record<string, string | number>; children: [] };
+  svgWidth: number;
+  svgHeight: number;
+  repeat: 'repeat';
+}
+
+const HATCH_SIZE = 8;
+const HATCH_WIDTH = 1.6;
+/** Each line's two ends, `(a, b)` to `(b, a)`. */
+const HATCH_LINES = [[-1, 9], [-1, 5], [3, 9]] as const;
+
+/** One pattern per colour, drawn once. */
+const hatchPatterns = new Map<string, HatchPattern>();
+function hatchPattern(color: string): HatchPattern {
   let pattern = hatchPatterns.get(color);
   if (pattern === undefined) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 8;
-    const ctx = canvas.getContext('2d');
-    if (ctx === null) return undefined;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    for (const [a, b] of [[-1, 9], [-1, 5], [3, 9]] as const) { ctx.moveTo(a, b); ctx.lineTo(b, a); }
-    ctx.stroke();
-    pattern = { image: canvas, repeat: 'repeat' };
+    const image = hatchCanvas(color);
+    pattern = {
+      ...(image && { image }),
+      svgElement: {
+        tag: 'path',
+        key: 'hatch',
+        attrs: { d: HATCH_LINES.map(([a, b]) => `M${a} ${b}L${b} ${a}`).join(''), stroke: color, 'stroke-width': HATCH_WIDTH, fill: 'none' },
+        children: [],
+      },
+      svgWidth: HATCH_SIZE,
+      svgHeight: HATCH_SIZE,
+      repeat: 'repeat',
+    };
     hatchPatterns.set(color, pattern);
   }
   return pattern;
+}
+
+function hatchCanvas(color: string): HTMLCanvasElement | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = HATCH_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (ctx === null) return undefined;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = HATCH_WIDTH;
+  ctx.beginPath();
+  for (const [a, b] of HATCH_LINES) { ctx.moveTo(a, b); ctx.lineTo(b, a); }
+  ctx.stroke();
+  return canvas;
 }
 
 /** A segment's look: the colour filled — diagonal lines for `hatch`, an outline of dashes over no fill for `dashed` (lines inside the dashes when both). */
 function ganttStyle(color: string, texture: GanttItem['texture']): Record<string, unknown> {
   if (texture === undefined) return { fill: color };
   return {
-    fill: texture.hatch ? (hatchPattern(color) ?? color) : 'transparent',
+    fill: texture.hatch ? hatchPattern(color) : 'transparent',
     ...(texture.dashed && { stroke: color, lineWidth: 1.5, lineDash: [4, 3] }),
   };
 }
 
+/** Gap between adjacent segments on one row, and the narrowest drawn segment (px). */
 const GANTT_SEGMENT_GAP = 1;
 const GANTT_MIN_WIDTH = 2;
 /** Fraction of the row band a segment fills, and the narrowest bar that still gets an in-bar label (px). */
