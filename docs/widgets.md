@@ -766,13 +766,16 @@ for a syllable to be finished before it filters.
 
 ### Number-format codes
 
-With the same import, a `format` can be a spreadsheet number-format code — `"#,##0.00"`, `"0.0%"`, `"#,##0;[Red](#,##0)"`,
-`"#,##0원"` — read by the engine that the `@iyulab/components` table and sheet read their column `format` with, so one
+A `format` can also be a spreadsheet number-format code. Digits, thousands and `%` — `"0"`, `"#,##0"`, `"#,##0.00"`,
+`"0.0%"` — are read with no import. A `%` code takes a ratio, as a sheet does: `0.256` is `25.6%`, where the word `percent`
+writes `25.6` as `25.6%`.
+
+With the same import, every other code is read too — `"#,##0;[Red](#,##0)"`, `"#,##0원"` — by the engine that the `@iyulab/components` table and sheet read their column `format` with, so one
 code writes one text in all three. It covers up to four `;` sections (positive; negative; zero; text), `0` `#` `?`
 placeholders with `.` and grouping `,`, trailing-comma scaling, `%`, quoted and escaped literals, and `[$₩-412]`; separators
 follow the widget's locale. A code with syntax the engine does not support (conditions such as `[>100]`, scientific `E+`,
 fractions) is shown as the plain value, with a console warning. A section color (`[Red]`) is not drawn by a widget — the
-text is. Without the import, a code is shown as the plain value and the console says to import it. The words above
+text is. Without the import, a code beyond digits, thousands and `%` is shown as the plain value and the console says to import it. The words above
 (`number`, `number:2`, `compact`, `currency:EUR`, `percent`, …) work with or without it.
 
 ## Locale

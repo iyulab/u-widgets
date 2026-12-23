@@ -4,6 +4,7 @@
 
 ### Added
 
+- **Plain spreadsheet number-format codes are read without an import** — digits, thousands and `%` (`"#,##0"`, `"#,##0.00"`, `"0.0%"`), in every `format`. They were shown as the plain value unless `@iyulab/u-widgets/components` was imported; that import is still what reads the other codes (sections, colours, literals, currency).
 - **`options.lastValue` on `chart.line` and `chart.area`** — a dot on each line's newest point with its value written over it, in the value format and unit.
 - **`segments`, one word for an instrument's cut scale** — `options.form: "segments"` on `gauge` (an arc of segments) and `bar-list`, and `form: "segments"` on a `meter` (`metric`, `stat-group`, `status-card`). A bar lights whole segments of twenty: any amount lights one, only a full scale lights all.
 - **`options.frame: "glass"`** — a see-through pane that blurs what is under it, for a widget over a drawing or a picture. A reader who asks for less transparency gets the paper whole.
@@ -11,7 +12,7 @@
 ### Fixed
 
 - **A `sparkline` keeps the place of a missing value.** A `null` (or anything that is not a number) was dropped and the later values moved up; it now holds its place and breaks the line, and a value alone between two gaps is a dot.
-- **A value axis writes no tick twice.** With fixed digits (`yFormat: "number:0"`) a short axis read 0, 1, 1, 2, 2; its ticks are now no closer than the format can tell apart.
+- **A value axis writes no tick twice.** With fixed digits (`yFormat: "number:0"`, `"#,##0"`) a short axis read 0, 1, 1, 2, 2; its ticks are now no closer than the format can tell apart.
 - **An arc gauge opens at its foot.** The arc was drawn a quarter turn round: the scale began at the lower right and its opening faced right, so a reading's place on the arc did not read as low or high. It now runs from the lower left over the top to the lower right, and takes less height for the same width.
 
 ### Changed

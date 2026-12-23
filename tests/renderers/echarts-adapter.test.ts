@@ -1909,6 +1909,8 @@ describe('toEChartsOption', () => {
         (toEChartsOption({ widget: 'chart.line', data: [{ h: 'a', v: 0 }, { h: 'b', v: 2 }], mapping: { x: 'h', y: 'v' }, options })[key] as Record<string, unknown>).minInterval;
       expect(axis({ yFormat: 'number:0' })).toBe(1);
       expect(axis({ yFormat: 'percent:1', unit: 'x' })).toBe(0.1);
+      expect(axis({ yFormat: '#,##0' })).toBe(1);
+      expect(axis({ yFormat: '0%' })).toBe(0.01);
       expect(axis({ yFormat: 'number' })).toBeUndefined();
       expect(axis({})).toBeUndefined();
       // The spec's own spacing wins, and a category axis has none.

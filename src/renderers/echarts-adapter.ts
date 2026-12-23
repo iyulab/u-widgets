@@ -1,6 +1,6 @@
 import type { UWidgetSpec, NormalizedMapping, ReferenceLineOption, ChartSeriesOption, LineStyleKeyword } from '../core/types.js';
 import { escapeHtml } from '../core/escape.js';
-import { formatValue, localIsoString, parseDateText } from '../core/format.js';
+import { formatValue, localIsoString, parseDateText, plainCodeDigits } from '../core/format.js';
 import { normalizeMapping } from '../core/normalize.js';
 import { isDateLikeString } from '../core/utils.js';
 import { infer } from '../core/infer.js';
@@ -1309,27 +1309,27 @@ function buildHistogram(
 }
 
 /** Gap between adjacent segments on one row, and the narrowest drawn segment (px). */
-/** One diagonal-line pattern per colour, drawn once: a canvas cannot be had without a document, and a chart is only drawn in one. */
-const hatchPatterns = new Map<string, { image: HTMLCanvasElement; repeat: 'repeat' }>();
-function hatchPattern(color: string): { image: HTMLCanvasElement; repeat: 'repeat' } | undefined {
-  if (typeof document === 'undefined') return undefined;
-  let pattern = hatchPatterns.get(color);
-  if (pattern === undefined) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 8;
-    const ctx = canvas.getContext('2d');
-    if (ctx === null) return undefined;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    for (const [a, b] of [[-1, 9], [-1, 5], [3, 9]] as const) { ctx.moveTo(a, b); ctx.lineTo(b, a); }
-    ctx.stroke();
-    pattern = { image: canvas, repeat: 'repeat' };
-    hatchPatterns.set(color, pattern);
-  }
-  return pattern;
-}
-
+/** One diagonal-line pattern per colour, drawn once: a canvas cannot be had without a document, and a chart is only drawn in one. */
+const hatchPatterns = new Map<string, { image: HTMLCanvasElement; repeat: 'repeat' }>();
+function hatchPattern(color: string): { image: HTMLCanvasElement; repeat: 'repeat' } | undefined {
+  if (typeof document === 'undefined') return undefined;
+  let pattern = hatchPatterns.get(color);
+  if (pattern === undefined) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 8;
+    const ctx = canvas.getContext('2d');
+    if (ctx === null) return undefined;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (const [a, b] of [[-1, 9], [-1, 5], [3, 9]] as const) { ctx.moveTo(a, b); ctx.lineTo(b, a); }
+    ctx.stroke();
+    pattern = { image: canvas, repeat: 'repeat' };
+    hatchPatterns.set(color, pattern);
+  }
+  return pattern;
+}
+
 /** A segment's look: the colour filled — diagonal lines for `hatch`, an outline of dashes over no fill for `dashed` (lines inside the dashes when both). */
 function ganttStyle(color: string, texture: GanttItem['texture']): Record<string, unknown> {
   if (texture === undefined) return { fill: color };
@@ -1346,10 +1346,10 @@ const GANTT_BAR_FILL = 0.6;
 const GANTT_LABEL_MIN_WIDTH = 24;
 const GANTT_LABEL_PADDING = 4;
 
-interface GanttItem {
-  row: string;
-  label?: string;
-  /** Words of the interval's texture: `hatch` (diagonal lines), `dashed` (a dashed outline). */
+interface GanttItem {
+  row: string;
+  label?: string;
+  /** Words of the interval's texture: `hatch` (diagonal lines), `dashed` (a dashed outline). */
   texture?: { hatch: boolean; dashed: boolean };
   rawStart: unknown;
   rawEnd: unknown;
@@ -1384,9 +1384,9 @@ function buildGantt(
   const endField = m?.end;
   if (!rowField || !startField || !endField) return {};
   const labelField = m?.label;
-  const colorField = m?.color;
-  const textureField = m?.texture;
-
+  const colorField = m?.color;
+  const textureField = m?.texture;
+
   // Time axis when the first present start value is a Date or a date-like string.
   const firstStart = records.map((r) => r[startField]).find((v) => v != null && v !== '');
   const isTime = firstStart instanceof Date || (typeof firstStart === 'string' && isDateLikeString(firstStart));
@@ -1432,8 +1432,8 @@ function buildGantt(
       value: [rowPosition.get(name)!, Math.min(a, b), Math.max(a, b)],
       rowIndex: sourceIndex,
     });
-    const words = textureField != null ? String(row[textureField] ?? '').toLowerCase().split(/[\s,]+/) : [];
-    const texture = { hatch: words.includes('hatch'), dashed: words.includes('dashed') };
+    const words = textureField != null ? String(row[textureField] ?? '').toLowerCase().split(/[\s,]+/) : [];
+    const texture = { hatch: words.includes('hatch'), dashed: words.includes('dashed') };
     bucket.items.push({ row: name, label, ...(texture.hatch || texture.dashed ? { texture } : {}), rawStart: row[startField], rawEnd: row[endField] });
   });
 
@@ -1464,11 +1464,11 @@ function buildGantt(
           x = (from[0] + to[0]) / 2 - GANTT_MIN_WIDTH / 2;
           width = GANTT_MIN_WIDTH;
         }
-        const color = api.visual('color') as string;
-        const el: Record<string, unknown> = {
-          type: 'rect',
-          shape: { x, y: from[1] - height / 2, width, height },
-          style: ganttStyle(color, bucket.items[params.dataIndex]?.texture),
+        const color = api.visual('color') as string;
+        const el: Record<string, unknown> = {
+          type: 'rect',
+          shape: { x, y: from[1] - height / 2, width, height },
+          style: ganttStyle(color, bucket.items[params.dataIndex]?.texture),
         };
         const { label, texture } = bucket.items[params.dataIndex] ?? {};
         if (showLabel && label && width >= GANTT_LABEL_MIN_WIDTH) {
@@ -1856,6 +1856,6 @@ function applyAxisFormat(
 
 /** The smallest difference a format with fixed fraction digits shows (`number:0` → 1, `percent:1` → 0.1); none for any other. */
 function smallestStep(fmt: string): number | undefined {
-  const digits = /^(?:number|percent):(\d+)$/.exec(fmt)?.[1];
+  const digits = /^(?:number|percent):(\d+)$/.exec(fmt)?.[1] ?? plainCodeDigits(fmt);
   return digits === undefined ? undefined : Number(`1e-${digits}`);
 }
