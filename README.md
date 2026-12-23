@@ -283,9 +283,24 @@ AI assistants can use u-widgets via [MCP server](docs/mcp-server.md):
 npx @iyulab/u-widgets-mcp
 ```
 
+## Static charts
+
+`@iyulab/u-widgets/static` draws a `chart.*` spec to an SVG string with no DOM — for a static site, a report on paper, an e-mail attachment. It needs `echarts`.
+
+```ts
+import { renderToSvgString } from '@iyulab/u-widgets/static';
+
+const svg = renderToSvgString(
+  { widget: 'chart.bar', title: 'Sales', data: [{ month: 'Jan', sales: 12 }, { month: 'Feb', sales: 19 }], mapping: { x: 'month', y: 'sales' } },
+  { width: 480, height: 300, theme: 'dark' },
+);
+```
+
+It is the picture `<u-widget>` draws from the same spec, without the tooltip. Options and limits: [Drawing a chart without a browser](docs/widgets.md#drawing-a-chart-without-a-browser).
+
 ## Framework Integration
 
-u-widgets is a browser-only Web Component library — it requires DOM APIs (`customElements`, `HTMLElement`) and cannot run in Node.js or server-side environments.
+The elements are Web Components: they need DOM APIs (`customElements`, `HTMLElement`) and do not run in Node.js or on a server. Charts can be drawn there, to SVG — see [Static charts](#static-charts).
 
 ### Next.js (App Router)
 

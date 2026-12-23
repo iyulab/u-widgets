@@ -444,6 +444,27 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 | `echarts` | `object` | all charts | Raw ECharts option passthrough (recursively deep-merged; `series`, `xAxis` and `yAxis` arrays merge element by element; see below) |
 | `colorRange` | `[string, string]` | heatmap | 색상 범위 `["#e0f2fe","#0c4a6e"]` |
 
+### Drawing a chart without a browser
+
+`renderToSvgString(spec, options?)` from `@iyulab/u-widgets/static` draws any `chart.*` spec to an SVG string, in Node or anywhere
+else. The spec is read as `<u-widget>` reads it — a missing `mapping` is inferred — and a spec that is not valid, is not a chart or
+has no data throws.
+
+| Option | Default | |
+|---|---|---|
+| `width` · `height` | `600` · `300` | The size in px; a small one gets the compact layout. The SVG has a `viewBox`, so CSS can scale it |
+| `theme` | `'light'` | `'light'` or `'dark'`. The background is transparent: set the picture on a page of that kind |
+| `tokens` | — | `--u-widget-*` tokens over the theme's: `{ '--u-widget-chart-color-1': '#0b7a55', '--u-widget-font-family': 'Inter, sans-serif' }` |
+| `locale` | `options.locale` of the spec, else the default locale | How numbers and words are written |
+| `description` | the chart's values, up to fifty rows | The text alternative (`<desc>`); `''` for none |
+
+- The picture is `role="img"`, named by the spec's `title`. The title itself is not drawn; the page writes it.
+- It holds no script, no `<style>` and no `style` attribute, and every value in it is escaped. Set it in the page or save it as a file.
+- The same spec gives the same string, so a rebuild changes no file. Ids start with a name made of the content, so several pictures can stand on one page.
+- `options.selected` with `selectable` is drawn as the chosen category. Nothing in the picture can be pressed, and there is no tooltip.
+- Without a browser the width of words is an estimate. Where it matters (a font much wider than most), give ECharts a measure of your
+  own first: `echarts.setPlatformAPI({ measureText })`.
+
 ### Waterfall totals
 
 By default every waterfall row is a **delta** added to the running total. To draw an
