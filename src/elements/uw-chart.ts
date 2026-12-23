@@ -1,48 +1,21 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
-import { toEChartsOption, chartLayoutKey, fadeAreas, type ChartSize } from '../renderers/echarts-adapter.js';
-import { placeLineLabels, type LineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
-import { chartCategories, type ChartCategories } from '../renderers/chart-categories.js';
+import { toEChartsOption, chartLayoutKey, type ChartSize } from '../renderers/echarts-adapter.js';
+import { applyChartTheme, themeColors, type ChartTheme } from '../renderers/chart-theme.js';
+import { applyLineLabels, layLineLabels, readLineLabels, type DrawnLineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
+import { categoryBands, chartCategories, type ChartCategories } from '../renderers/chart-categories.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
 
 // Tree-shakeable ECharts imports
 import * as echarts from 'echarts/core';
-import { BarChart, LineChart, PieChart, ScatterChart, RadarChart, HeatmapChart, BoxplotChart, FunnelChart, TreemapChart, CustomChart } from 'echarts/charts';
-import {
-  GridComponent,
-  TooltipComponent,
-  LegendComponent,
-  RadarComponent,
-  MarkLineComponent,
-  MarkPointComponent,
-  VisualMapComponent,
-} from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
+import { CHART_MODULES } from '../renderers/chart-modules.js';
 
 // The CDN script maps these imports onto the page's `echarts` global, a full build that has every chart and
 // component registered already and exports none of them by name — `use` is then given nothing to install.
-echartsUse([
-  BarChart,
-  LineChart,
-  PieChart,
-  ScatterChart,
-  RadarChart,
-  HeatmapChart,
-  BoxplotChart,
-  FunnelChart,
-  TreemapChart,
-  CustomChart,
-  GridComponent,
-  TooltipComponent,
-  LegendComponent,
-  RadarComponent,
-  MarkLineComponent,
-  MarkPointComponent,
-  VisualMapComponent,
-  CanvasRenderer,
-]);
+echartsUse([...CHART_MODULES, CanvasRenderer]);
 
 function echartsUse(modules: unknown[]): void {
   // Without that global there is nothing to install into; the other widgets of the script still draw.
@@ -132,7 +105,7 @@ export class UwChart extends LitElement {
   /** The layout the current option was built for (see chartLayoutKey) — a resize that changes it rebuilds. */
   private _layoutKey = '';
   /** The labels over the vertical reference lines, and how they were last laid out — a resize that parts or joins them redraws. */
-  private _lineLabels: { item: Record<string, unknown>; text: string; font: string }[] = [];
+  private _lineLabels: DrawnLineLabel[] = [];
   private _lineLabelKey = '';
   /** The theme tokens the current option was built with (see _themeKey) — a page theme change that moves them redraws. */
   private _themeKey = '';
@@ -214,12 +187,8 @@ export class UwChart extends LitElement {
     this._categories = { ...found, bands: this._bands(found) };
   }
 
-  private _bands({ axis, items }: ChartCategories): [number, number][] {
-    const centre = (i: number) => Number(this._chart!.convertToPixel(axis === 'x' ? { xAxisIndex: 0 } : { yAxisIndex: 0 }, i as never));
-    const whole = axis === 'x' ? this._container!.clientWidth : this._container!.clientHeight;
-    if (items.length < 2) return [[0, whole]];
-    const size = Math.abs(centre(1) - centre(0));
-    return items.map((_, i) => [centre(i) - size / 2, size]);
+  private _bands(categories: ChartCategories): [number, number][] {
+    return categoryBands(this._chart!, categories, categories.axis === 'x' ? this._container!.clientWidth : this._container!.clientHeight);
   }
 
   protected firstUpdated() {
@@ -303,100 +272,21 @@ export class UwChart extends LitElement {
     this._layoutKey = chartLayoutKey(size);
     this._themeKey = this._readThemeKey();
     const option = toEChartsOption(this.spec, size);
-
-    // Inject theme colors from CSS custom properties,
-    // but only if the spec didn't provide explicit colors
-    const hasSpecColors = Array.isArray(
-      (this.spec.options as Record<string, unknown> | undefined)?.colors,
-    ) && ((this.spec.options as Record<string, unknown>).colors as unknown[]).length > 0;
-    if (!hasSpecColors) {
-      const themeColors = this._readThemeColors();
-      if (themeColors.length > 0) {
-        option.color = themeColors;
-      }
-    }
-    const hasExplicitBg = !!(
-      (this.spec.options as Record<string, unknown> | undefined)?.echarts as Record<string, unknown> | undefined
-    )?.backgroundColor;
-    if (!hasExplicitBg && this._readCSSVar('--u-widget-bg')) {
-      option.backgroundColor = 'transparent';
-    }
-
-    // Inject text/axis/grid theme from CSS variables
-    this._applyThemeStyle(option);
-    this._resolveColors(option);
-    fadeAreas(option, (color, alpha) => echarts.color.modifyAlpha(color, alpha) as string | undefined);
+    applyChartTheme(this.spec, option, this._theme, (color, alpha) => echarts.color.modifyAlpha(color, alpha) as string | undefined);
 
     this._chart.setOption(option, true);
 
     // Where two labels meet depends on the drawn plot, so they are laid out once it stands.
-    this._lineLabels = this._readLineLabels(option);
+    this._lineLabels = readLineLabels(option);
     const places = this._layLineLabels();
     this._lineLabelKey = JSON.stringify(places);
-    if (places.some((p) => p.align !== 'center' || p.row > 0)) {
-      this._applyLineLabels(option, places);
-      this._chart.setOption(option, true);
-    }
+    if (applyLineLabels(option, this._lineLabels, places)) this._chart.setOption(option, true);
     // After this update: the choices are drawn by the next one.
     queueMicrotask(() => { if (this._chart) this._placeCategories(option); });
   }
 
-  private _readLineLabels(option: Record<string, unknown>): typeof this._lineLabels {
-    const base = option.textStyle as { fontSize?: number; fontFamily?: string } | undefined;
-    const series = Array.isArray(option.series) ? (option.series as Record<string, unknown>[]) : [];
-    return series.flatMap((s) => {
-      const markLine = s.markLine as { data?: unknown[]; label?: Record<string, unknown> } | undefined;
-      return (Array.isArray(markLine?.data) ? markLine.data : []).flatMap((entry) => {
-        const item = entry as Record<string, unknown>;
-        if (!item || Array.isArray(entry) || item.xAxis === undefined) return [];
-        const label = { ...markLine!.label, ...(item.label as Record<string, unknown> | undefined) };
-        // Words only ECharts knows (a date it writes itself, a passthrough's function), or a place the spec chose.
-        if (typeof label.formatter !== 'string' || label.show === false || (label.position !== 'end' && label.position !== 'start')) return [];
-        const font = `${label.fontSize ?? base?.fontSize ?? 12}px ${label.fontFamily ?? base?.fontFamily ?? 'sans-serif'}`;
-        return [{ item, text: label.formatter, font }];
-      });
-    });
-  }
-
   private _layLineLabels(): LineLabelPlace[] {
-    if (!this._chart || this._lineLabels.length < 2) return [];
-    const pen = document.createElement('canvas').getContext('2d');
-    if (!pen) return [];
-    const labels: LineLabel[] = this._lineLabels.map(({ item, text, font }) => {
-      pen.font = font;
-      return { x: Number(this._chart!.convertToPixel({ xAxisIndex: 0 }, item.xAxis as number | string)), width: pen.measureText(text).width };
-    });
-    if (labels.some((l) => !Number.isFinite(l.x))) return [];
-    return placeLineLabels(labels, this._chart.getWidth());
-  }
-
-  private _applyLineLabels(option: Record<string, unknown>, places: LineLabelPlace[]) {
-    const rowHeight = (font: string) => Math.ceil(parseFloat(font) * 1.3);
-    this._lineLabels.forEach(({ item, font }, i) => {
-      const { align, row } = places[i];
-      item.label = {
-        ...(item.label as object),
-        ...(align !== 'center' && { align, padding: align === 'right' ? [0, 3, 0, 0] : [0, 0, 0, 3] }),
-        ...(row > 0 && { distance: LINE_LABEL_DISTANCE + row * rowHeight(font) }),
-      };
-    });
-    const rows = Math.max(...places.map((p) => p.row));
-    const grid = option.grid as { top?: unknown } | undefined;
-    if (rows > 0 && typeof grid?.top === 'number') {
-      option.grid = { ...grid, top: grid.top + rows * Math.max(...this._lineLabels.map((l) => rowHeight(l.font))) };
-    }
-  }
-
-  /** The adapter names a theme colour as `var(--token, fallback)`; the canvas needs the colour itself. */
-  private _resolveColors(option: Record<string, unknown>) {
-    const read = (style: { color?: unknown } | undefined) => {
-      const [, token, fallback] = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(String(style?.color)) ?? [];
-      if (token) style!.color = this._readCSSVar(token) || fallback;
-    };
-    for (const s of [option.series].flat() as Record<string, any>[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
-      read(s?.markLine?.lineStyle);
-      if (Array.isArray(s?.data)) for (const item of s.data) read(item?.itemStyle);
-    }
+    return this._chart ? layLineLabels(this._chart, this._lineLabels, (text, font) => echarts.format.getTextRect(text, font)) : [];
   }
 
   private _canvasSize(): ChartSize | undefined {
@@ -404,80 +294,10 @@ export class UwChart extends LitElement {
     return { width: this._container.clientWidth, height: this._container.clientHeight };
   }
 
-  private _applyThemeStyle(option: Record<string, unknown>) {
-    const textColor = this._readCSSVar('--u-widget-text');
-    const secondaryColor = this._readCSSVar('--u-widget-text-secondary');
-    const borderColor = this._readCSSVar('--u-widget-border');
-
-    if (!textColor) return; // no theme vars available
-
-    // Text sizes follow the widget's type tokens (caption for axes and the chart's own text, label for the legend), so a
-    // page that rescales its type — a large-text wall display — rescales the chart with it. A size the option already
-    // carries (the compact layout's) is kept.
-    const caption = this._readFontPx('--u-widget-font-size-caption');
-    const label = this._readFontPx('--u-widget-font-size-label');
-
-    // Global text style
-    const fontFamily = this._readCSSVar('--u-widget-font-family');
-    option.textStyle = {
-      ...(caption ? { fontSize: caption } : {}),
-      ...(option.textStyle as Record<string, unknown>),
-      color: textColor,
-      ...(fontFamily && { fontFamily }),
-    };
-
-    // Axis styling — deep-merge into existing axis config preserving all existing properties
-    const mergeAxisTheme = (axis: unknown): unknown => {
-      if (!axis || typeof axis !== 'object') return axis;
-      if (Array.isArray(axis)) return axis.map(mergeAxisTheme);
-      const a = axis as Record<string, unknown>;
-      const existingLine = a.axisLine as Record<string, unknown> ?? {};
-      const existingLineStyle = existingLine.lineStyle as Record<string, unknown> ?? {};
-      const existingSplit = a.splitLine as Record<string, unknown> ?? {};
-      const existingSplitStyle = existingSplit.lineStyle as Record<string, unknown> ?? {};
-      return {
-        ...a,
-        axisLabel: { ...(caption ? { fontSize: caption } : {}), ...(a.axisLabel as Record<string, unknown> ?? {}), color: secondaryColor || textColor },
-        axisLine: { ...existingLine, lineStyle: { ...existingLineStyle, color: borderColor || secondaryColor } },
-        splitLine: { ...existingSplit, lineStyle: { ...existingSplitStyle, color: borderColor } },
-      };
-    };
-    if (option.xAxis) option.xAxis = mergeAxisTheme(option.xAxis);
-    if (option.yAxis) option.yAxis = mergeAxisTheme(option.yAxis);
-
-    // The last values' words are read as text — in the text colour.
-    // Reference lines' labels — in the secondary text colour unless a line gives its own (a data item's label wins).
-    const series = Array.isArray(option.series) ? (option.series as Record<string, unknown>[]) : [];
-    for (const s of series) {
-      const mark = s.markPoint as { label?: Record<string, unknown> } | undefined;
-      if (mark?.label) s.markPoint = { ...mark, label: { color: textColor, ...(label ? { fontSize: label } : {}), ...mark.label } };
-      const markLine = s.markLine as Record<string, unknown> | undefined;
-      if (!markLine) continue;
-      s.markLine = { ...markLine, label: { color: secondaryColor || textColor, ...(markLine.label as Record<string, unknown> ?? {}) } };
-    }
-
-    // Legend — merge textStyle preserving existing properties
-    if (option.legend && typeof option.legend === 'object') {
-      const leg = option.legend as Record<string, unknown>;
-      option.legend = { ...leg, textStyle: { ...(label ? { fontSize: label } : {}), ...(leg.textStyle as Record<string, unknown> ?? {}), color: textColor } };
-    }
-  }
-
-  private _readThemeColors(): string[] {
-    const colors: string[] = [];
-    // Read --u-widget-chart-color-N (1-based) custom properties
-    for (let i = 1; i <= 10; i++) {
-      const c = this._readCSSVar(`--u-widget-chart-color-${i}`);
-      if (c) colors.push(c);
-      else break;
-    }
-    // Fallback: use --u-widget-primary as first color if no palette defined
-    if (colors.length === 0) {
-      const primary = this._readCSSVar('--u-widget-primary');
-      if (primary) colors.push(primary);
-    }
-    return colors;
-  }
+  private readonly _theme: ChartTheme = {
+    token: (name) => this._readCSSVar(name),
+    fontPx: (name) => this._readFontPx(name),
+  };
 
   private _readCSSVar(name: string): string {
     return getComputedStyle(this).getPropertyValue(name).trim();
@@ -501,7 +321,7 @@ export class UwChart extends LitElement {
   /** Every token _updateChart reads, in one string — equal keys draw the same chart. */
   private _readThemeKey(): string {
     return [
-      ...this._readThemeColors(),
+      ...themeColors(this._theme),
       this._readCSSVar('--u-widget-bg'),
       this._readCSSVar('--u-widget-text'),
       this._readCSSVar('--u-widget-text-secondary'),
@@ -535,6 +355,3 @@ declare global {
     'uw-chart': UwChart;
   }
 }
-
-/** How far ECharts sets a mark line's label from its end. */
-const LINE_LABEL_DISTANCE = 5;

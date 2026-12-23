@@ -66,3 +66,66 @@ export function placeLineLabels(labels: LineLabel[], canvas: number): LineLabelP
   }
   return places;
 }
+
+/** A vertical reference line's label as the option carries it. */
+export interface DrawnLineLabel {
+  item: Record<string, unknown>;
+  text: string;
+  font: string;
+}
+
+/** How far ECharts sets a mark line's label from its end. */
+const LINE_LABEL_DISTANCE = 5;
+
+/** The labels over the vertical reference lines of a built option. */
+export function readLineLabels(option: Record<string, unknown>): DrawnLineLabel[] {
+  const base = option.textStyle as { fontSize?: number; fontFamily?: string } | undefined;
+  const series = Array.isArray(option.series) ? (option.series as Record<string, unknown>[]) : [];
+  return series.flatMap((s) => {
+    const markLine = s.markLine as { data?: unknown[]; label?: Record<string, unknown> } | undefined;
+    return (Array.isArray(markLine?.data) ? markLine.data : []).flatMap((entry) => {
+      const item = entry as Record<string, unknown>;
+      if (!item || Array.isArray(entry) || item.xAxis === undefined) return [];
+      const label = { ...markLine!.label, ...(item.label as Record<string, unknown> | undefined) };
+      // Words only ECharts knows (a date it writes itself, a passthrough's function), or a place the spec chose.
+      if (typeof label.formatter !== 'string' || label.show === false || (label.position !== 'end' && label.position !== 'start')) return [];
+      const font = `${label.fontSize ?? base?.fontSize ?? 12}px ${label.fontFamily ?? base?.fontFamily ?? 'sans-serif'}`;
+      return [{ item, text: label.formatter, font }];
+    });
+  });
+}
+
+/** Lay the labels out over the plot `chart` has drawn. */
+export function layLineLabels(
+  chart: { convertToPixel(finder: never, value: never): unknown; getWidth(): number },
+  labels: DrawnLineLabel[],
+  measure: (text: string, font: string) => { width: number },
+): LineLabelPlace[] {
+  if (labels.length < 2) return [];
+  const drawn = labels.map(({ item, text, font }) => ({
+    x: Number(chart.convertToPixel({ xAxisIndex: 0 } as never, item.xAxis as never)),
+    width: measure(text, font).width,
+  }));
+  if (drawn.some((l) => !Number.isFinite(l.x))) return [];
+  return placeLineLabels(drawn, chart.getWidth());
+}
+
+/** Write the places into the option, with room above the plot for the rows used. Whether it changed anything. */
+export function applyLineLabels(option: Record<string, unknown>, labels: DrawnLineLabel[], places: LineLabelPlace[]): boolean {
+  if (!places.some((p) => p.align !== 'center' || p.row > 0)) return false;
+  const rowHeight = (font: string) => Math.ceil(parseFloat(font) * 1.3);
+  labels.forEach(({ item, font }, i) => {
+    const { align, row } = places[i];
+    item.label = {
+      ...(item.label as object),
+      ...(align !== 'center' && { align, padding: align === 'right' ? [0, 3, 0, 0] : [0, 0, 0, 3] }),
+      ...(row > 0 && { distance: LINE_LABEL_DISTANCE + row * rowHeight(font) }),
+    };
+  });
+  const rows = Math.max(...places.map((p) => p.row));
+  const grid = option.grid as { top?: unknown } | undefined;
+  if (rows > 0 && typeof grid?.top === 'number') {
+    option.grid = { ...grid, top: grid.top + rows * Math.max(...labels.map((l) => rowHeight(l.font))) };
+  }
+  return true;
+}

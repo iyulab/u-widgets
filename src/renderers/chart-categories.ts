@@ -23,7 +23,11 @@ const SELECTABLE = new Set(['chart.bar', 'chart.line', 'chart.area', 'chart.wate
  * category axis (a numeric or time x). A category's place in the list is its row in `spec.data`.
  */
 export function chartCategories(spec: UWidgetSpec, option: Record<string, unknown>): ChartCategories | null {
-  if (!SELECTABLE.has(spec.widget)) return null;
+  return SELECTABLE.has(spec.widget) ? readCategories(option) : null;
+}
+
+/** The categories of a drawn option, each with the words for its values, or `null` where it has no category axis. */
+export function readCategories(option: Record<string, unknown>): ChartCategories | null {
   const axisOf = (key: string) => [option[key]].flat()[0] as { type?: string; data?: unknown[]; axisLabel?: { formatter?: unknown } } | undefined;
   const axis = axisOf('xAxis')?.type === 'category' ? 'x' : axisOf('yAxis')?.type === 'category' ? 'y' : null;
   if (!axis) return null;
@@ -47,6 +51,18 @@ export function chartCategories(spec: UWidgetSpec, option: Record<string, unknow
       return { name, text: [shown, ...values].join(', '), value: steps ? undefined : valueAt(series[0] ?? {}, i) };
     }),
   };
+}
+
+/** The pixels each category covers along its axis, in a canvas `whole` pixels long that way. */
+export function categoryBands(
+  chart: { convertToPixel(finder: never, value: never): unknown },
+  { axis, items }: ChartCategories,
+  whole: number,
+): [from: number, size: number][] {
+  const centre = (i: number) => Number(chart.convertToPixel((axis === 'x' ? { xAxisIndex: 0 } : { yAxisIndex: 0 }) as never, i as never));
+  if (items.length < 2) return [[0, whole]];
+  const size = Math.abs(centre(1) - centre(0));
+  return items.map((_, i) => [centre(i) - size / 2, size]);
 }
 
 /** Where a chart that draws its values with helper series (a waterfall) leaves the words for each category. */
