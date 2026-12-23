@@ -1,6 +1,6 @@
 import type { UWidgetSpec, NormalizedMapping, ReferenceLineOption, ChartSeriesOption, LineStyleKeyword } from '../core/types.js';
 import { escapeHtml } from '../core/escape.js';
-import { formatValue, localIsoString, parseDateText } from '../core/format.js';
+import { formatValue, localIsoString, parseDateText, plainCodeDigits } from '../core/format.js';
 import { normalizeMapping } from '../core/normalize.js';
 import { isDateLikeString } from '../core/utils.js';
 import { infer } from '../core/infer.js';
@@ -1911,6 +1911,6 @@ function applyAxisFormat(
 
 /** The smallest difference a format with fixed fraction digits shows (`number:0` → 1, `percent:1` → 0.1); none for any other. */
 function smallestStep(fmt: string): number | undefined {
-  const digits = /^(?:number|percent):(\d+)$/.exec(fmt)?.[1];
+  const digits = /^(?:number|percent):(\d+)$/.exec(fmt)?.[1] ?? plainCodeDigits(fmt);
   return digits === undefined ? undefined : Number(`1e-${digits}`);
 }

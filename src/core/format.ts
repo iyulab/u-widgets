@@ -12,9 +12,9 @@ export type NumberCodeReader = (value: unknown, code: string, locale?: string) =
 let codeReader: NumberCodeReader | undefined;
 
 /**
- * Turn on reading of spreadsheet format codes — what `@iyulab/u-widgets/components` does by importing it, with the
- * engine `@iyulab/components` shares with its table and sheet. Without a reader a code-shaped `format` is written as
- * the plain value, with a console warning.
+ * Turn on reading of every spreadsheet format code — what `@iyulab/u-widgets/components` does by importing it, with the
+ * engine `@iyulab/components` shares with its table and sheet. Without a reader the plain codes (digits, thousands,
+ * `%` — `PLAIN_CODE`) are still read here; any other code is written as the plain value, with a console warning.
  */
 export function setNumberCodeReader(reader: NumberCodeReader | undefined): void {
   codeReader = reader;
@@ -41,9 +41,56 @@ function warnOnce(message: string): void {
   console.warn(`[@iyulab/u-widgets] ${message}`);
 }
 
+/** The codes read without a reader: digit placeholders, thousands grouping, a fraction, a `%` — `0` · `#,##0` · `#,##0.00` · `0.0%`. */
+const PLAIN_CODE = /^([0#]+(?:,[0#]+)*)(?:\.([0#]*))?(%?)$/;
+
+/**
+ * The fraction digits a plain code keeps of the value itself — `#,##0.0` keeps one, `0%` two (a percent code multiplies
+ * by 100). `undefined` for any other format.
+ */
+export function plainCodeDigits(format: string): number | undefined {
+  const match = PLAIN_CODE.exec(format);
+  return match ? (match[2]?.length ?? 0) + (match[3] ? 2 : 0) : undefined;
+}
+
+/** A plain code's text, the same the shared engine writes; `null` when the code is not plain (or asks for more digits than `Intl` writes). */
+function formatByPlainCode(value: unknown, code: string, locale?: string): string | null {
+  const match = PLAIN_CODE.exec(code);
+  if (!match) return null;
+  const [, whole, fraction = '', percent] = match;
+  const wholeDigits = whole!.replace(/[^0]/g, '').length;
+  if (wholeDigits > 21 || fraction.length > 100) return null;
+  const num = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  if (isNaN(num)) return String(value);
+
+  const options: Intl.NumberFormatOptions = {
+    minimumIntegerDigits: Math.max(1, wholeDigits),
+    minimumFractionDigits: fraction.replace(/#/g, '').length,
+    maximumFractionDigits: fraction.length,
+    useGrouping: whole!.includes(','),
+  };
+  let nf: Intl.NumberFormat;
+  try {
+    nf = new Intl.NumberFormat(locale, options);
+  } catch {
+    nf = new Intl.NumberFormat(undefined, options);
+  }
+  const abs = Math.abs(num);
+  let text = nf.format(percent ? abs * 100 : abs);
+  const sign = num < 0 && text !== nf.format(0) ? '-' : '';
+  // `#` alone writes no zero before the point (`#.##` → `.5`), and nothing at all for zero.
+  if (wholeDigits === 0) {
+    const zero = new Intl.NumberFormat(nf.resolvedOptions().locale, { maximumFractionDigits: 0 }).format(0);
+    if (text.startsWith(zero)) text = text.slice(zero.length);
+  }
+  return sign + text + percent;
+}
+
 function formatByCode(value: unknown, code: string, locale?: string): string {
   if (!codeReader) {
-    warnOnce(`format "${code}" is a spreadsheet number-format code — import '@iyulab/u-widgets/components' to read it; the value is shown as is.`);
+    const plain = formatByPlainCode(value, code, locale);
+    if (plain !== null) return plain;
+    warnOnce(`format "${code}" is a spreadsheet number-format code beyond digits, thousands and % — import '@iyulab/u-widgets/components' to read it; the value is shown as is.`);
     return String(value);
   }
   const read = codeReader(value, code, locale);
@@ -67,8 +114,9 @@ const ZERO_DECIMAL_CURRENCIES = new Set([
  * `"currency:EUR"`, `"percent"`, `"percent:1"`, `"date"`, `"datetime"`, `"time"` (`"date:ms"` · `"datetime:s"` — the value is an epoch
  * timestamp in milliseconds / seconds, written as local wall-clock time; without `:ms` / `:s` a number is not read as a date, since digits
  * such as `20250115` are as likely a compact date), `"bytes"`. Returns `String(value)` for
- * unknown formats, except a spreadsheet number-format code (`"#,##0.00"`, `"0.0%"`), which `@iyulab/u-widgets/components`
- * reads with the engine `@iyulab/components` shares with its table and sheet. It is the one grammar a format is written in — a value's `format`, a column's, a chart axis's.
+ * unknown formats, except a spreadsheet number-format code: digits, thousands and `%` (`"#,##0.00"`, `"0.0%"` — a ratio,
+ * 0.256 is `25.6%`) are read as they are, and the rest of the code language (`"#,##0;[Red](#,##0)"`, `"#,##0원"`) once
+ * `@iyulab/u-widgets/components` is imported, with the engine `@iyulab/components` shares with its table and sheet. It is the one grammar a format is written in — a value's `format`, a column's, a chart axis's.
  *
  * @param value - The value to format (coerced to number where needed).
  * @param format - Format hint, optionally with a parameter after `:` (e.g., `"currency:USD"`).

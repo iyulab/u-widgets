@@ -216,6 +216,8 @@ describe('bundle size budget', () => {
     // Re-baselined from 11.75 KB for validate's note on a format word the grammar does not have (an axis `xFormat: "month"`
     // was shown as the plain value, silently): the message and the check, with the word list read from `formatValue`'s own
     // list rather than written twice — 11.77 KB measured.
+    // Re-baselined from 11.9 KB for the plain number-format codes (digits, thousands, `%`) read without the shared engine —
+    // 12.18 KB measured. The engine for every other code is still not here.
     // Re-baselined from 11.9 KB for the tone names, which the waterfall now reads too: 12.05 KB measured. The names were
     // taken out of the module with the tone styles first; with those it was 12.98 KB.
     // Re-baselined from 12.25 KB: 12.25 KB and 4 bytes measured, the names `./static` takes from these chunks.
