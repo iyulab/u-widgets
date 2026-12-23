@@ -341,7 +341,8 @@ readings is readable at about 50px tall.
 (a percentage, with `trend`: `up` · `down` · `flat`), `icon`, `tone` (the value's colour — [Tones](#tones)), `emphasis`,
 `meter` (the value against its range — [Meters](#meters)), `note` (a line under the value) and `sparkline` — the recent
 values, oldest first, drawn as a small line under the value. The line is scaled to its own range (it shows the shape,
-not the size), takes the tone's colour or the primary one, and needs two numbers or more.
+not the size), takes the tone's colour or the primary one, and needs two numbers or more. A `null` keeps its place and breaks the
+line, so a month without a value reads as missing rather than moving the later months.
 
 The arrow of `trend` says direction; the colour of the change says whether that is good news, and `polarity` decides
 which: `higher-better` (a rise is good — what a metric without `polarity` shows), `lower-better` (a defect rate, a lead

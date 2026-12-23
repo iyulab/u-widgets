@@ -1,4 +1,4 @@
-import { LitElement, html, css, nothing } from 'lit';
+import { LitElement, html, svg, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { themeStyles } from '../styles/tokens.js';
@@ -29,25 +29,38 @@ interface MetricData {
   format?: string;
   tone?: Tone;
   emphasis?: Emphasis;
-  sparkline?: number[];
+  /** One entry per place in time; `null` is a place without a value. */
+  sparkline?: (number | null)[];
 }
 
 /**
  * The recent values under a figure as a small line, oldest first, scaled to their own range — the shape of the
- * last hours, not their size. Two values or more draw it; anything that is not a number is left out.
+ * last hours, not their size. Two numbers or more draw it. A place without a number keeps its width and breaks the
+ * line; a number alone between two gaps is a dot (`dots` — the round caps of lines of no length).
  */
-function sparklinePaths(values: number[]): { line: string; area: string } | undefined {
-  if (values.length < 2) return undefined;
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const points = values.map((v, i) => {
-    const x = (i / (values.length - 1)) * 100;
+function sparklinePaths(values: (number | null)[]): { line: string; area: string; dots: string } | undefined {
+  const numbers = values.filter((v) => v !== null);
+  if (numbers.length < 2) return undefined;
+  const min = Math.min(...numbers);
+  const max = Math.max(...numbers);
+  const runs: { x: number; y: number }[][] = [[]];
+  values.forEach((v, i) => {
+    if (v === null) {
+      runs.push([]);
+      return;
+    }
     // A flat run sits in the middle; otherwise the lowest value at the bottom and the highest at the top, inside
     // a margin so the stroke is not cut.
     const y = max === min ? 12 : 22 - ((v - min) / (max - min)) * 20;
-    return `${round(x)},${round(y)}`;
+    runs[runs.length - 1].push({ x: round((i / (values.length - 1)) * 100), y: round(y) });
   });
-  return { line: `M${points.join('L')}`, area: `M0,24L${points.join('L')}L100,24Z` };
+  const lines = runs.filter((run) => run.length > 1);
+  const path = (run: { x: number; y: number }[]) => run.map((p) => `${p.x},${p.y}`).join('L');
+  return {
+    line: lines.map((run) => `M${path(run)}`).join(''),
+    area: lines.map((run) => `M${run[0].x},24L${path(run)}L${run[run.length - 1].x},24Z`).join(''),
+    dots: runs.filter((run) => run.length === 1).map((run) => `M${path(run)}h0`).join(''),
+  };
 }
 
 const round = (n: number) => Math.round(n * 100) / 100;
@@ -136,7 +149,7 @@ function toMetricData(
     tone: normalizeTone(data.tone, 'uw-metric'),
     emphasis: normalizeEmphasis(data.emphasis, 'uw-metric'),
     sparkline: Array.isArray(data.sparkline)
-      ? (data.sparkline as unknown[]).filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+      ? (data.sparkline as unknown[]).map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : null))
       : undefined,
   };
 }
@@ -250,7 +263,8 @@ export class UwMetric extends LitElement {
       color: var(--u-widget-primary-text, #4f46e5);
       overflow: visible;
     }
-    .metric-sparkline .line { fill: none; stroke: currentColor; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+    .metric-sparkline .line { fill: none; stroke: currentColor; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+    .metric-sparkline .dots { fill: none; stroke: currentColor; stroke-width: 4; vector-effect: non-scaling-stroke; stroke-linecap: round; }
     .metric-sparkline .area { fill: currentColor; opacity: 0.14; }
     .metric[data-tone] .metric-sparkline { color: var(--tone); }
 
@@ -348,11 +362,11 @@ export class UwMetric extends LitElement {
     `;
   }
 
-  private renderSparkline(values: number[] | undefined) {
+  private renderSparkline(values: MetricData['sparkline']) {
     const paths = values && sparklinePaths(values);
     if (!paths) return nothing;
     return html`<svg class="metric-sparkline" part="sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true">
-      <path class="area" d=${paths.area}></path><path class="line" d=${paths.line}></path>
+      <path class="area" d=${paths.area}></path><path class="line" d=${paths.line}></path>${paths.dots ? svg`<path class="dots" d=${paths.dots}></path>` : nothing}
     </svg>`;
   }
 

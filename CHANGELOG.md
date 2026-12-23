@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- **A `sparkline` keeps the place of a missing value.** A `null` (or anything that is not a number) was dropped and the later values moved up; it now holds its place and breaks the line, and a value alone between two gaps is a dot.
 - **An arc gauge opens at its foot.** The arc was drawn a quarter turn round: the scale began at the lower right and its opening faced right, so a reading's place on the arc did not read as low or high. It now runs from the lower left over the top to the lower right, and takes less height for the same width.
 
 ### Changed
