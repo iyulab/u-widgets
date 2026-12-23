@@ -152,6 +152,7 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
   // A value axis no format option reached reads its numbers in the widget locale — ECharts writes
   // English grouping and a dot decimal («50,000» reads as fifty on a German page).
   applyLocaleNumberDefaults(result, locale);
+  labelReferenceValues(result, locale);
 
   // A value format the spec gives its value axis — and its unit — is also how the tooltip writes the values.
   if (isCartesian && valueFormat) applyTooltipValueFormat(result, valueFormat, locale, unit);
@@ -188,6 +189,7 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
     // locale default too — only where no formatter is set, so one given there still wins.
     applyLocaleNumberDefaults(result, locale);
   }
+  applyPointerFormat(result, locale);
 
   // Guard series-type false affordance: catches both options.series[i].type
   // overrides and options.echarts.series passthrough at the final assembly point.
@@ -508,6 +510,9 @@ function roundAway(x: number, direction: 1 | -1): number {
   return (direction > 0 ? Math.ceil(x / step) : Math.floor(x / step)) * step;
 }
 
+/** The value a reference line was given, on its mark-line item — a histogram's coordinate is a bin index instead. */
+const REFERENCE_VALUE = Symbol('reference value');
+
 /**
  * `options.referenceLines` → an ECharts `markLine` (placed on the first series).
  *
@@ -525,7 +530,9 @@ function buildMarkLine(
     silent: true,
     symbol: 'none',
     data: refLines.map((rl) => {
-      const item: Record<string, unknown> = rl.axis === 'x' ? { xAxis: toX(rl.value) } : { yAxis: rl.value };
+      const item: Record<string | symbol, unknown> = rl.axis === 'x' ? { xAxis: toX(rl.value) } : { yAxis: rl.value };
+      // Read by labelReferenceValues, which writes the value of a line without a label.
+      if (!rl.label) item[REFERENCE_VALUE] = rl.value;
       if (rl.label) item.name = rl.label;
       // What a line says — its label, or without one its value, which ECharts writes — is placed here. A y line's goes
       // inside the plot, above the line's right end: at 'end', ECharts' default, it sits outside the plot's right edge,
@@ -1796,12 +1803,68 @@ function applyLocaleNumberDefaults(result: Record<string, unknown>, locale?: str
   result.tooltip = { ...tooltip, valueFormatter };
 }
 
+/**
+ * The value an axis pointer writes — the first line of the tooltip over a numeric x axis — as the axis writes its
+ * ticks. ECharts words it on its own, in English grouping and padded to the axis's precision, whatever the tick labels
+ * say. Runs on the merged option, so a format the `options.echarts` passthrough gives the axis is followed and a
+ * formatter it gives the pointer wins.
+ */
+function applyPointerFormat(result: Record<string, unknown>, locale?: string): void {
+  const { axisFormatter, pointerFormatter } = localeFormatters(locale);
+  const withPointer = (a: unknown): unknown => {
+    if (!isPlainObject(a) || (a.type !== 'value' && a.type !== 'log')) return a;
+    const pointer = isPlainObject(a.axisPointer) ? a.axisPointer : {};
+    const label = isPlainObject(pointer.label) ? pointer.label : {};
+    if (label.formatter !== undefined) return a;
+    const tick = isPlainObject(a.axisLabel) ? a.axisLabel.formatter : undefined;
+    let formatter = pointerFormatter;
+    if (typeof tick === 'string') formatter = (point) => tick.replace('{value}', pointerFormatter(point));
+    else if (typeof tick === 'function' && tick !== axisFormatter) formatter = (point) => String(tick(point.value, 0));
+    return { ...a, axisPointer: { ...pointer, label: { ...label, formatter } } };
+  };
+  for (const key of ['xAxis', 'yAxis'] as const) {
+    const axis = result[key];
+    if (Array.isArray(axis)) result[key] = axis.map(withPointer);
+    else if (axis) result[key] = withPointer(axis);
+  }
+}
+
+/** `value` to four significant digits, and never fewer than all its whole ones and a decimal: 132.48291 → 132.5. */
+function shortNumber(value: number): number {
+  if (!Number.isFinite(value) || value === 0) return value;
+  const decimals = Math.max(1, 3 - Math.floor(Math.log10(Math.abs(value))));
+  return decimals > 100 ? value : Number(value.toFixed(decimals));
+}
+
+/**
+ * What a reference line without a label says: its value as its axis writes one. ECharts words it with a decimal point
+ * whatever the locale. A date is left to ECharts, which writes it as the time axis does.
+ */
+function labelReferenceValues(result: Record<string, unknown>, locale?: string): void {
+  const { axisFormatter } = localeFormatters(locale);
+  for (const s of (result.series as Record<string, unknown>[] | undefined) ?? []) {
+    for (const item of ((s.markLine as { data?: Record<string | symbol, unknown>[] } | undefined)?.data ?? [])) {
+      const value = item[REFERENCE_VALUE];
+      delete item[REFERENCE_VALUE];
+      if (typeof value !== 'number') continue;
+      const key = item.xAxis !== undefined ? 'xAxis' : 'yAxis';
+      const axis = [result[key]].flat()[0] as Record<string, unknown> | undefined;
+      if (axis?.type === 'time') continue;
+      const tick = (axis?.axisLabel as { formatter?: unknown } | undefined)?.formatter;
+      const onAxis = item[key] === value && axis?.type !== 'category' && typeof tick === 'function';
+      item.label = { ...(item.label as object), formatter: onAxis ? String(tick(value, 0)) : axisFormatter(value) };
+    }
+  }
+}
+
 interface LocaleFormatters {
   axisFormatter: (value: number | string) => string;
   valueFormatter: (value: unknown) => string | string[];
+  /** A tick stands at a round value and is written with every digit it has; a point can stand anywhere, and is cut short. */
+  pointerFormatter: (point: { value: number | string }) => string;
 }
 
-/** One pair per locale — the same spec yields the same option, functions included. */
+/** One set per locale — the same spec yields the same option, functions included. */
 const LOCALE_FORMATTERS = new Map<string, LocaleFormatters>();
 
 function localeFormatters(locale?: string): LocaleFormatters {
@@ -1814,6 +1877,7 @@ function localeFormatters(locale?: string): LocaleFormatters {
     pair = {
       axisFormatter: (value) => (typeof value === 'number' ? format(value) : String(value)),
       valueFormatter: (value) => (Array.isArray(value) ? value.map(readable) : readable(value)),
+      pointerFormatter: ({ value }) => (typeof value === 'number' ? format(shortNumber(value)) : String(value)),
     };
     LOCALE_FORMATTERS.set(key, pair);
   }

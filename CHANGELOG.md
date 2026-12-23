@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- **The tooltip's header over a numeric x axis reads in the widget's locale.** It was the chart engine's own text whatever the locale — `1,050.00` over values written `2,5` on a German page. It is now written as the axis writes its ticks (`xFormat` included), a long fraction cut to four significant digits. An `axisPointer.label.formatter` in `options.echarts` still wins.
+- **A reference line without a `label` writes its value as its axis does**, in the locale: `5,76`, not `5.76`, on a German page.
+- **The labels of vertical reference lines that stand close together are laid out side by side** instead of over each other: the left one ends at its line and the right one starts at its own, and one that still has no room goes a row up. They are laid out again when the chart is resized.
 - **An arc gauge opens at its foot.** The arc was drawn a quarter turn round: the scale began at the lower right and its opening faced right, so a reading's place on the arc did not read as low or high. It now runs from the lower left over the top to the lower right, and takes less height for the same width.
 
 ### Changed
