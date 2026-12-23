@@ -1,28 +1,14 @@
 import { css } from 'lit';
 import { getLocaleStrings, type UWidgetLocaleStrings } from './locale.js';
+import type { Tone } from './tone-names.js';
 
-/**
- * The tones a value's state is shown in — one vocabulary for every widget that colours by state.
- *
- * - `ok` · `watch` · `warn` · `alarm` — how far from normal: `watch` is the early sign before a warning.
- * - `info` — something to know, not a fault; its own colour, not the accent.
- * - `off` (switched off, not running) and `idle` (on, waiting for work) — both quiet, not alike.
- * - `accent` — picked out, with no judgement (the page's primary colour).
- * - `past` · `now` · `next` — where an item is in a sequence: a timeline, a queue, a schedule.
- *
- * An app's own state names (`cooking`, `boarding`, `free`) are mapped to these by the app; the tone is what a widget
- * draws.
- */
-export const TONES = ['ok', 'info', 'watch', 'warn', 'alarm', 'off', 'idle', 'accent', 'past', 'now', 'next'] as const;
-
-export type Tone = (typeof TONES)[number];
+export { TONES, isTone, normalizeTone, type Tone } from './tone-names.js';
 
 /** A second channel besides colour, for a state that must not be missed: the whole item inverted, hatched, stamped with its name, blinking, or struck through (cancelled, withdrawn). */
 export const EMPHASES = ['invert', 'hatch', 'stamp', 'blink', 'strike'] as const;
 
 export type Emphasis = (typeof EMPHASES)[number];
 
-const TONE_SET = new Set<string>(TONES);
 const EMPHASIS_SET = new Set<string>(EMPHASES);
 
 /** The mark a tone shows beside its text, so a state reads by shape as well as colour. */
@@ -46,30 +32,11 @@ export function toneMark(tone: Tone, glyph?: unknown): string {
   return typeof glyph === 'string' && glyph !== '' ? glyph : TONE_GLYPHS[tone];
 }
 
-export function isTone(value: unknown): value is Tone {
-  return typeof value === 'string' && TONE_SET.has(value);
-}
-
 export function isEmphasis(value: unknown): value is Emphasis {
   return typeof value === 'string' && EMPHASIS_SET.has(value);
 }
 
 const warned = new Set<string>();
-
-/**
- * `value` as a tone, or `undefined` when there is none. A value that is not a tone warns once per widget and word,
- * naming the tones — a misspelt tone draws as no tone rather than as a wrong one.
- */
-export function normalizeTone(value: unknown, widget: string): Tone | undefined {
-  if (value == null || value === '') return undefined;
-  if (isTone(value)) return value;
-  const key = `${widget}:${String(value)}`;
-  if (!warned.has(key)) {
-    warned.add(key);
-    console.warn(`[@iyulab/u-widgets] ${widget}: unknown tone "${String(value)}" — expected one of ${TONES.join(', ')}.`);
-  }
-  return undefined;
-}
 
 /** `value` as an emphasis, or `undefined` — an unknown word warns once per widget and word, like a tone. */
 export function normalizeEmphasis(value: unknown, widget: string): Emphasis | undefined {

@@ -4,6 +4,8 @@ import { formatValue, localIsoString, parseDateText } from '../core/format.js';
 import { normalizeMapping } from '../core/normalize.js';
 import { isDateLikeString } from '../core/utils.js';
 import { infer } from '../core/infer.js';
+import { labelSteps, stepText, stepTooltip, waterfallSeries, waterfallSteps, type WaterfallStep } from './waterfall.js';
+import { CATEGORY_TEXT } from './chart-categories.js';
 
 interface ConditionalStyleRule {
   field: string;
@@ -134,9 +136,11 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
   // writes the chart's `unit` after each figure.
   const locale = options.locale as string | undefined;
   const isCartesian = widget === 'chart.bar' || widget === 'chart.line' || widget === 'chart.area';
-  const unit = isCartesian && typeof options.unit === 'string' && options.unit !== '' ? options.unit : undefined;
-  const valueOn: 'xAxis' | 'yAxis' = options.horizontal ? 'xAxis' : 'yAxis';
-  const valueFormat = formatOption(options.valueAxisFormat) ?? formatOption(options.horizontal ? options.xFormat : options.yFormat)
+  const waterfall = widget === 'chart.waterfall' && Array.isArray(data) ? readWaterfall(data as Record<string, unknown>[], mapping) : undefined;
+  const horizontal = isCartesian && !!options.horizontal;
+  const unit = (isCartesian || waterfall) && typeof options.unit === 'string' && options.unit !== '' ? options.unit : undefined;
+  const valueOn: 'xAxis' | 'yAxis' = horizontal ? 'xAxis' : 'yAxis';
+  const valueFormat = formatOption(options.valueAxisFormat) ?? formatOption(horizontal ? options.xFormat : options.yFormat)
     ?? (unit ? 'number' : undefined);
   applyAxisFormat(result, 'xAxis', formatOption(options.xFormat), locale);
   applyAxisFormat(result, 'yAxis', formatOption(options.yFormat), locale);
@@ -144,7 +148,7 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
   // Semantic aliases: valueAxisFormat / categoryAxisFormat route to the value or category
   // axis regardless of horizontal orientation. In horizontal bar/line/area, the value axis
   // is xAxis and the category axis is yAxis — the reverse of vertical orientation.
-  if (isCartesian) {
+  if (isCartesian || waterfall) {
     applyAxisFormat(result, valueOn, unit ? valueFormat : formatOption(options.valueAxisFormat), locale, unit);
     applyAxisFormat(result, valueOn === 'xAxis' ? 'yAxis' : 'xAxis', formatOption(options.categoryAxisFormat), locale);
   }
@@ -159,6 +163,13 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
 
   // showLabel: true — each bar, point or area step writes its value, in the value format and unit the tooltip uses.
   if (isCartesian && options.showLabel === true) applyValueLabels(result, widget, options, valueFormat, locale, unit);
+
+  if (waterfall) {
+    const format = valueFormat ? buildAxisFormatter(valueFormat, locale, false, unit) : localeFormatters(locale).axisFormatter;
+    result.tooltip = { ...(result.tooltip as Record<string, unknown>), formatter: stepTooltip(waterfall, format) };
+    if (options.showLabel === true) labelSteps(result.series as Record<string, unknown>[], waterfall, format);
+    (result as Record<symbol, unknown>)[CATEGORY_TEXT] = waterfall.map((step) => stepText(step, format));
+  }
 
   if (isCartesian && options.lastValue === true) formatLastValues(result, valueFormat, locale, unit);
 
@@ -203,7 +214,9 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
  * top edge — or, for a y line whose label goes past the plot's right end, beside it, as wide as its words.
  */
 function markLineRoom(result: Record<string, unknown>): { markLineLabel: number; besideRight: number } {
-  const markLines = ((result.series as Record<string, unknown>[] | undefined) ?? []).flatMap((s) => ((s.markLine as { data?: Record<string, unknown>[] } | undefined)?.data ?? []));
+  const markLines = ((result.series as Record<string, unknown>[] | undefined) ?? []).flatMap((s) => ((s.markLine as { data?: Record<string, unknown>[] } | undefined)?.data ?? []))
+    // A line between two points (a waterfall's connectors) has no label.
+    .filter((m) => !Array.isArray(m));
   const besideRight = Math.max(0, ...markLines
     .filter((m) => m.yAxis !== undefined && (m.label as { position?: string } | undefined)?.position === 'end')
     // Without a formatter the words are the line's value.
@@ -1095,97 +1108,25 @@ function buildFunnel(
 function buildWaterfall(
   data: unknown,
   mapping: NormalizedMapping | undefined,
-  _options: Record<string, unknown>,
+  options: Record<string, unknown>,
 ): Record<string, unknown> {
   if (!Array.isArray(data)) return {};
 
-  const records = data as Record<string, unknown>[];
-  const xField = mapping?.x ?? guessStringField(records);
-  const yField = (mapping?.y ?? [guessNumberField(records)])[0];
-  const totalField = mapping?.total;
-
-  if (!xField || !yField) return {};
-
-  const categories: string[] = [];
-  const baseValues: number[] = [];
-  const positiveValues: (number | null)[] = [];
-  const negativeValues: (number | null)[] = [];
-  const totalValues: (number | null)[] = [];
-  let hasTotalRow = false;
-
-  let running = 0;
-  for (const row of records) {
-    const label = String(row[xField] ?? '');
-    const value = Number(row[yField] ?? 0);
-    const isTotal = totalField != null && !!row[totalField];
-    categories.push(label);
-
-    if (isTotal) {
-      // Absolute total bar: drawn from zero, and it resets the running total to its
-      // own value (a leading total is an opening balance, a trailing total a closing
-      // balance). Not added as a delta — that is the "2×total" bug this guards.
-      hasTotalRow = true;
-      baseValues.push(0);
-      positiveValues.push(null);
-      negativeValues.push(null);
-      totalValues.push(value);
-      running = value;
-    } else if (value >= 0) {
-      baseValues.push(running);
-      positiveValues.push(value);
-      negativeValues.push(null);
-      totalValues.push(null);
-      running += value;
-    } else {
-      baseValues.push(running + value);
-      positiveValues.push(null);
-      negativeValues.push(Math.abs(value));
-      totalValues.push(null);
-      running += value;
-    }
-  }
-
-  const series: Record<string, unknown>[] = [
-    {
-      name: 'Base',
-      type: 'bar',
-      stack: 'waterfall',
-      itemStyle: { borderColor: 'transparent', color: 'transparent' },
-      emphasis: { itemStyle: { borderColor: 'transparent', color: 'transparent' } },
-      data: baseValues,
-    },
-    {
-      name: 'Positive',
-      type: 'bar',
-      stack: 'waterfall',
-      data: positiveValues,
-    },
-    {
-      name: 'Negative',
-      type: 'bar',
-      stack: 'waterfall',
-      data: negativeValues,
-    },
-  ];
-
-  // Only emit the Total series when total rows exist, keeping the pure
-  // cumulative-delta waterfall byte-identical (non-breaking).
-  if (hasTotalRow) {
-    series.push({
-      name: 'Total',
-      type: 'bar',
-      stack: 'waterfall',
-      itemStyle: { color: '#607d8b' }, // neutral slate — visually distinct from increments
-      data: totalValues,
-    });
-  }
+  const steps = readWaterfall(data as Record<string, unknown>[], mapping);
+  if (!steps) return {};
 
   return {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    xAxis: { type: 'category', data: categories },
+    xAxis: { type: 'category', data: steps.map((s) => s.label) },
     yAxis: { type: 'value' },
-    series,
+    series: waterfallSeries(steps, options.connectors === true),
   };
+}
+
+function readWaterfall(rows: Record<string, unknown>[], mapping: NormalizedMapping | undefined): WaterfallStep[] | undefined {
+  const x = mapping?.x ?? guessStringField(rows);
+  const y = (mapping?.y ?? [guessNumberField(rows)])[0];
+  return x && y ? waterfallSteps(rows, { x, y, total: mapping?.total, tone: mapping?.tone }) : undefined;
 }
 
 function buildTreemap(

@@ -4,12 +4,16 @@
 
 ### Added
 
+- **A chart's categories can be chosen — `options.selectable`** on bar, line, area and waterfall: a press anywhere in the category's band, or the keyboard (one Tab stop, arrows, Enter). It reports a `select` event and draws the choice picked out; `options.selected` sets it. Until now a chart reported only presses on a mark, and the keyboard had no way in.
+- **`chart.waterfall` draws a statement of profit and loss**: `options.connectors` joins the bars at the running level, `options.showLabel` writes each value over its bar with its sign, `mapping.tone` colours a row, and `yFormat` and `unit` reach the labels and the tooltip.
 - **`options.lastValue` on `chart.line` and `chart.area`** — a dot on each line's newest point with its value written over it, in the value format and unit.
 - **`segments`, one word for an instrument's cut scale** — `options.form: "segments"` on `gauge` (an arc of segments) and `bar-list`, and `form: "segments"` on a `meter` (`metric`, `stat-group`, `status-card`). A bar lights whole segments of twenty: any amount lights one, only a full scale lights all.
 - **`options.frame: "glass"`** — a see-through pane that blurs what is under it, for a widget over a drawing or a picture. A reader who asks for less transparency gets the paper whole.
 
 ### Fixed
 
+- **A waterfall that falls below zero is drawn where it belongs.** A change across zero, or below it, was stacked on the wrong side — a loss larger than what was left stood above zero.
+- **A waterfall's tooltip names the bar and its value.** It listed the invisible stack the bars stand on.
 - **The tooltip's header over a numeric x axis reads in the widget's locale.** It was the chart engine's own text whatever the locale — `1,050.00` over values written `2,5` on a German page. It is now written as the axis writes its ticks (`xFormat` included), a long fraction cut to four significant digits. An `axisPointer.label.formatter` in `options.echarts` still wins.
 - **A reference line without a `label` writes its value as its axis does**, in the locale: `5,76`, not `5.76`, on a German page.
 - **The labels of vertical reference lines that stand close together are laid out side by side** instead of over each other: the left one ends at its line and the right one starts at its own, and one that still has no room goes a row up. They are laid out again when the chart is resized.

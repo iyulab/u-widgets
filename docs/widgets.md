@@ -35,7 +35,7 @@ Only `widget` is required. Everything else is optional or auto-inferred.
 | `chart.heatmap` | 히트맵 | `x`, `y`, `value` |
 | `chart.box` | 박스플롯 | `x`, `y` (five fields: min, q1, median, q3, max) |
 | `chart.funnel` | 깔때기 차트 | `label`, `value` |
-| `chart.waterfall` | 폭포 차트 | `x`, `y`, `total?` |
+| `chart.waterfall` | 폭포 차트 | `x`, `y`, `total?`, `tone?` |
 | `chart.treemap` | 트리맵 | — (uses `name`, `value`, `children` in the data) |
 | `chart.histogram` | Histogram (auto-binning) | `value` (or a flat `number[]`) |
 | `chart.gantt` | Gantt / interval chart | `y`, `start`, `end`, `label?`, `color?` (bars of a group share a colour), `texture?` (words per interval: `hatch` — diagonal lines, `dashed` — a dashed outline, no fill; both together are lines inside a dashed outline) |
@@ -436,7 +436,10 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 | `series` | `object[]` | bar, line, area | Per-series settings, in `mapping.y` order: `label` (the name in the legend and tooltip — the field name otherwise, which is often a source's code such as `PM`), `color`, `lineStyle` (`'solid'`, `'dashed'` or `'dotted'` as in `referenceLines`, or an ECharts `lineStyle` object such as `{ "type": "dashed", "width": 2 }`), `symbol`, `type`, `yAxisIndex` |
 | `lastValue` | `boolean` | line, area | A dot on each line's newest point with its value over it, in the value format and unit — where the series is now |
 | `donut` | `boolean` | pie | Donut chart |
-| `showLabel` | `boolean` | bar, line, area, radar, pie, funnel, treemap, heatmap, gantt | Show data labels (bar, line, area, radar: the value, in the value format and unit — off unless `true`; pie, funnel, treemap, heatmap, gantt: on unless `false`) |
+| `showLabel` | `boolean` | bar, line, area, waterfall, radar, pie, funnel, treemap, heatmap, gantt | Show data labels (bar, line, area, waterfall, radar: the value, in the value format and unit; a waterfall signs its changes — off unless `true`; pie, funnel, treemap, heatmap, gantt: on unless `false`) |
+| `connectors` | `boolean` | waterfall | Lines from each bar to the next at the running level |
+| `selectable` | `boolean` | bar, line, area, waterfall | A reader can choose a category, by pointer or keyboard — see «Choosing a category» |
+| `selected` | `string` | bar, line, area, waterfall | The chosen category by name, drawn picked out (with `selectable`) |
 | `categories` | `string[]` | gantt | Row order top to bottom; listed rows stay on the axis without intervals |
 | `echarts` | `object` | all charts | Raw ECharts option passthrough (recursively deep-merged; `series`, `xAxis` and `yAxis` arrays merge element by element; see below) |
 | `colorRange` | `[string, string]` | heatmap | 색상 범위 `["#e0f2fe","#0c4a6e"]` |
@@ -462,6 +465,26 @@ waterfall (unchanged default).
   mapping: { x: 'step', y: 'amount', total: 'isTotal' },
 }
 ```
+
+`mapping.tone` names a field with a tone word per row (`ok`, `info`, `watch`, `warn`, `alarm`, …), the colour of that bar — an
+opening total apart from the result, say. `options.connectors: true` joins the bars at the running level and `options.showLabel:
+true` writes each value over its bar, a change with its sign. A change larger than what was left crosses zero and is drawn across it.
+
+### Choosing a category
+
+With `options.selectable: true` the categories of a bar, line, area or waterfall chart can be chosen — «show me that month». A press
+anywhere in a category's band chooses it, not only on its bar. For the keyboard the chart is one Tab stop: the arrows move, Home and
+End go to the ends, Enter or Space chooses. Assistive technology gets a list box named by the spec's `title`, its options named by
+the category and its values.
+
+```ts
+{ widget: 'chart.bar', title: 'Sales by month', data, mapping: { x: 'month', y: 'sales' },
+  options: { selectable: true, selected: '2026-12' } }
+```
+
+The choice is a `u-widget-event` of type `select` with `data: { name, value, dataIndex, _index }`; a waterfall has no `value`. The widget draws the
+choice picked out and keeps it while the data changes; `options.selected` sets it from outside. A chart with a numeric or time x
+axis has no categories to choose.
 
 ### Gantt / interval charts
 

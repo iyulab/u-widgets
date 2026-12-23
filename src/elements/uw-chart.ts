@@ -1,8 +1,9 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
 import { toEChartsOption, chartLayoutKey, fadeAreas, type ChartSize } from '../renderers/echarts-adapter.js';
 import { placeLineLabels, type LineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
+import { chartCategories, type ChartCategories } from '../renderers/chart-categories.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
 
@@ -52,6 +53,9 @@ function echartsUse(modules: unknown[]): void {
  * <uw-chart> — Chart widget (`chart.bar` · `chart.line` · `chart.area` · `chart.pie` · `chart.scatter` · `chart.radar` ·
  * `chart.heatmap` · `chart.box` · `chart.funnel` · `chart.waterfall` · `chart.treemap` · `chart.histogram` · `chart.gantt`).
  *
+ * With `options.selectable` the categories of a bar, line, area or waterfall chart are a list a reader can choose from, by pointer
+ * or keyboard (arrows, Enter); the choice is a `select` event, drawn picked out.
+ *
  * Draws the spec's data with ECharts; the chart type comes from the widget name (`chart.bar` …), the series from the spec's mapping.
  */
 @customElement('uw-chart')
@@ -78,6 +82,39 @@ export class UwChart extends LitElement {
         height: var(--u-widget-chart-height, 300px);
       }
 
+      /* The choices stand over the canvas and take no pointer: the chart keeps its tooltip, and a press is read from the canvas. */
+      .chart {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+      }
+
+      .categories {
+        position: absolute;
+        inset: 0;
+        overflow: clip;
+        pointer-events: none;
+      }
+
+      .category {
+        position: absolute;
+        box-sizing: border-box;
+        border-radius: 4px;
+        outline: none;
+      }
+
+      .category[aria-selected='true'] {
+        background: color-mix(in srgb, var(--u-widget-primary) 12%, transparent);
+        border: 1px solid var(--u-widget-primary);
+      }
+
+      .category:focus-visible {
+        outline: 2px solid var(--u-widget-primary);
+        outline-offset: -2px;
+      }
+
       @container uw-chart (max-width: 20rem) {
         .chart-container {
           height: var(--u-widget-chart-height-narrow, 200px);
@@ -101,6 +138,12 @@ export class UwChart extends LitElement {
   private _themeKey = '';
   private _unwatchTheme: (() => void) | null = null;
 
+  /** The categories a reader can choose, and the pixels each one covers along its axis (`options.selectable`). */
+  @state() private _categories: (ChartCategories & { bands: [from: number, size: number][] }) | null = null;
+  @state() private _selected = -1;
+  /** The category in the tab order. */
+  @state() private _tabStop = 0;
+
   connectedCallback() {
     super.connectedCallback();
     // The canvas holds the colours it read when it drew; a page that switches its theme without touching this
@@ -113,7 +156,70 @@ export class UwChart extends LitElement {
   render() {
     if (!this.spec) return nothing;
     const label = this.spec.title ?? `${this.spec.widget} chart`;
-    return html`<div class="chart-container" part="chart" role="img" aria-label=${label}></div>`;
+    return html`<div class="chart">
+      <div class="chart-container" part="chart" role="img" aria-label=${label}></div>
+      ${this._categories ? this._renderCategories(this._categories, label) : nothing}
+    </div>`;
+  }
+
+  private _renderCategories({ axis, items, bands }: NonNullable<UwChart['_categories']>, label: string) {
+    return html`<div class="categories" role="listbox" aria-label=${label}
+      aria-orientation=${axis === 'x' ? 'horizontal' : 'vertical'} @keydown=${this._onCategoryKey}>
+      ${items.map(({ text }, i) => {
+        const [from, size] = bands[i];
+        const box = axis === 'x' ? `left:${from}px;width:${size}px;top:0;bottom:0` : `top:${from}px;height:${size}px;left:0;right:0`;
+        return html`<div class="category" part="category" role="option" aria-label=${text} aria-selected=${i === this._selected}
+          tabindex=${i === this._tabStop ? 0 : -1} .style=${box} @focus=${() => { this._tabStop = i; }}></div>`;
+      })}
+    </div>`;
+  }
+
+  private _onCategoryKey = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const { axis, items } = this._categories!;
+    const at = this._tabStop;
+    if (e.key === 'Enter' || e.key === ' ') {
+      this._choose(at);
+    } else {
+      // The chart runs left to right whatever the page's direction, so the arrows are the screen's.
+      const step: Record<string, number> = axis === 'x' ? { ArrowRight: 1, ArrowLeft: -1 } : { ArrowDown: 1, ArrowUp: -1 };
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : at + (step[e.key] ?? NaN);
+      if (Number.isNaN(next)) return;
+      this._tabStop = Math.min(items.length - 1, Math.max(0, next));
+      void this.updateComplete.then(() => this.shadowRoot?.querySelectorAll<HTMLElement>('.category')[this._tabStop]?.focus());
+    }
+    e.preventDefault();
+  };
+
+  private _choose(index: number) {
+    const item = this._categories?.items[index];
+    if (!item) return;
+    this._selected = this._tabStop = index;
+    this._emitSelect({ name: item.name, ...(item.value !== undefined && { value: item.value }), dataIndex: index, _index: index });
+  }
+
+  /** Read the choices from the option just drawn, and where the axis puts them. */
+  private _placeCategories(option: Record<string, unknown> | null) {
+    const options = this.spec?.options as Record<string, unknown> | undefined;
+    const found = option && options?.selectable === true ? chartCategories(this.spec!, option) : null;
+    if (!found?.items.length) {
+      this._categories = null;
+      return;
+    }
+    const chosen = this._categories?.items[this._selected]?.name;
+    const at = found.items.findIndex(({ name }) => name === (options!.selected === undefined ? chosen : String(options!.selected)));
+    if (this._selected !== at || !this._categories) this._tabStop = Math.max(0, at);
+    this._tabStop = Math.min(this._tabStop, found.items.length - 1);
+    this._selected = at;
+    this._categories = { ...found, bands: this._bands(found) };
+  }
+
+  private _bands({ axis, items }: ChartCategories): [number, number][] {
+    const centre = (i: number) => Number(this._chart!.convertToPixel(axis === 'x' ? { xAxisIndex: 0 } : { yAxisIndex: 0 }, i as never));
+    const whole = axis === 'x' ? this._container!.clientWidth : this._container!.clientHeight;
+    if (items.length < 2) return [[0, whole]];
+    const size = Math.abs(centre(1) - centre(0));
+    return items.map((_, i) => [centre(i) - size / 2, size]);
   }
 
   protected firstUpdated() {
@@ -124,6 +230,7 @@ export class UwChart extends LitElement {
       this._resizeObserver = new ResizeObserver(() => {
         this._chart?.resize();
         if (chartLayoutKey(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey) this._updateChart();
+        else if (this._categories) this._categories = { ...this._categories, bands: this._bands(this._categories) };
       });
       this._resizeObserver.observe(this._container);
     }
@@ -146,7 +253,12 @@ export class UwChart extends LitElement {
     try {
       this._chart = echarts.init(this._container);
       this._chart.on('click', (params: Record<string, unknown>) => {
-        this._onChartClick(params);
+        if (!this._categories) this._onChartClick(params);
+      });
+      // Anywhere in a category's band, not only on its mark — a small bar is a small target.
+      this._chart.getZr().on('click', ({ offsetX, offsetY }: { offsetX: number; offsetY: number }) => {
+        const at = this._categories?.axis === 'x' ? offsetX : offsetY;
+        if (this._categories) this._choose(this._categories.bands.findIndex(([from, size]) => at >= from && at < from + size));
       });
       this._updateChart();
     } catch (e) {
@@ -155,17 +267,11 @@ export class UwChart extends LitElement {
   }
 
   private _onChartClick(params: Record<string, unknown>) {
-    if (!this.spec) return;
-    const detail: UWidgetEvent = {
-      type: 'select',
-      widget: this.spec.widget,
-      id: this.spec.id,
-      data: {
-        name: params.name as string,
-        seriesName: params.seriesName as string,
-        value: params.value,
-        dataIndex: params.dataIndex as number,
-      },
+    const data: Record<string, unknown> = {
+      name: params.name as string,
+      seriesName: params.seriesName as string,
+      value: params.value,
+      dataIndex: params.dataIndex as number,
     };
     // Charts that split rows across series (color groups) or skip rows tag each mark with its
     // spec.data row, since dataIndex is then local to the series. Reported as _index — the same key
@@ -173,8 +279,14 @@ export class UwChart extends LitElement {
     const item = params.data;
     if (item && typeof item === 'object' && !Array.isArray(item)
       && typeof (item as Record<string, unknown>).rowIndex === 'number') {
-      detail.data!._index = (item as Record<string, unknown>).rowIndex;
+      data._index = (item as Record<string, unknown>).rowIndex;
     }
+    this._emitSelect(data);
+  }
+
+  private _emitSelect(data: Record<string, unknown>) {
+    if (!this.spec) return;
+    const detail: UWidgetEvent = { type: 'select', widget: this.spec.widget, id: this.spec.id, data };
     this.dispatchEvent(
       new CustomEvent('u-widget-internal', {
         detail,
@@ -212,6 +324,7 @@ export class UwChart extends LitElement {
 
     // Inject text/axis/grid theme from CSS variables
     this._applyThemeStyle(option);
+    this._resolveColors(option);
     fadeAreas(option, (color, alpha) => echarts.color.modifyAlpha(color, alpha) as string | undefined);
 
     this._chart.setOption(option, true);
@@ -224,6 +337,8 @@ export class UwChart extends LitElement {
       this._applyLineLabels(option, places);
       this._chart.setOption(option, true);
     }
+    // After this update: the choices are drawn by the next one.
+    queueMicrotask(() => { if (this._chart) this._placeCategories(option); });
   }
 
   private _readLineLabels(option: Record<string, unknown>): typeof this._lineLabels {
@@ -269,6 +384,18 @@ export class UwChart extends LitElement {
     const grid = option.grid as { top?: unknown } | undefined;
     if (rows > 0 && typeof grid?.top === 'number') {
       option.grid = { ...grid, top: grid.top + rows * Math.max(...this._lineLabels.map((l) => rowHeight(l.font))) };
+    }
+  }
+
+  /** The adapter names a theme colour as `var(--token, fallback)`; the canvas needs the colour itself. */
+  private _resolveColors(option: Record<string, unknown>) {
+    const read = (style: { color?: unknown } | undefined) => {
+      const [, token, fallback] = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(String(style?.color)) ?? [];
+      if (token) style!.color = this._readCSSVar(token) || fallback;
+    };
+    for (const s of [option.series].flat() as Record<string, any>[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
+      read(s?.markLine?.lineStyle);
+      if (Array.isArray(s?.data)) for (const item of s.data) read(item?.itemStyle);
     }
   }
 
@@ -382,6 +509,8 @@ export class UwChart extends LitElement {
       this._readCSSVar('--u-widget-font-family'),
       this._readCSSVar('--u-widget-font-size-caption'),
       this._readCSSVar('--u-widget-font-size-label'),
+      this._readCSSVar('--u-widget-tone-ok'),
+      this._readCSSVar('--u-widget-tone-alarm'),
     ].join('|');
   }
 

@@ -1,0 +1,134 @@
+/// <reference types="@vitest/browser-playwright" />
+import { describe, it, expect, afterEach } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
+import '../../src/index.js';
+import '../../src/charts.js';
+import { axProp, axTree } from './ax.js';
+
+/** `options.selectable`: a chart's categories are a list a reader chooses from, by pointer or keyboard. */
+
+type Host = HTMLElement & { spec: Record<string, unknown>; updateComplete: Promise<unknown> };
+type Select = { type: string; data: Record<string, unknown> };
+
+const MONTHS = [{ month: 'Oct', sales: 1200 }, { month: 'Nov', sales: 15 }, { month: 'Dec', sales: 1310 }];
+let widget: Host;
+let got: Select[];
+
+afterEach(() => { document.body.replaceChildren(); });
+
+const settle = (ms = 150) => new Promise((r) => setTimeout(r, ms));
+const root = () => widget.shadowRoot!.querySelector('uw-chart')!.shadowRoot!;
+const options = () => [...root().querySelectorAll<HTMLElement>('[role=option]')];
+const names = () => options().map((o) => o.getAttribute('aria-label'));
+const chosen = () => options().findIndex((o) => o.getAttribute('aria-selected') === 'true');
+
+async function mount(spec: Record<string, unknown>, width = 400): Promise<void> {
+  widget = document.createElement('u-widget') as unknown as Host;
+  widget.style.cssText = `display:block;width:${width}px;height:260px`;
+  got = [];
+  widget.addEventListener('u-widget-event', (e) => got.push((e as CustomEvent<Select>).detail));
+  widget.spec = spec;
+  const before = document.createElement('button');
+  before.textContent = 'before';
+  document.body.append(before, widget);
+  for (let i = 0; i < 50 && !widget.shadowRoot?.querySelector('uw-chart')?.shadowRoot?.querySelector('canvas'); i++) await settle(40);
+  await settle();
+}
+const bars = (more: Record<string, unknown> = {}) =>
+  ({ widget: 'chart.bar', title: 'Sales', data: MONTHS, mapping: { x: 'month', y: 'sales' }, options: { selectable: true, animate: false, ...more } });
+
+describe('chart options.selectable', () => {
+  it('without it nothing is added', async () => {
+    await mount(bars({ selectable: false }));
+    expect(root().querySelector('[role=listbox]')).toBeNull();
+  });
+
+  it('one Tab stop; the arrows move, Enter chooses, the event names the category and its row', async () => {
+    await mount(bars({ selected: 'Dec' }));
+    expect(chosen()).toBe(2);
+    document.querySelector('button')!.focus();
+    await userEvent.tab();
+    expect(root().activeElement).toBe(options()[2]);
+    await userEvent.keyboard('{ArrowLeft}');
+    await settle(30);
+    expect(root().activeElement).toBe(options()[1]);
+    expect(got).toEqual([]);
+    await userEvent.keyboard('{Enter}');
+    await settle(30);
+    expect(chosen()).toBe(1);
+    expect(got.map((d) => [d.type, d.data])).toEqual([['select', { name: 'Nov', value: 15, dataIndex: 1, _index: 1 }]]);
+    await userEvent.keyboard('{Home}{ArrowLeft} ');
+    await settle(30);
+    expect(got[1].data.name).toBe('Oct');
+  });
+
+  it('is a named list box whose options say the category and its values', async () => {
+    await mount({ ...bars({ selected: 'Oct', yFormat: 'number', unit: 'kg' }), data: MONTHS.map((m) => ({ ...m, cost: 7 })), mapping: { x: 'month', y: ['sales', 'cost'] } });
+    const nodes = (await axTree()).filter((n) => !n.ignored);
+    expect(nodes.find((n) => n.role?.value === 'listbox')?.name?.value).toBe('Sales');
+    const list = nodes.filter((n) => n.role?.value === 'option');
+    expect(list.map((n) => n.name?.value)).toEqual(['Oct, sales 1,200\u00a0kg, cost 7\u00a0kg', 'Nov, sales 15\u00a0kg, cost 7\u00a0kg', 'Dec, sales 1,310\u00a0kg, cost 7\u00a0kg']);
+    expect(list.map((n) => axProp(n, 'selected'))).toEqual([true, false, false]);
+  });
+
+  it('a press anywhere in the band chooses — above a bar a few pixels tall too — once', async () => {
+    await mount(bars());
+    const { left, top, width } = options()[1].getBoundingClientRect();
+    const box = root().querySelector('.chart-container')!.getBoundingClientRect();
+    await userEvent.click(page.elementLocator(root().querySelector('canvas')!), { position: { x: left + width / 2 - box.left, y: top + 60 - box.top } });
+    await settle(30);
+    expect(got.map((d) => d.data.name)).toEqual(['Nov']);
+    expect(chosen()).toBe(1);
+  });
+
+  it('the choices stand on their bars, side by side, and follow a new width', async () => {
+    await mount(bars());
+    const check = () => {
+      const rects = options().map((o) => o.getBoundingClientRect());
+      const box = root().querySelector('.chart-container')!.getBoundingClientRect();
+      for (let i = 1; i < rects.length; i++) expect(rects[i].left).toBeCloseTo(rects[i - 1].right, 0);
+      expect(rects[2].right).toBeGreaterThan(box.right - 30);
+      expect(rects[2].right).toBeLessThanOrEqual(box.right + 1);
+    };
+    check();
+    widget.style.width = '620px';
+    await settle();
+    check();
+  });
+
+  it('a horizontal chart is walked top to bottom', async () => {
+    await mount(bars({ horizontal: true }));
+    const tops = options().map((o) => o.getBoundingClientRect().top);
+    expect([...tops].sort((a, b) => a - b)).toEqual(tops);
+    options()[0].focus();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await settle(30);
+    expect(got[0].data.name).toBe('Nov');
+  });
+
+  it('keeps the choice over a new spec, unless the spec names one', async () => {
+    await mount(bars());
+    options()[1].focus();
+    await userEvent.keyboard('{Enter}');
+    widget.spec = { ...bars(), data: [{ month: 'Sep', sales: 9 }, ...MONTHS] };
+    await settle();
+    expect(names()[chosen()]).toContain('Nov');
+    widget.spec = bars({ selected: 'Oct' });
+    await settle();
+    expect(names()[chosen()]).toContain('Oct');
+  });
+
+  it('a waterfall\'s choices say the signed change', async () => {
+    await mount({ ...bars({ connectors: true, showLabel: true }), widget: 'chart.waterfall', data: [{ s: 'Sales', v: 500, t: true, k: 'info' }, { s: 'Cost', v: -620 }, { s: 'Aid', v: 40 }], mapping: { x: 's', y: 'v', total: 't', tone: 'k' } });
+    expect(names()).toEqual(['Sales, 500', 'Cost, -620', 'Aid, +40']);
+  });
+
+  it('stays inside a chart element given a small height', async () => {
+    await mount(bars());
+    const chart = widget.shadowRoot!.querySelector('uw-chart') as HTMLElement;
+    chart.style.height = '160px';
+    await settle();
+    expect(root().querySelector('.chart-container')!.getBoundingClientRect().height).toBe(160);
+    expect(options()[0].getBoundingClientRect().height).toBe(160);
+  });
+});
