@@ -16,6 +16,7 @@
 
 ### Changed
 
+- **Requires `@formdown/core` and `@formdown/ui` 0.31.1.** In a read-only form a control the page defines with a `readonly` property is read-only and takes focus, instead of being disabled.
 - **A `change` without a `trend` shows the direction of its sign** — an arrow, and with a `polarity` the good or bad colour. It was drawn grey, with no arrow; without a `polarity` it stays grey.
 - **An area chart's fill fades from its line to the baseline** instead of a nearly solid block, so the line and the grid under it stay readable. Stacked areas, areas with values below zero and a chart that gives its own `echarts.series[].areaStyle` are drawn as before.
 - **A line of more than sixteen points draws no dot on each point.** Hovering still shows the point. A series that names a `symbol`, a chart with `conditionalStyles` and a line with a point alone between gaps keep their dots.
