@@ -53,7 +53,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('charts bundle is under 14 KB gzip', () => {
+  it('charts bundle is under 16.5 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-charts.js'));
     // includes format.ts for axis label formatting. Re-baselined from 7 KB when the host became a
     // flex column so a constrained host reaches the chart area (0.18.2) — that is real CSS, and it
@@ -86,7 +86,9 @@ describe('bundle size budget', () => {
     // Re-baselined from 12.75 KB for reference-line labels that keep clear of each other and numbers in the widget locale on
     // the axis pointer and unlabelled lines: measured 13.83 KB with them (12.48 KB before) — most of it reading the drawn
     // labels' places, laying them out side by side or a row up, and doing so again on a resize.
-    expect(size).toBeLessThan(14 * 1024);
+    // Re-baselined from 14 KB for choosing a category (`options.selectable`: the list box over the canvas, its keys and
+    // its places, 1.5 KB) and the waterfall below zero with its connectors, labels and tooltip (0.7 KB): measured 16.02 KB.
+    expect(size).toBeLessThan(16.5 * 1024);
   });
 
   it('tools bundle (with its names chunk) is under 22 KB gzip', () => {
@@ -146,7 +148,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('shared chunks total is under 11.9 KB gzip', () => {
+  it('shared chunks total is under 12.25 KB gzip', () => {
     const { readdirSync } = require('fs');
     const files = readdirSync(DIST) as string[];
     // The editor names chunk is loaded only by `./tools` and its locales — counted in the tools budget.
@@ -178,6 +180,8 @@ describe('bundle size budget', () => {
     // Re-baselined from 11.75 KB for validate's note on a format word the grammar does not have (an axis `xFormat: "month"`
     // was shown as the plain value, silently): the message and the check, with the word list read from `formatValue`'s own
     // list rather than written twice — 11.77 KB measured.
-    expect(totalGzip).toBeLessThan(11.9 * 1024);
+    // Re-baselined from 11.9 KB for the tone names, which the waterfall now reads too: 12.05 KB measured. The names were
+    // taken out of the module with the tone styles first; with those it was 12.98 KB.
+    expect(totalGzip).toBeLessThan(12.25 * 1024);
   });
 });
