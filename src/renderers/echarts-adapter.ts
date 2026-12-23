@@ -417,7 +417,7 @@ function applyCompactLayout(
  */
 const UNREGISTERED_COMPONENT_KEYS = new Set([
   'title', 'dataZoom', 'toolbox', 'brush', 'timeline', 'calendar',
-  'graphic', 'dataset', 'polar', 'geo', 'singleAxis', 'parallel',
+  'dataset', 'polar', 'geo', 'singleAxis', 'parallel',
   'parallelAxis', 'axisPointer', 'aria',
 ]);
 
@@ -867,19 +867,20 @@ function buildPie(
   // Donut center label
   const center = options.center as { label?: string; value?: string } | undefined;
   if (options.donut && center && (center.label || center.value)) {
+    const fontFamily = 'var(--u-widget-font-family, sans-serif)';
     const children: Record<string, unknown>[] = [];
     if (center.label) {
       children.push({
         type: 'text',
         top: center.value ? -16 : 0,
-        style: { text: center.label, fontSize: 13, fill: '#999', textAlign: 'center' },
+        style: { text: center.label, fontFamily, fontSize: 13, fill: 'var(--u-widget-text-secondary, #64748b)', textAlign: 'center' },
       });
     }
     if (center.value) {
       children.push({
         type: 'text',
         top: center.label ? 8 : 0,
-        style: { text: center.value, fontSize: 20, fontWeight: 'bold', fill: '#333', textAlign: 'center' },
+        style: { text: center.value, fontFamily, fontSize: 20, fontWeight: 'bold', fill: 'var(--u-widget-text, #1a1a2e)', textAlign: 'center' },
       });
     }
     result.graphic = [{ type: 'group', left: 'center', top: 'middle', children }];

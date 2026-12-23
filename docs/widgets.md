@@ -436,6 +436,7 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 | `series` | `object[]` | bar, line, area | Per-series settings, in `mapping.y` order: `label` (the name in the legend and tooltip — the field name otherwise, which is often a source's code such as `PM`), `color`, `lineStyle` (`'solid'`, `'dashed'` or `'dotted'` as in `referenceLines`, or an ECharts `lineStyle` object such as `{ "type": "dashed", "width": 2 }`), `symbol`, `type`, `yAxisIndex` |
 | `lastValue` | `boolean` | line, area | A dot on each line's newest point with its value over it, in the value format and unit — where the series is now |
 | `donut` | `boolean` | pie | Donut chart |
+| `center` | `{ label?, value? }` | pie (`donut`) | Words and a value written in the hole |
 | `showLabel` | `boolean` | bar, line, area, waterfall, radar, pie, funnel, treemap, heatmap, gantt | Show data labels (bar, line, area, waterfall, radar: the value, in the value format and unit; a waterfall signs its changes — off unless `true`; pie, funnel, treemap, heatmap, gantt: on unless `false`) |
 | `connectors` | `boolean` | waterfall | Lines from each bar to the next at the running level |
 | `selectable` | `boolean` | bar, line, area, waterfall | A reader can choose a category, by pointer or keyboard — see «Choosing a category» |

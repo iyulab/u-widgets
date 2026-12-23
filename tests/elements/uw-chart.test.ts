@@ -46,6 +46,7 @@ vi.mock('echarts/components', () => ({
   LegendComponent: {},
   RadarComponent: {},
   MarkLineComponent: {},
+  GraphicComponent: {},
   MarkPointComponent: {},
   VisualMapComponent: {},
 }));

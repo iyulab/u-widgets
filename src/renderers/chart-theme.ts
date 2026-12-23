@@ -141,12 +141,17 @@ function applyPartStyle(option: Record<string, unknown>, { token }: ChartTheme, 
 
 /** The adapter names a theme colour as `var(--token, fallback)`; the renderer needs the colour itself. */
 function resolveColors(option: Record<string, unknown>, { token }: ChartTheme): void {
-  const read = (style: { color?: unknown } | undefined) => {
-    const [, name, fallback] = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(String(style?.color)) ?? [];
-    if (name) style!.color = token(name) || fallback;
+  const read = <K extends 'color' | 'fill' | 'fontFamily'>(style: { [key in K]?: unknown } | undefined, key: K) => {
+    const [, name, fallback] = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(String(style?.[key])) ?? [];
+    if (name) style![key] = token(name) || fallback;
   };
+  const [centre] = [option.graphic].flat() as { children?: { style?: { fill?: unknown; fontFamily?: unknown } }[] }[];
+  for (const child of centre?.children ?? []) {
+    read(child.style, 'fill');
+    read(child.style, 'fontFamily');
+  }
   for (const s of [option.series].flat() as Record<string, any>[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
-    read(s?.markLine?.lineStyle);
-    if (Array.isArray(s?.data)) for (const item of s.data) read(item?.itemStyle);
+    read(s?.markLine?.lineStyle, 'color');
+    if (Array.isArray(s?.data)) for (const item of s.data) read(item?.itemStyle, 'color');
   }
 }

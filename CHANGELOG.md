@@ -13,6 +13,7 @@
 
 ### Fixed
 
+- **A donut writes its `options.center`.** The label and value for the hole were accepted and never drawn.
 - **Charts on a dark page read as they should.** Labels over bars and beside a pie had a white outline, a radar's names and a colour scale's ends were dark grey on dark, and a box, a radar's web and the gaps of a funnel were painted white.
 - **With ECharts 5 the axis labels stay on the canvas.** The room for them was asked for in words only ECharts 6 knows, so on 5.x they were cut off at the edge; a radar's legend no longer stands over its top axis name there.
 - **A gantt's `hatch` is drawn as lines wherever the option is built** — `toEChartsOption` without a document gave a plain bar.

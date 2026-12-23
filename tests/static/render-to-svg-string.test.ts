@@ -43,6 +43,12 @@ describe('renderToSvgString', () => {
     });
   });
 
+  it('writes the label and the value in a donut\'s hole', () => {
+    const svg = renderToSvgString({ ...EVERY['chart.pie'], options: { donut: true, center: { label: 'Total', value: '39 kg' } } } as UWidgetSpec);
+    expect(svg).toMatch(/>Total<\/text>/);
+    expect(svg).toMatch(/>39 kg<\/text>/);
+  });
+
   it('keeps the ids of two pictures apart, and every reference inside its own', () => {
     const [one, two] = [renderToSvgString(EVERY['chart.gantt']), renderToSvgString(EVERY['chart.line'])];
     expect(ids(one).length).toBeGreaterThan(2);

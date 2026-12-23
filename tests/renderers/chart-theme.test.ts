@@ -51,6 +51,15 @@ describe('a chart on a dark page', () => {
     expect(themed({ ...radar, options: { echarts: { darkMode: false } } }).darkMode).toBe(false);
   });
 
+  it('writes a donut\'s centre in the theme\'s text colours, and leaves a graphic of the spec\'s own alone', () => {
+    const pie = { widget: 'chart.pie', data: MONTHS, mapping: { label: 'm', value: 'a' } };
+    const { graphic } = themed({ ...pie, options: { donut: true, center: { label: 'Total', value: '39' } } });
+    expect(graphic[0].children.map((c: any) => c.style.fill)).toEqual(['#94a3b8', tokenTable('dark').token('--u-widget-text')]);
+    expect(graphic[0].children[1].style.fontFamily).toBe(tokenTable('dark').token('--u-widget-font-family'));
+    const own = { type: 'text', style: { text: 'x', fill: '#c00' } };
+    expect(themed({ ...pie, options: { echarts: { graphic: [own] } } }).graphic).toEqual([own]);
+  });
+
   it('draws a radar\'s names and web, and a colour scale\'s ends, in the theme\'s colours', () => {
     const { radar: web } = themed(radar);
     expect([web.axisName.color, web.splitLine.lineStyle.color, web.axisLine.lineStyle.color]).toEqual(['#94a3b8', '#374151', '#374151']);

@@ -8,6 +8,7 @@ import {
   MarkLineComponent,
   MarkPointComponent,
   VisualMapComponent,
+  GraphicComponent,
 } from 'echarts/components';
 
 /** Every chart and component a `chart.*` widget draws with; the renderer is the caller's. */
@@ -29,4 +30,5 @@ export const CHART_MODULES = [
   MarkLineComponent,
   MarkPointComponent,
   VisualMapComponent,
+  GraphicComponent,
 ];

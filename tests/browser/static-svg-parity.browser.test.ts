@@ -57,7 +57,7 @@ const SPECS = [
   chart('chart.bar', MONTHS, { x: 'm', y: ['a', 'b'] }, { showLabel: true, unit: 'kg' }),
   chart('chart.line', [{ x: 0, y: 0 }, { x: 0.1, y: 0.6 }, { x: 1, y: 1 }], { x: 'x', y: 'y' }, { xAxisType: 'value', referenceLines: [{ axis: 'x', value: 0.1, label: 'limit 10%' }, { axis: 'x', value: 0.14, label: 'target 14%' }] }),
   chart('chart.area', MONTHS, { x: 'm', y: 'a' }, { lastValue: true }),
-  chart('chart.pie', MONTHS, { label: 'm', value: 'a' }),
+  chart('chart.pie', MONTHS, { label: 'm', value: 'a' }, { donut: true, center: { label: 'Total', value: '39 kg' } }),
   chart('chart.radar', MONTHS, { axis: 'm', y: ['a', 'b'] }),
   chart('chart.waterfall', MONTHS, { x: 'm', y: 'a' }, { connectors: true, showLabel: true }),
   chart('chart.gantt', [{ r: 'A', s: 0, e: 4, k: 'hatch', l: 'Check' }, { r: 'B', s: 2, e: 9, k: 'dashed' }], { y: 'r', start: 's', end: 'e', texture: 'k', label: 'l' }),
