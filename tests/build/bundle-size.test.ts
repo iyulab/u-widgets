@@ -34,6 +34,32 @@ function newestMtime(dir: string): number {
   return newest;
 }
 
+/** The files an entry loads, itself and every chunk behind it. */
+function loadedBy(entry: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(entry)) return seen;
+  seen.add(entry);
+  for (const [, file] of readFileSync(resolve(DIST, entry), 'utf-8').matchAll(/(?:from|import)\s*"\.\/([^"]+\.js)"/g)) loadedBy(file, seen);
+  return seen;
+}
+
+/** The two entries that draw charts. The code they share is a chunk of its own, which nothing else loads. */
+const CHART_ENTRIES = ['u-widgets-charts.js', 'u-widgets-static.js'];
+
+/** Every file some entry other than the chart ones loads. */
+function loadedWithoutCharts(): Set<string> {
+  const seen = new Set<string>();
+  for (const f of readdirSync(DIST)) if (/^u-widgets.*\.js$/.test(f) && !f.includes('global') && !CHART_ENTRIES.includes(f)) loadedBy(f, seen);
+  return seen;
+}
+
+/** What a chart entry adds to a page that has the rest. */
+function chartFiles(entry: string): string[] {
+  const rest = loadedWithoutCharts();
+  return [...loadedBy(entry)].filter((f) => !rest.has(f));
+}
+
+const total = (files: string[]) => files.reduce((sum, f) => sum + gzipSize(resolve(DIST, f)), 0);
+
 describe('bundle size budget', () => {
   it('dist is not older than src — a stale build makes every budget below meaningless', () => {
     // These tests read dist without building it. That let the charts budget stay green locally
@@ -53,8 +79,9 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('charts bundle is under 16.5 KB gzip', () => {
-    const size = gzipSize(resolve(DIST, 'u-widgets-charts.js'));
+  it('charts bundle is under 17.5 KB gzip', () => {
+    // The entry and the chunks only charts load — since `./static` draws them too, most of the code is in such a chunk.
+    const size = total(chartFiles('u-widgets-charts.js'));
     // includes format.ts for axis label formatting. Re-baselined from 7 KB when the host became a
     // flex column so a constrained host reaches the chart area (0.18.2) — that is real CSS, and it
     // left 13 bytes of headroom under the old budget. Comments inside css`` templates no longer
@@ -88,7 +115,9 @@ describe('bundle size budget', () => {
     // labels' places, laying them out side by side or a row up, and doing so again on a resize.
     // Re-baselined from 14 KB for choosing a category (`options.selectable`: the list box over the canvas, its keys and
     // its places, 1.5 KB) and the waterfall below zero with its connectors, labels and tooltip (0.7 KB): measured 16.02 KB.
-    expect(size).toBeLessThan(16.5 * 1024);
+    // Re-baselined from 16.5 KB: 17.18 KB measured — a dark page's colours for radar, box, funnel and colour scale, the layout in
+    // ECharts 5's words and the SVG half of the hatch (0.7 KB), and what splitting the code into two files costs.
+    expect(size).toBeLessThan(17.5 * 1024);
   });
 
   it('tools bundle (with its names chunk) is under 22 KB gzip', () => {
@@ -122,6 +151,12 @@ describe('bundle size budget', () => {
     expect(size).toBeLessThan(23 * 1024);
   });
 
+  it('static bundle is under 17.5 KB gzip and brings no element with it', () => {
+    // The adapter, the theme and the layout it shares with the chart element, and its own writer: 17.04 KB measured.
+    expect(total(chartFiles('u-widgets-static.js'))).toBeLessThan(17.5 * 1024);
+    for (const f of loadedBy('u-widgets-static.js')) expect(readFileSync(resolve(DIST, f), 'utf-8'), f).not.toMatch(/(?:from|import)\s*"lit|customElements/);
+  });
+
   it('math bundle is under 2 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-math.js'));
     expect(size).toBeLessThan(2 * 1024);
@@ -148,12 +183,13 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('shared chunks total is under 12.25 KB gzip', () => {
-    const { readdirSync } = require('fs');
-    const files = readdirSync(DIST) as string[];
-    // The editor names chunk is loaded only by `./tools` and its locales — counted in the tools budget.
+  it('shared chunks total is under 12.5 KB gzip', () => {
+    const files = readdirSync(DIST);
+    // The editor names chunk is loaded only by `./tools` and its locales — counted in the tools budget, as the chunk only charts
+    // load is in theirs.
+    const chartOnly = new Set(CHART_ENTRIES.flatMap(chartFiles));
     const chunks = files.filter(
-      (f: string) => f.endsWith('.js') && !f.startsWith('u-widgets') && !f.endsWith('.map') && f !== toolLabelsChunk()
+      (f: string) => f.endsWith('.js') && !f.startsWith('u-widgets') && !f.endsWith('.map') && f !== toolLabelsChunk() && !chartOnly.has(f)
     );
     const totalGzip = chunks.reduce(
       (sum: number, f: string) => sum + gzipSize(resolve(DIST, f)),
@@ -182,6 +218,7 @@ describe('bundle size budget', () => {
     // list rather than written twice — 11.77 KB measured.
     // Re-baselined from 11.9 KB for the tone names, which the waterfall now reads too: 12.05 KB measured. The names were
     // taken out of the module with the tone styles first; with those it was 12.98 KB.
-    expect(totalGzip).toBeLessThan(12.25 * 1024);
+    // Re-baselined from 12.25 KB: 12.25 KB and 4 bytes measured, the names `./static` takes from these chunks.
+    expect(totalGzip).toBeLessThan(12.5 * 1024);
   });
 });
