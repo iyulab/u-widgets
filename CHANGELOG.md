@@ -13,10 +13,13 @@
 - **The tooltip's header over a numeric x axis reads in the widget's locale.** It was the chart engine's own text whatever the locale — `1,050.00` over values written `2,5` on a German page. It is now written as the axis writes its ticks (`xFormat` included), a long fraction cut to four significant digits. An `axisPointer.label.formatter` in `options.echarts` still wins.
 - **A reference line without a `label` writes its value as its axis does**, in the locale: `5,76`, not `5.76`, on a German page.
 - **The labels of vertical reference lines that stand close together are laid out side by side** instead of over each other: the left one ends at its line and the right one starts at its own, and one that still has no room goes a row up. They are laid out again when the chart is resized.
+- **A `sparkline` keeps the place of a missing value.** A `null` (or anything that is not a number) was dropped and the later values moved up; it now holds its place and breaks the line, and a value alone between two gaps is a dot.
+- **A value axis writes no tick twice.** With fixed digits (`yFormat: "number:0"`) a short axis read 0, 1, 1, 2, 2; its ticks are now no closer than the format can tell apart.
 - **An arc gauge opens at its foot.** The arc was drawn a quarter turn round: the scale began at the lower right and its opening faced right, so a reading's place on the arc did not read as low or high. It now runs from the lower left over the top to the lower right, and takes less height for the same width.
 
 ### Changed
 
+- **Requires `@formdown/core` and `@formdown/ui` 0.31.1.** In a read-only form a control the page defines with a `readonly` property is read-only and takes focus, instead of being disabled.
 - **A `change` without a `trend` shows the direction of its sign** — an arrow, and with a `polarity` the good or bad colour. It was drawn grey, with no arrow; without a `polarity` it stays grey.
 - **An area chart's fill fades from its line to the baseline** instead of a nearly solid block, so the line and the grid under it stay readable. Stacked areas, areas with values below zero and a chart that gives its own `echarts.series[].areaStyle` are drawn as before.
 - **A line of more than sixteen points draws no dot on each point.** Hovering still shows the point. A series that names a `symbol`, a chart with `conditionalStyles` and a line with a point alone between gaps keep their dots.

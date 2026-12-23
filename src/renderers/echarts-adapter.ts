@@ -1900,16 +1900,26 @@ function applyAxisFormat(
   const axis = result[axisKey];
   const formatter = buildAxisFormatter(fmt, locale, isPlainObject(axis) && axis.type === 'time', unit);
 
+  // Ticks no closer than the format can tell apart: a whole-number format on an axis of 0 to 2 would write 0, 1, 1, 2, 2.
+  const step = smallestStep(fmt);
+  const spaced = (a: Record<string, unknown>) => (step !== undefined && a.type === 'value' && a.minInterval === undefined ? { minInterval: step } : {});
+
   if (Array.isArray(axis)) {
     // Dual axis — apply to all value-type axes
     result[axisKey] = (axis as Record<string, unknown>[]).map((a) => {
       if (a.type === 'value') {
-        return { ...a, axisLabel: { ...(a.axisLabel as Record<string, unknown> ?? {}), formatter } };
+        return { ...a, ...spaced(a), axisLabel: { ...(a.axisLabel as Record<string, unknown> ?? {}), formatter } };
       }
       return a;
     });
   } else if (isPlainObject(axis)) {
     const a = axis as Record<string, unknown>;
-    result[axisKey] = { ...a, axisLabel: { ...(a.axisLabel as Record<string, unknown> ?? {}), formatter } };
+    result[axisKey] = { ...a, ...spaced(a), axisLabel: { ...(a.axisLabel as Record<string, unknown> ?? {}), formatter } };
   }
+}
+
+/** The smallest difference a format with fixed fraction digits shows (`number:0` → 1, `percent:1` → 0.1); none for any other. */
+function smallestStep(fmt: string): number | undefined {
+  const digits = /^(?:number|percent):(\d+)$/.exec(fmt)?.[1];
+  return digits === undefined ? undefined : Number(`1e-${digits}`);
 }
