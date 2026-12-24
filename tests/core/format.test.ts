@@ -3,6 +3,17 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { formatValue, plainCodeDigits, setNumberCodeReader } from '../../src/core/format.js';
 
 describe('formatValue', () => {
+  it('blank text under a number format is no value, not a zero', () => {
+    for (const format of ['number', 'number:1', 'compact', 'currency:KRW', 'percent', 'bytes', '#,##0', '0.0%']) {
+      expect(formatValue('', format, 'en'), format).toBe('—');
+      expect(formatValue('  ', format, 'en'), format).toBe('—');
+      expect(formatValue(0, format, 'en'), format).toMatch(/0/);
+    }
+    // Text formats and no format at all write the text as it is.
+    expect(formatValue('')).toBe('');
+    expect(formatValue('', 'date')).toBe('');
+  });
+
   it('returns em-dash for null/undefined', () => {
     // fc4e03e: null/undefined는 의도적으로 em-dash(—)로 렌더 (format.ts JSDoc 참조)
     expect(formatValue(null)).toBe('—');
@@ -354,7 +365,7 @@ describe('formatValue — spreadsheet number-format codes', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { applyNumberFormat } = await import('@iyulab/components/utilities/number-format');
     const codes = ['0', '#', '000', '#,##0', '#,###', '0.', '0.0', '0.00', '#.##', '0.0#', '#,##0.00', '#,##0.###', '0,000.0', '0%', '#%', '0.0%', '#,##0.00%'];
-    const values = [0, -0, 0.5, 1.005, 2.5, -2.5, 0.07, 0.256, 999.995, 1234.5, -1234.5, 1234567.891, -0.00001, 1e21, 1e-9, Infinity, NaN, '1234.5', '', 'n/a', true];
+    const values = [0, -0, 0.5, 1.005, 2.5, -2.5, 0.07, 0.256, 999.995, 1234.5, -1234.5, 1234567.891, -0.00001, 1e21, 1e-9, Infinity, NaN, '1234.5', 'n/a', true];
     for (const locale of ['en', 'de', 'ko', 'es', 'fr', 'en-IN', 'pl', 'de-CH']) {
       for (const code of codes) {
         for (const value of values) {
