@@ -6,7 +6,8 @@
 
 - **Charts without a browser — `renderToSvgString` in `@iyulab/u-widgets/static`** draws a `chart.*` spec to an SVG string at build time or on a server: the picture `<u-widget>` draws, in the light or the dark theme or with tokens of your own. It holds no script and no style, so it shows under a strict content security policy and prints; it is an image named by the spec's `title` and described by its values; and the same spec always gives the same string.
 - **A chart's categories can be chosen — `options.selectable`** on bar, line, area and waterfall: a press anywhere in the category's band, or the keyboard (one Tab stop, arrows, Enter). It reports a `select` event and draws the choice picked out; `options.selected` sets it. Until now a chart reported only presses on a mark, and the keyboard had no way in.
-- **`chart.waterfall` draws a statement of profit and loss**: `options.connectors` joins the bars at the running level, `options.showLabel` writes each value over its bar with its sign, `mapping.tone` colours a row, and `yFormat` and `unit` reach the labels and the tooltip.
+- **`chart.waterfall` draws a statement of profit and loss**: `options.connectors` joins the bars at the running level, `options.showLabel` writes each value over its bar with its sign, `mapping.tone` colours a row, `--u-widget-chart-increase`, `-decrease` and `-total` colour the kinds of step, and `yFormat` and `unit` reach the labels and the tooltip. A name wider than its bar's place wraps instead of being left out.
+- **`options.valueAxis: false`** hides the value axis of a bar, line, area or waterfall chart whose marks carry their values, with room kept for a value at the top.
 - **Plain spreadsheet number-format codes are read without an import** — digits, thousands and `%` (`"#,##0"`, `"#,##0.00"`, `"0.0%"`), in every `format`. They were shown as the plain value unless `@iyulab/u-widgets/components` was imported; that import is still what reads the other codes (sections, colours, literals, currency).
 - **`options.lastValue` on `chart.line` and `chart.area`** — a dot on each line's newest point with its value written over it, in the value format and unit.
 - **`segments`, one word for an instrument's cut scale** — `options.form: "segments"` on `gauge` (an arc of segments) and `bar-list`, and `form: "segments"` on a `meter` (`metric`, `stat-group`, `status-card`). A bar lights whole segments of twenty: any amount lights one, only a full scale lights all.
@@ -14,11 +15,14 @@
 
 ### Fixed
 
+- **A unit in Hangul, kana or Chinese characters stands on its figure** in charts and table cells — `4,493만`, not `4,493 만`. Other units keep their no-break space.
+- **`compact` groups thousands in every locale** — `5,000만` in Korean, which read `5000만` beside grouped figures. A chart writes no `-0`.
 - **A donut writes its `options.center`.** The label and value for the hole were accepted and never drawn.
 - **Charts on a dark page read as they should.** Labels over bars and beside a pie had a white outline, a radar's names and a colour scale's ends were dark grey on dark, and a box, a radar's web and the gaps of a funnel were painted white.
 - **With ECharts 5 the axis labels stay on the canvas.** The room for them was asked for in words only ECharts 6 knows, so on 5.x they were cut off at the edge; a radar's legend no longer stands over its top axis name there.
 - **A gantt's `hatch` is drawn as lines wherever the option is built** — `toEChartsOption` without a document gave a plain bar.
 - **A waterfall that falls below zero is drawn where it belongs.** A change across zero, or below it, was stacked on the wrong side — a loss larger than what was left stood above zero.
+- **`options.colors` on a waterfall is increase, decrease, total.** Its first colour went to the invisible stack the bars stand on, so two colours painted the increases in the second.
 - **A waterfall's tooltip names the bar and its value.** It listed the invisible stack the bars stand on.
 - **The tooltip's header over a numeric x axis reads in the widget's locale.** It was the chart engine's own text whatever the locale — `1,050.00` over values written `2,5` on a German page. It is now written as the axis writes its ticks (`xFormat` included), a long fraction cut to four significant digits. An `axisPointer.label.formatter` in `options.echarts` still wins.
 - **A reference line without a `label` writes its value as its axis does**, in the locale: `5,76`, not `5.76`, on a German page.

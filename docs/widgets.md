@@ -429,6 +429,7 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 |---|---|---|---|
 | `stacked` | `boolean` | bar, line, area | Stack series |
 | `horizontal` | `boolean` | bar, line, scatter | Swap axes — the categories then run top to bottom in the data's order |
+| `valueAxis` | `boolean` | bar, line, area, waterfall | `false` hides the value axis and its lines, for bars that carry their values (`showLabel`) |
 | `valueAxisZero` | `boolean` | bar, line, area | `false` spans the value axis over the data instead of always reaching zero — for values that move far from zero, such as a control chart around its centre line or a process temperature. Default `true`. Follows the value axis when `horizontal`; reaches every value axis of a chart with two |
 | `smooth` | `boolean` | line, area | Smooth curves. A line of more than sixteen points draws no dot on each (hovering shows the point) unless its `series` entry names a `symbol` |
 | `xAxisType` | `'category' \| 'value'` | line, area | `'value'` puts each point at its numeric `x` — a profile over uneven times or distances — instead of evenly spaced categories. The x axis then starts at the data, not at zero. Default `'category'` |
@@ -490,7 +491,20 @@ waterfall (unchanged default).
 
 `mapping.tone` names a field with a tone word per row (`ok`, `info`, `watch`, `warn`, `alarm`, …), the colour of that bar — an
 opening total apart from the result, say. `options.connectors: true` joins the bars at the running level and `options.showLabel:
-true` writes each value over its bar, a change with its sign. A change larger than what was left crosses zero and is drawn across it.
+true` writes each value over its bar, a change with its sign — `options.valueAxis: false` then hides the axis. A step's name wider than its
+place goes on to a second line. A change larger than what was left crosses zero and is drawn across it.
+
+`options.colors` gives a chart its own, in the order increase, decrease, total. A page colours the steps with `--u-widget-chart-increase`, `--u-widget-chart-decrease` and `--u-widget-chart-total`; `mapping.tone` is for the
+row that stands apart. An opening total in a neutral colour, the changes in a light step of the accent and the result in the accent itself
+(`tone: "accent"` on its row):
+
+```css
+:root {
+  --u-widget-chart-total: #94a3b8;
+  --u-widget-chart-increase: color-mix(in srgb, var(--u-widget-primary) 45%, white);
+  --u-widget-chart-decrease: color-mix(in srgb, var(--u-widget-primary) 45%, white);
+}
+```
 
 ### Choosing a category
 
@@ -505,7 +519,7 @@ the category and its values.
 ```
 
 The choice is a `u-widget-event` of type `select` with `data: { name, value, dataIndex, _index }`; a waterfall has no `value`. The widget draws the
-choice picked out and keeps it while the data changes; `options.selected` sets it from outside. A chart with a numeric or time x
+choice picked out and keeps it, and the keyboard's place, by name while the data changes; `options.selected` sets it from outside. A chart with a numeric or time x
 axis has no categories to choose.
 
 ### Gantt / interval charts

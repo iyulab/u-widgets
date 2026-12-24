@@ -23,7 +23,7 @@ export function waterfallSteps(
 ): WaterfallStep[] {
   let level = 0;
   return rows.map((row) => {
-    const value = Number(row[fields.y] ?? 0);
+    const value = Number(row[fields.y] ?? 0) + 0; // a −0 is written and drawn as 0
     const total = fields.total != null && !!row[fields.total];
     const from = total ? 0 : level;
     level = from + value;
@@ -38,6 +38,30 @@ export function waterfallSteps(
   });
 }
 
+const CONNECTORS = 'Connectors';
+
+/** The gap between bars, as a part of a category's width — ECharts' own, named so that the connectors know where a bar ends. */
+const BAR_GAP = 0.2;
+
+interface CustomApi {
+  value: (dim: number) => unknown;
+  coord: (point: number[]) => number[];
+  size: (delta: number[]) => number[];
+  visual: (key: string) => unknown;
+}
+
+/** From the end of a bar to the start of the next, at the level between them. */
+function drawConnector(_params: unknown, api: CustomApi): Record<string, unknown> {
+  const [centre, y] = api.coord([Number(api.value(0)), Number(api.value(1))]);
+  const band = api.size([1, 0])[0];
+  const y1 = Math.floor(y) + 0.5;
+  return {
+    type: 'line',
+    shape: { x1: centre + band * (1 - BAR_GAP) / 2, y1, x2: centre + band * (1 + BAR_GAP) / 2, y2: y1 },
+    style: { stroke: api.visual('color'), fill: null, lineWidth: 1 },
+  };
+}
+
 type Cell = number | null | { value: number; itemStyle: { color: string } };
 
 /**
@@ -46,7 +70,7 @@ type Cell = number | null | { value: number; itemStyle: { color: string } };
  * zero — a loss larger than what was left — has no base and two parts, the lower one in a second series of the same name
  * (and so the same colour).
  */
-export function waterfallSeries(steps: WaterfallStep[], connectors: boolean): Record<string, unknown>[] {
+export function waterfallSeries(steps: WaterfallStep[], connectors: boolean, colors: unknown = []): Record<string, unknown>[] {
   const kindOf = (s: WaterfallStep) => (s.total ? 'Total' : s.value >= 0 ? 'Positive' : 'Negative');
   const ends = steps.map((s) => [Math.min(s.from, s.to), Math.max(s.from, s.to)] as const);
   const crosses = ([low, high]: readonly [number, number]) => low < 0 && high > 0;
@@ -57,10 +81,13 @@ export function waterfallSeries(steps: WaterfallStep[], connectors: boolean): Re
     name: 'Base',
     type: 'bar',
     stack: 'waterfall',
+    barCategoryGap: `${BAR_GAP * 100}%`,
     itemStyle: { borderColor: 'transparent', color: 'transparent' },
     emphasis: { itemStyle: { borderColor: 'transparent', color: 'transparent' } },
     data: ends.map(([low, high]) => (low >= 0 ? low : high <= 0 ? high : 0)),
   }];
+  // A spec's own colours, in the order increase, decrease, total — the invisible base takes none of them.
+  const own = (kind: string) => (Array.isArray(colors) ? colors[['Positive', 'Negative', 'Total'].indexOf(kind)] as string | undefined : undefined);
   const kinds = steps.some((s) => s.total) ? ['Positive', 'Negative', 'Total'] : ['Positive', 'Negative'];
   for (const part of ['upper', 'lower'] as const) {
     for (const kind of kinds) {
@@ -75,22 +102,25 @@ export function waterfallSeries(steps: WaterfallStep[], connectors: boolean): Re
         name: kind,
         type: 'bar',
         stack: 'waterfall',
-        ...(kind === 'Total' && { itemStyle: { color: '#607d8b' } }), // neutral slate — visually distinct from increments
+        // A total is a neutral slate unless told otherwise, apart from the changes.
+        ...((own(kind) || kind === 'Total') && { itemStyle: { color: own(kind) ?? '#607d8b' } }),
         data,
       });
     }
   }
 
   if (connectors && steps.length > 1) {
-    // From one bar to the next at the level between them.
-    series[0].markLine = {
+    series.push({
+      name: CONNECTORS,
+      type: 'custom',
       silent: true,
-      symbol: 'none',
       animation: false,
-      label: { show: false },
-      lineStyle: { type: 'solid', width: 1, color: 'var(--u-widget-text-secondary, #64748b)' },
-      data: steps.slice(0, -1).map((s, i) => [{ coord: [i, s.to] }, { coord: [i + 1, s.to] }]),
-    };
+      tooltip: { show: false },
+      itemStyle: { color: 'var(--u-widget-text-secondary, #64748b)' },
+      encode: { x: 0, y: 1 },
+      renderItem: drawConnector,
+      data: steps.slice(0, -1).map((s, i) => [i, s.to]),
+    });
   }
   return series;
 }
@@ -102,7 +132,7 @@ export function stepText(step: WaterfallStep, format: (value: number) => string)
 
 /** The value over each bar — on the bar's top part, so one that crosses zero is labelled once. */
 export function labelSteps(series: Record<string, unknown>[], steps: WaterfallStep[], format: (value: number) => string): void {
-  const labelled = new Set<string>(['Base']);
+  const labelled = new Set<string>(['Base', CONNECTORS]);
   for (const s of series) {
     // The second series of a name holds the parts under zero.
     if (labelled.has(s.name as string)) continue;

@@ -43,6 +43,16 @@ describe('renderToSvgString', () => {
     });
   });
 
+  it('a waterfall takes the colours given for its steps, and writes a long name whole', () => {
+    const svg = renderToSvgString({ widget: 'chart.waterfall', data: [{ s: 'Sales', v: 9 }, { s: 'Labour and materials', v: -4 }, { s: 'Fees', v: -1 }, { s: 'Tax', v: -1 }], mapping: { x: 's', y: 'v' } } as UWidgetSpec,
+      { width: 340, tokens: { '--u-widget-chart-increase': '#123456', '--u-widget-chart-decrease': '#654321' } });
+    expect(svg).toContain('#123456');
+    expect(svg).toContain('#654321');
+    expect(svg).toMatch(/>Labour[^<]*</);
+    expect(svg).toMatch(/>[^<]*materials</);
+    expect(svg).not.toContain('>Labour and materials<');
+  });
+
   it('writes the label and the value in a donut\'s hole', () => {
     const svg = renderToSvgString({ ...EVERY['chart.pie'], options: { donut: true, center: { label: 'Total', value: '39 kg' } } } as UWidgetSpec);
     expect(svg).toMatch(/>Total<\/text>/);

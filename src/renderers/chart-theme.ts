@@ -7,7 +7,16 @@ export interface ChartTheme {
   token(name: string): string;
   /** A font-size token in px — 0 when it is unset. */
   fontPx(name: string): number;
+  /** A colour token as the renderer's colour maths reads it (a `color-mix()` as the colour it comes to) — `token` where nothing can work it out. */
+  color?(name: string): string;
 }
+
+/** The tokens a page colours a waterfall's bars with, by the series they are drawn in. */
+export const STEP_COLORS: Record<string, string> = {
+  Positive: '--u-widget-chart-increase',
+  Negative: '--u-widget-chart-decrease',
+  Total: '--u-widget-chart-total',
+};
 
 /** ECharts' colour functions (`echarts.color`) the theme needs; each gives nothing for a colour it cannot read. */
 export interface ColorTools {
@@ -49,6 +58,7 @@ export function applyChartTheme(
   const withAlpha = (value: string, alpha: number) => (color.modifyAlpha(value, alpha) || undefined);
   applyThemeStyle(option, theme);
   applyPartStyle(option, theme, withAlpha);
+  if (spec.widget === 'chart.waterfall' && !(options?.colors as unknown[] | undefined)?.length) colorSteps(option, theme);
   resolveColors(option, theme);
   fadeAreas(option, withAlpha);
 }
@@ -139,11 +149,20 @@ function applyPartStyle(option: Record<string, unknown>, { token }: ChartTheme, 
   }
 }
 
+/** A waterfall's increases, decreases and totals in the colours the page gives them, where it gives any. */
+function colorSteps(option: Record<string, unknown>, theme: ChartTheme): void {
+  for (const s of option.series as { name?: string; itemStyle?: object }[]) {
+    const name = STEP_COLORS[s.name ?? ''];
+    const color = name && (theme.color ?? theme.token)(name);
+    if (color) s.itemStyle = { ...s.itemStyle, color };
+  }
+}
+
 /** The adapter names a theme colour as `var(--token, fallback)`; the renderer needs the colour itself. */
-function resolveColors(option: Record<string, unknown>, { token }: ChartTheme): void {
+function resolveColors(option: Record<string, unknown>, theme: ChartTheme): void {
   const read = <K extends 'color' | 'fill' | 'fontFamily'>(style: { [key in K]?: unknown } | undefined, key: K) => {
     const [, name, fallback] = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(String(style?.[key])) ?? [];
-    if (name) style![key] = token(name) || fallback;
+    if (name) style![key] = (key === 'fontFamily' ? theme.token : theme.color ?? theme.token)(name) || fallback;
   };
   const [centre] = [option.graphic].flat() as { children?: { style?: { fill?: unknown; fontFamily?: unknown } }[] }[];
   for (const child of centre?.children ?? []) {
@@ -152,6 +171,7 @@ function resolveColors(option: Record<string, unknown>, { token }: ChartTheme): 
   }
   for (const s of [option.series].flat() as Record<string, any>[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
     read(s?.markLine?.lineStyle, 'color');
+    read(s?.itemStyle, 'color');
     if (Array.isArray(s?.data)) for (const item of s.data) read(item?.itemStyle, 'color');
   }
 }

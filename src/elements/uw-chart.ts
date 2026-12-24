@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
 import { toEChartsOption, chartLayoutKey, fitToVersion, type ChartSize } from '../renderers/echarts-adapter.js';
-import { applyChartTheme, themeColors, type ChartTheme } from '../renderers/chart-theme.js';
+import { applyChartTheme, STEP_COLORS, themeColors, type ChartTheme } from '../renderers/chart-theme.js';
 import { applyLineLabels, layLineLabels, readLineLabels, type DrawnLineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
 import { categoryBands, chartCategories, type ChartCategories } from '../renderers/chart-categories.js';
 import { themeStyles } from '../styles/tokens.js';
@@ -159,7 +159,7 @@ export class UwChart extends LitElement {
       const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : at + (step[e.key] ?? NaN);
       if (Number.isNaN(next)) return;
       this._tabStop = Math.min(items.length - 1, Math.max(0, next));
-      void this.updateComplete.then(() => this.shadowRoot?.querySelectorAll<HTMLElement>('.category')[this._tabStop]?.focus());
+      this._focusTabStop();
     }
     e.preventDefault();
   };
@@ -179,12 +179,24 @@ export class UwChart extends LitElement {
       this._categories = null;
       return;
     }
-    const chosen = this._categories?.items[this._selected]?.name;
+    const before = this._categories?.items;
+    const chosen = before?.[this._selected]?.name;
+    const stop = before?.[this._tabStop]?.name;
+    const focused = this.shadowRoot!.activeElement?.classList.contains('category');
     const at = found.items.findIndex(({ name }) => name === (options!.selected === undefined ? chosen : String(options!.selected)));
-    if (this._selected !== at || !this._categories) this._tabStop = Math.max(0, at);
-    this._tabStop = Math.min(this._tabStop, found.items.length - 1);
+    // A category keeps its place in the tab order by its name — new data may give it another row. A new choice takes it.
+    if (chosen !== found.items[at]?.name || !before) this._tabStop = Math.max(0, at);
+    else if (found.items[this._tabStop]?.name !== stop) {
+      const moved = found.items.findIndex(({ name }) => name === stop);
+      this._tabStop = moved >= 0 ? moved : at >= 0 ? at : Math.min(this._tabStop, found.items.length - 1);
+    }
     this._selected = at;
     this._categories = { ...found, bands: this._bands(found) };
+    if (focused) this._focusTabStop();
+  }
+
+  private _focusTabStop() {
+    void this.updateComplete.then(() => this.shadowRoot?.querySelectorAll<HTMLElement>('.category')[this._tabStop]?.focus());
   }
 
   private _bands(categories: ChartCategories): [number, number][] {
@@ -198,7 +210,7 @@ export class UwChart extends LitElement {
     if (this._container && typeof ResizeObserver === 'function') {
       this._resizeObserver = new ResizeObserver(() => {
         this._chart?.resize();
-        if (chartLayoutKey(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey) this._updateChart();
+        if (this._layoutOf(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey) this._updateChart();
         else if (this._categories) this._categories = { ...this._categories, bands: this._bands(this._categories) };
       });
       this._resizeObserver.observe(this._container);
@@ -269,7 +281,7 @@ export class UwChart extends LitElement {
     if (!this._chart || !this.spec) return;
 
     const size = this._canvasSize();
-    this._layoutKey = chartLayoutKey(size);
+    this._layoutKey = this._layoutOf(size);
     this._themeKey = this._readThemeKey();
     const option = toEChartsOption(this.spec, size);
     applyChartTheme(this.spec, option, this._theme, echarts.color);
@@ -290,6 +302,11 @@ export class UwChart extends LitElement {
     return this._chart ? layLineLabels(this._chart, this._lineLabels, (text, font) => echarts.format.getTextRect(text, font)) : [];
   }
 
+  /** What of the canvas's size the option was built for — a waterfall wraps its names to its width. */
+  private _layoutOf(size: ChartSize | undefined): string {
+    return chartLayoutKey(size) + (this.spec?.widget === 'chart.waterfall' ? `:${size?.width}` : '');
+  }
+
   private _canvasSize(): ChartSize | undefined {
     if (!this._container) return undefined;
     return { width: this._container.clientWidth, height: this._container.clientHeight };
@@ -298,10 +315,23 @@ export class UwChart extends LitElement {
   private readonly _theme: ChartTheme = {
     token: (name) => this._readCSSVar(name),
     fontPx: (name) => this._readFontPx(name),
+    color: (name) => this._readColor(name),
   };
 
   private _readCSSVar(name: string): string {
     return getComputedStyle(this).getPropertyValue(name).trim();
+  }
+
+  /** A colour token as the canvas's colour maths reads it: `color-mix()`, `oklch()` and the like come back as `rgb()`. */
+  private _readColor(name: string): string {
+    const value = this._readCSSVar(name);
+    if (!value || /^(#|rgba?\()/i.test(value) || !CSS.supports('color', value)) return value;
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (!pen) return value;
+    pen.fillStyle = value;
+    pen.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+    return `rgba(${r},${g},${b},${a / 255})`;
   }
 
   private _fontProbe?: HTMLSpanElement;
@@ -332,6 +362,7 @@ export class UwChart extends LitElement {
       this._readCSSVar('--u-widget-font-size-label'),
       this._readCSSVar('--u-widget-tone-ok'),
       this._readCSSVar('--u-widget-tone-alarm'),
+      ...Object.values(STEP_COLORS).map((token) => this._readCSSVar(token)),
     ].join('|');
   }
 

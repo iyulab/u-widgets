@@ -1,6 +1,6 @@
 import type { UWidgetSpec, NormalizedMapping, ReferenceLineOption, ChartSeriesOption, LineStyleKeyword } from '../core/types.js';
 import { escapeHtml } from '../core/escape.js';
-import { formatValue, localIsoString, parseDateText, plainCodeDigits } from '../core/format.js';
+import { formatValue, localIsoString, parseDateText, plainCodeDigits, withUnit } from '../core/format.js';
 import { normalizeMapping } from '../core/normalize.js';
 import { isDateLikeString } from '../core/utils.js';
 import { infer } from '../core/infer.js';
@@ -184,6 +184,14 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
 
   if (isCartesian) reachReferenceLines(result, options);
 
+  // valueAxis: false — the bars carry their values (showLabel), so the axis beside them says nothing more.
+  if ((isCartesian || waterfall) && options.valueAxis === false) {
+    const hide = (a: unknown) => ({ ...(a as Record<string, unknown>), show: false, splitLine: { show: false } });
+    const axis = result[valueOn];
+    result[valueOn] = Array.isArray(axis) ? axis.map(hide) : hide(axis);
+  }
+  if (waterfall && size) wrapCategoryNames(result, size);
+
   // Axis config placed at options top-level (instead of options.echarts) is dropped — warn.
   warnMisplacedAxisOptions(options);
 
@@ -215,14 +223,38 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
  */
 function markLineRoom(result: Record<string, unknown>): { markLineLabel: number; besideRight: number } {
   const markLines = ((result.series as Record<string, unknown>[] | undefined) ?? []).flatMap((s) => ((s.markLine as { data?: Record<string, unknown>[] } | undefined)?.data ?? []))
-    // A line between two points (a waterfall's connectors) has no label.
+    // A line between two points has no label.
     .filter((m) => !Array.isArray(m));
   const besideRight = Math.max(0, ...markLines
     .filter((m) => m.yAxis !== undefined && (m.label as { position?: string } | undefined)?.position === 'end')
     // Without a formatter the words are the line's value.
     .map((m) => String((m.label as { formatter?: unknown }).formatter ?? m.yAxis).length * 12 + 8));
-  const marksLast = ((result.series as Record<string, unknown>[] | undefined) ?? []).some((s) => s.markPoint !== undefined);
-  return { markLineLabel: markLines.length > 0 || marksLast ? 14 : 0, besideRight };
+  // A value written over a bar that reaches the plot's top — the last point's, or a bar's where no axis label holds the room.
+  const hiddenAxis = [result.yAxis].flat().some((a) => (a as { show?: boolean } | undefined)?.show === false);
+  const wordsAbove = ((result.series as Record<string, unknown>[] | undefined) ?? [])
+    .some((s) => s.markPoint !== undefined || (hiddenAxis && (s.label as { show?: boolean } | undefined)?.show === true));
+  return { markLineLabel: markLines.length > 0 || wordsAbove ? 14 : 0, besideRight };
+}
+
+/** Under this width a name broken into lines is a column of single letters. */
+const WRAP_MIN_WIDTH = 32;
+
+/** About how wide a text is drawn at the axis's size: a CJK letter is a square, others half of one. */
+const roughWidth = (text: string): number => [...text].reduce((w, c) => w + (c > '\u2e7f' ? 12 : 7), 0);
+
+/**
+ * A waterfall's steps are few and their names are the statement — «Revenue», «Materials» — so a name wider than its bar's
+ * place goes on to a second line instead of being left out.
+ */
+function wrapCategoryNames(result: Record<string, unknown>, size: ChartSize): void {
+  const axis = result.xAxis as { data: unknown[]; axisLabel?: object };
+  const value = [result.yAxis].flat()[0] as { show?: boolean; axisLabel?: { formatter?: (v: number) => string } };
+  const levels = (result.series as { data: unknown[] }[]).flatMap((s) => s.data)
+    .map((c) => Math.round(Number((c as { value?: number } | null)?.value ?? c))).filter(Number.isFinite);
+  const ticks = value.show === false ? 0 : Math.max(0, ...levels.map((v) => roughWidth(value.axisLabel?.formatter?.(v) ?? String(v)))) + 8;
+  const width = Math.floor((size.width - 32 - ticks) / axis.data.length) - 4;
+  if (width < WRAP_MIN_WIDTH) return;
+  result.xAxis = { ...axis, axisLabel: { ...axis.axisLabel, interval: 0, width, overflow: 'break' } };
 }
 
 /**
@@ -1136,7 +1168,7 @@ function buildWaterfall(
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     xAxis: { type: 'category', data: steps.map((s) => s.label) },
     yAxis: { type: 'value' },
-    series: waterfallSeries(steps, options.connectors === true),
+    series: waterfallSeries(steps, options.connectors === true, options.colors),
   };
 }
 
@@ -1739,7 +1771,7 @@ function buildAxisFormatter(fmt: string, locale?: string, timestamps = false, un
       ? localIsoString(raw)
       : raw;
     const text = formatValue(value, fmt, locale);
-    return unit ? `${text}\u00a0${unit}` : text;
+    return withUnit(text, unit);
   };
 }
 
@@ -1751,6 +1783,7 @@ function localeNumberFormatter(locale?: string): (value: number) => string {
   const cache = new Map<number, Intl.NumberFormat>();
   return (value: number) => {
     const text = String(value);
+    if (value === 0) value = 0; // never «-0»
     if (/e/i.test(text)) return text;
     const digits = Math.min(text.split('.')[1]?.length ?? 0, 20);
     let nf = cache.get(digits);

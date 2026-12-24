@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetColumnDefinition, UWidgetEvent } from '../core/types.js';
-import { formatValue } from '../core/format.js';
+import { formatValue, withUnit } from '../core/format.js';
 import { getLocaleStrings, resolveLocale } from '../core/locale.js';
 import { compareText } from '../core/compare.js';
 import { themeStyles } from '../styles/tokens.js';
@@ -721,7 +721,7 @@ export class UwTable extends LitElement {
       }
       const tone = (col.toneField ? normalizeTone(row[col.toneField], 'uw-table') : undefined) ?? normalizeTone(col.tone, 'uw-table');
       const empty = raw == null || raw === '';
-      const text = `${formatValue(raw, col.format, localeName)}${col.unit && !empty ? `\u00a0${col.unit}` : ''}`;
+      const text = `${withUnit(formatValue(raw, col.format, localeName), empty ? undefined : col.unit)}`;
       if (col.cell === 'bar' && !empty && Number.isFinite(Number(raw))) {
         const scale = scales.get(col.field) ?? 0;
         const fraction = scale > 0 ? Math.min(1, Math.max(0, Number(raw) / scale)) : 0;

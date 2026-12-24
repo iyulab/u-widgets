@@ -101,6 +101,7 @@ const EN: ToolLabels = {
     lastValue: 'Last value',
     xFormat: 'X-axis format',
     yFormat: 'Y-axis format',
+    valueAxis: 'Value axis',
     valueAxisZero: 'Value axis from zero',
     xAxisType: 'X axis type',
     pageSize: 'Rows per page',
