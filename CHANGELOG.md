@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A compact `status-card` wraps a reading wider than the card.** The value ran past the card's side and was cut off there.
+
 ## [0.55.0] - 2026-12-24
 
 ### Added

@@ -216,8 +216,10 @@ export class UwStatusCard extends LitElement {
     .card[data-compact] .badge { padding: 0 6px; }
     .card[data-compact] .body { gap: 3px; }
     .card[data-compact] .readings { display: flex; flex-wrap: wrap; gap: 2px 10px; }
-    .card[data-compact] .reading { display: flex; align-items: baseline; flex: none; gap: 4px; }
-    .card[data-compact] .reading dt { overflow: visible; text-overflow: clip; }
+    .card[data-compact] .reading { display: flex; align-items: baseline; flex: 0 1 auto; min-width: 0; max-width: 100%; gap: 4px; }
+    .card[data-compact] .reading dt { flex: none; overflow: visible; text-overflow: clip; }
+    /* A reading wider than the card goes on in a second line — it ran past the card's side and was cut there. */
+    .card[data-compact] .reading dd { min-width: 0; }
 
     /* A small box: tighter, the picture shrinks, the readings stack. */
     @container uw-status-card (max-width: 180px) {
