@@ -79,7 +79,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('charts bundle is under 17.5 KB gzip', () => {
+  it('charts bundle is under 18.5 KB gzip', () => {
     // The entry and the chunks only charts load — since `./static` draws them too, most of the code is in such a chunk.
     const size = total(chartFiles('u-widgets-charts.js'));
     // includes format.ts for axis label formatting. Re-baselined from 7 KB when the host became a
@@ -119,7 +119,8 @@ describe('bundle size budget', () => {
     // connectors drawn only in the gaps, wrapped names and the hidden value axis: measured 16.85 KB with them.
     // Re-baselined from 16.5 KB: 17.18 KB measured — a dark page's colours for radar, box, funnel and colour scale, the layout in
     // ECharts 5's words and the SVG half of the hatch (0.7 KB), and what splitting the code into two files costs.
-    expect(size).toBeLessThan(17.5 * 1024);
+    // Re-baselined from 17.5 KB: 18.11 KB measured with both of the above.
+    expect(size).toBeLessThan(18.5 * 1024);
   });
 
   it('tools bundle (with its names chunk) is under 22 KB gzip', () => {
@@ -153,9 +154,10 @@ describe('bundle size budget', () => {
     expect(size).toBeLessThan(23 * 1024);
   });
 
-  it('static bundle is under 17.5 KB gzip and brings no element with it', () => {
+  it('static bundle is under 18 KB gzip and brings no element with it', () => {
     // The adapter, the theme and the layout it shares with the chart element, and its own writer: 17.04 KB measured.
-    expect(total(chartFiles('u-widgets-static.js'))).toBeLessThan(17.5 * 1024);
+    // Re-baselined from 17.5 KB: 17.65 KB measured — the static drawing takes the waterfall's step colours and wrapped names too.
+    expect(total(chartFiles('u-widgets-static.js'))).toBeLessThan(18 * 1024);
     for (const f of loadedBy('u-widgets-static.js')) expect(readFileSync(resolve(DIST, f), 'utf-8'), f).not.toMatch(/(?:from|import)\s*"lit|customElements/);
   });
 
