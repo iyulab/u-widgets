@@ -147,7 +147,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('shared chunks total is under 12.3 KB gzip', () => {
+  it('shared chunks total is under 12.5 KB gzip', () => {
     const { readdirSync } = require('fs');
     const files = readdirSync(DIST) as string[];
     // The editor names chunk is loaded only by `./tools` and its locales — counted in the tools budget.
@@ -181,6 +181,8 @@ describe('bundle size budget', () => {
     // list rather than written twice — 11.77 KB measured.
     // Re-baselined from 11.9 KB for the plain number-format codes (digits, thousands, `%`) read without the shared engine —
     // 12.18 KB measured. The engine for every other code is still not here.
-    expect(totalGzip).toBeLessThan(12.3 * 1024);
+    // Re-baselined from 12.3 KB for `withUnit`, the one place a unit is put after a value: 12.27 KB measured locally, 12.31 KB
+    // in CI — no lock file is committed, so CI may build with a newer bundler and land a little apart. Leave room for that.
+    expect(totalGzip).toBeLessThan(12.5 * 1024);
   });
 });
