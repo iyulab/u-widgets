@@ -220,6 +220,12 @@ describe('tone contrast — a tone is read as text and as a mark', () => {
   // A dark theme declares only what it changes; the rest is the light declaration, resolved against the dark values.
   const light = declared(':host(:not([nested]))');
   const themes = { light: resolved(light), dark: resolved({ ...light, ...declared(':host([theme="dark"]:not([nested]))') }) };
+  it('every chart colour stands 3:1 against its page — a line has no other edge to be seen by', () => {
+    for (const [theme, t] of Object.entries(themes)) {
+      for (let i = 1; i <= 8; i++) expect(contrastRatio(t[`--u-widget-chart-color-${i}`]!, t['--u-widget-bg']!), `${theme} ${i}`).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   const TONES = ['ok', 'info', 'watch', 'warn', 'alarm', 'off', 'idle', 'accent'] as const;
 
   for (const [theme, t] of Object.entries(themes)) {

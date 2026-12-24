@@ -24,6 +24,7 @@
 
 ### Changed
 
+- **Five colours of the light chart palette are darker, so every one stands 3:1 against a white page:** 2 `#069ce4`, 3 `#06a878`, 4 `#cc8400`, 5 `#dc2626`, 8 `#0a94a8`. Four of them were between 2.15 and 2.77 and thin lines were hard to see; red moved with them to stay apart from the darker amber for readers with a colour vision deficiency. The dark palette and pages that set `--u-widget-chart-color-*` or bridge a house palette are unchanged. To keep the old ones: `#0ea5e9`, `#10b981`, `#f59e0b`, `#ef4444`, `#06b6d4`.
 - **Requires `@formdown/core` and `@formdown/ui` 0.31.1.** In a read-only form a control the page defines with a `readonly` property is read-only and takes focus, instead of being disabled.
 - **A `change` without a `trend` shows the direction of its sign** — an arrow, and with a `polarity` the good or bad colour. It was drawn grey, with no arrow; without a `polarity` it stays grey.
 - **An area chart's fill fades from its line to the baseline** instead of a nearly solid block, so the line and the grid under it stay readable. Stacked areas, areas with values below zero and a chart that gives its own `echarts.series[].areaStyle` are drawn as before.

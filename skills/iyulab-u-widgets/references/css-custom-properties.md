@@ -77,13 +77,13 @@ static `var()` in a stylesheet — this is why it's a numbered sequence rather t
 | # | Light | Dark |
 |---|-------|------|
 | 1 | `#4f46e5` | `#818cf8` |
-| 2 | `#0ea5e9` | `#38bdf8` |
-| 3 | `#10b981` | `#34d399` |
-| 4 | `#f59e0b` | `#fbbf24` |
-| 5 | `#ef4444` | `#f87171` |
+| 2 | `#069ce4` | `#38bdf8` |
+| 3 | `#06a878` | `#34d399` |
+| 4 | `#cc8400` | `#fbbf24` |
+| 5 | `#dc2626` | `#f87171` |
 | 6 | `#8b5cf6` | `#a78bfa` |
 | 7 | `#ec4899` | `#f472b6` |
-| 8 | `#06b6d4` | `#22d3ee` |
+| 8 | `#0a94a8` | `#22d3ee` |
 
 ## Spacing & Shape
 
