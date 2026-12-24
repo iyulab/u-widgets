@@ -115,6 +115,8 @@ describe('bundle size budget', () => {
     // labels' places, laying them out side by side or a row up, and doing so again on a resize.
     // Re-baselined from 14 KB for choosing a category (`options.selectable`: the list box over the canvas, its keys and
     // its places, 1.5 KB) and the waterfall below zero with its connectors, labels and tooltip (0.7 KB): measured 16.02 KB.
+    // Re-baselined from 16.5 KB for the waterfall's own step colours (page tokens resolved for the canvas, `options.colors`),
+    // connectors drawn only in the gaps, wrapped names and the hidden value axis: measured 16.85 KB with them.
     // Re-baselined from 16.5 KB: 17.18 KB measured — a dark page's colours for radar, box, funnel and colour scale, the layout in
     // ECharts 5's words and the SVG half of the hatch (0.7 KB), and what splitting the code into two files costs.
     expect(size).toBeLessThan(17.5 * 1024);
