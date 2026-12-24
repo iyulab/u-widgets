@@ -112,7 +112,7 @@ export class UwGallery extends LitElement {
     return html`
       <div class="gallery-grid" part="gallery" role="list"
         aria-label=${title ?? localeStringsOf(this.spec).gallery}
-        style="grid-template-columns: ${gridCols}">
+        .style=${`grid-template-columns: ${gridCols}`}>
         ${items.map((item) => this._renderItem(item, aspectStyle))}
       </div>
     `;
@@ -120,7 +120,7 @@ export class UwGallery extends LitElement {
 
   private _renderItem(item: GalleryItem, aspectStyle: string) {
     return html`
-      <figure class="gallery-item" part="gallery-item" role="listitem" style=${aspectStyle || nothing}>
+      <figure class="gallery-item" part="gallery-item" role="listitem" .style=${aspectStyle}>
         ${item.blocked
           ? mediaBlocked(item.alt)
           : html`<img

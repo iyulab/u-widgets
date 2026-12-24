@@ -158,7 +158,7 @@ export class UwKv extends LitElement {
     return html`
       <div
         class=${`kv-${layout === 'grid' ? 'grid' : layout === 'horizontal' ? 'horizontal' : 'vertical'}`}
-        style=${gridStyle}
+        .style=${gridStyle}
         part="kv"
         role="list"
         aria-label=${this.spec.title ?? localeStringsOf(this.spec).keyValuePairs}

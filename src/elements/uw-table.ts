@@ -727,7 +727,7 @@ export class UwTable extends LitElement {
         const fraction = scale > 0 ? Math.min(1, Math.max(0, Number(raw) / scale)) : 0;
         return {
           tone,
-          content: html`<span class="cell-bar"><span class="cell-bar-track" aria-hidden="true"><span class="cell-bar-fill" style="width:${(fraction * 100).toFixed(1)}%"></span></span><span class="cell-bar-text">${text}</span></span>`,
+          content: html`<span class="cell-bar"><span class="cell-bar-track" aria-hidden="true"><span class="cell-bar-fill" .style=${`width:${(fraction * 100).toFixed(1)}%`}></span></span><span class="cell-bar-text">${text}</span></span>`,
         };
       }
       return { tone, content: text };

@@ -536,7 +536,7 @@ export class UwGauge extends LitElement {
         <div class="progress-bar-track">
           <div
             class="progress-bar-fill"
-            style="width:${pct}%; background:${color || 'var(--u-widget-primary, #4f46e5)'}"
+            .style=${`width:${pct}%; background:${color || 'var(--u-widget-primary, #4f46e5)'}`}
             part="progress-fill"
           ></div>
         </div>

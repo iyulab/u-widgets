@@ -107,9 +107,9 @@ export function renderMeter(meter: Meter, label?: string, fallbackTone?: Tone, w
             <circle class="meter-ring-fill" cx="18" cy="18" r=${RING_R} pathLength="100"
               stroke-dasharray="${pct.toFixed(1)} 100"></circle>`}</svg>`
         : html`<div class="meter-bar" aria-hidden="true">
-            <div class="meter-track" ?data-segments=${meter.form === 'segments'}><div class="meter-fill" style="width:${pct.toFixed(1)}%"></div></div>
+            <div class="meter-track" ?data-segments=${meter.form === 'segments'}><div class="meter-fill" .style=${`width:${pct.toFixed(1)}%`}></div></div>
             ${meter.targetFraction != null
-              ? html`<div class="meter-target" part="meter-target" style="left:${(meter.targetFraction * 100).toFixed(1)}%" title=${targetText ?? nothing}></div>`
+              ? html`<div class="meter-target" part="meter-target" .style=${`left:${(meter.targetFraction * 100).toFixed(1)}%`} title=${targetText ?? nothing}></div>`
               : nothing}
           </div>`}
       ${writeValue ? html`<span class="meter-text" aria-hidden="true">${meter.text}</span>` : nothing}
