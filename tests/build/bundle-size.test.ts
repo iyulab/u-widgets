@@ -53,7 +53,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('charts bundle is under 16.5 KB gzip', () => {
+  it('charts bundle is under 17.25 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-charts.js'));
     // includes format.ts for axis label formatting. Re-baselined from 7 KB when the host became a
     // flex column so a constrained host reaches the chart area (0.18.2) — that is real CSS, and it
@@ -88,7 +88,9 @@ describe('bundle size budget', () => {
     // labels' places, laying them out side by side or a row up, and doing so again on a resize.
     // Re-baselined from 14 KB for choosing a category (`options.selectable`: the list box over the canvas, its keys and
     // its places, 1.5 KB) and the waterfall below zero with its connectors, labels and tooltip (0.7 KB): measured 16.02 KB.
-    expect(size).toBeLessThan(16.5 * 1024);
+    // Re-baselined from 16.5 KB for the waterfall's own step colours (page tokens resolved for the canvas, `options.colors`),
+    // connectors drawn only in the gaps, wrapped names and the hidden value axis: measured 16.85 KB with them.
+    expect(size).toBeLessThan(17.25 * 1024);
   });
 
   it('tools bundle (with its names chunk) is under 22 KB gzip', () => {
