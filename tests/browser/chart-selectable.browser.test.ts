@@ -118,6 +118,34 @@ describe('chart options.selectable', () => {
     expect(names()[chosen()]).toContain('Oct');
   });
 
+  it('the keyboard\'s place follows its category, not its row, when the choice moves the data', async () => {
+    const window = (last: number) => ['Sep', 'Oct', 'Nov', 'Dec', 'Jan'].slice(last - 3, last).map((month, i) => ({ month, sales: i + 1 }));
+    const spec = (last: number, selected: string) => ({ ...bars({ selected }), data: window(last) });
+    await mount(spec(4, 'Dec'));
+    options()[2].focus();
+    await userEvent.keyboard('{ArrowLeft}');
+    await settle(30);
+    await userEvent.keyboard('{Enter}');
+    widget.spec = spec(3, 'Nov');
+    await settle();
+    expect(names().map((n) => n!.slice(0, 3))).toEqual(['Sep', 'Oct', 'Nov']);
+    expect(root().activeElement?.getAttribute('aria-label')).toContain('Nov');
+    expect(root().activeElement?.getAttribute('tabindex')).toBe('0');
+    // Its category gone, the place falls back to the choice.
+    options()[0].focus();
+    widget.spec = spec(5, 'Nov');
+    await settle();
+    expect(root().activeElement?.getAttribute('aria-label')).toContain('Nov');
+  });
+
+  it('new data does not take the focus from outside the chart', async () => {
+    await mount(bars({ selected: 'Dec' }));
+    document.querySelector('button')!.focus();
+    widget.spec = { ...bars({ selected: 'Dec' }), data: [{ month: 'Sep', sales: 9 }, ...MONTHS] };
+    await settle();
+    expect(document.activeElement).toBe(document.querySelector('button'));
+  });
+
   it('a waterfall\'s choices say the signed change', async () => {
     await mount({ ...bars({ connectors: true, showLabel: true }), widget: 'chart.waterfall', data: [{ s: 'Sales', v: 500, t: true, k: 'info' }, { s: 'Cost', v: -620 }, { s: 'Aid', v: 40 }], mapping: { x: 's', y: 'v', total: 't', tone: 'k' } });
     expect(names()).toEqual(['Sales, 500', 'Cost, -620', 'Aid, +40']);

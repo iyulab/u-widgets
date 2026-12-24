@@ -140,6 +140,15 @@ function fmt(nf: Intl.NumberFormat, num: number): string {
  */
 const SMALLEST_FIXED = 0.0005;
 
+/**
+ * A figure with its unit after it: a no-break space between them, and none before a unit written in Hangul, kana or
+ * Chinese characters, which stands on the figure («4,493만», «12명»).
+ */
+export function withUnit(text: string, unit: string | undefined): string {
+  if (!unit) return text;
+  return /^[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(unit) ? text + unit : `${text}\u00a0${unit}`;
+}
+
 function formatNumber(value: unknown, locale?: string, fractionDigits?: number): string {
   const num = Number(value);
   if (isNaN(num)) return String(value);
@@ -166,6 +175,8 @@ function formatCompact(value: unknown, param: string | undefined, locale?: strin
   const options: Intl.NumberFormatOptions = {
     notation: 'compact',
     compactDisplay: 'short',
+    // Compact notation groups only from five digits by default: a Korean «5000만» beside a «5,000».
+    useGrouping: 'always',
     maximumFractionDigits: currency ? 1 : (digits(param) ?? 1),
     ...(currency && { style: 'currency', currency }),
   };

@@ -5,14 +5,18 @@
 ### Added
 
 - **A chart's categories can be chosen — `options.selectable`** on bar, line, area and waterfall: a press anywhere in the category's band, or the keyboard (one Tab stop, arrows, Enter). It reports a `select` event and draws the choice picked out; `options.selected` sets it. Until now a chart reported only presses on a mark, and the keyboard had no way in.
-- **`chart.waterfall` draws a statement of profit and loss**: `options.connectors` joins the bars at the running level, `options.showLabel` writes each value over its bar with its sign, `mapping.tone` colours a row, and `yFormat` and `unit` reach the labels and the tooltip.
+- **`chart.waterfall` draws a statement of profit and loss**: `options.connectors` joins the bars at the running level, `options.showLabel` writes each value over its bar with its sign, `mapping.tone` colours a row, `--u-widget-chart-increase`, `-decrease` and `-total` colour the kinds of step, and `yFormat` and `unit` reach the labels and the tooltip. A name wider than its bar's place wraps instead of being left out.
+- **`options.valueAxis: false`** hides the value axis of a bar, line, area or waterfall chart whose marks carry their values, with room kept for a value at the top.
 - **`options.lastValue` on `chart.line` and `chart.area`** — a dot on each line's newest point with its value written over it, in the value format and unit.
 - **`segments`, one word for an instrument's cut scale** — `options.form: "segments"` on `gauge` (an arc of segments) and `bar-list`, and `form: "segments"` on a `meter` (`metric`, `stat-group`, `status-card`). A bar lights whole segments of twenty: any amount lights one, only a full scale lights all.
 - **`options.frame: "glass"`** — a see-through pane that blurs what is under it, for a widget over a drawing or a picture. A reader who asks for less transparency gets the paper whole.
 
 ### Fixed
 
+- **A unit in Hangul, kana or Chinese characters stands on its figure** in charts and table cells — `4,493만`, not `4,493 만`. Other units keep their no-break space.
+- **`compact` groups thousands in every locale** — `5,000만` in Korean, which read `5000만` beside grouped figures. A chart writes no `-0`.
 - **A waterfall that falls below zero is drawn where it belongs.** A change across zero, or below it, was stacked on the wrong side — a loss larger than what was left stood above zero.
+- **`options.colors` on a waterfall is increase, decrease, total.** Its first colour went to the invisible stack the bars stand on, so two colours painted the increases in the second.
 - **A waterfall's tooltip names the bar and its value.** It listed the invisible stack the bars stand on.
 - **The tooltip's header over a numeric x axis reads in the widget's locale.** It was the chart engine's own text whatever the locale — `1,050.00` over values written `2,5` on a German page. It is now written as the axis writes its ticks (`xFormat` included), a long fraction cut to four significant digits. An `axisPointer.label.formatter` in `options.echarts` still wins.
 - **A reference line without a `label` writes its value as its axis does**, in the locale: `5,76`, not `5.76`, on a German page.

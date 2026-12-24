@@ -46,15 +46,38 @@ describe('chart.waterfall', () => {
   });
 
   it('connectors run from each bar to the next at the level between them', () => {
-    expect(draw().series[0].markLine).toBeUndefined();
-    const lines = draw({ connectors: true }).series[0].markLine.data as Obj[][];
-    expect(lines.map(([from, to]) => [from.coord, to.coord])).toEqual([
-      [[0, 500], [1, 500]], [[1, -120], [2, -120]], [[2, -70], [3, -70]], [[3, 30], [4, 30]],
-    ]);
+    expect((draw().series as Obj[]).some((s) => s.name === 'Connectors')).toBe(false);
+    const line = (draw({ connectors: true }).series as Obj[]).slice(-1)[0];
+    expect(line.data).toEqual([[0, 500], [1, -120], [2, -70], [3, 30]]);
+    // A band of 100 with its bar on the middle 80: the line fills the gap of 20 and no more.
+    const api = { value: (d: number) => [1, -120][d], coord: ([x]: number[]) => [x * 100 + 50, 40], size: () => [100, 0], visual: () => 'red' };
+    expect(line.renderItem({}, api).shape).toEqual({ x1: 190, y1: 40.5, x2: 210, y2: 40.5 });
   });
 
   it('connectors leave no room for a label they do not have', () => {
     expect(draw({ connectors: true }).grid).toEqual(draw().grid);
+  });
+
+  it('a name wider than its place wraps, every one is written, and many steps are left to the axis', () => {
+    const sized = (n: number) => toEChartsOption({
+      widget: 'chart.waterfall', mapping: { x: 's', y: 'v' }, data: Array.from({ length: n }, (_, i) => ({ s: `Step ${i}`, v: 1 })),
+    } as unknown as UWidgetSpec, { width: 390, height: 300 }) as Obj;
+    const { interval, overflow, width } = sized(5).xAxis.axisLabel;
+    expect([interval, overflow]).toEqual([0, 'break']);
+    expect(width).toBeGreaterThan(50);
+    expect(width).toBeLessThan(78);
+    expect(sized(20).xAxis.axisLabel?.interval).toBeUndefined();
+  });
+
+  it('valueAxis: false hides the axis and keeps room for a value over the highest bar', () => {
+    const hidden = draw({ valueAxis: false, showLabel: true });
+    expect([hidden.yAxis.show, hidden.yAxis.splitLine.show]).toEqual([false, false]);
+    expect(hidden.grid.top).toBeGreaterThan(draw({ showLabel: true }).grid.top);
+  });
+
+  it('writes a value of −0 as 0', () => {
+    const option = draw({ showLabel: true }, [{ step: 'A', amount: -0 }]);
+    expect((option.series as Obj[])[1].label.formatter({ dataIndex: 0 })).toBe('0');
   });
 
   it('showLabel writes each value once, a change with its sign, in the value format, unit and locale', () => {
@@ -73,6 +96,14 @@ describe('chart.waterfall', () => {
     expect(total.data[0].itemStyle.color).toBe('var(--u-widget-tone-info)');
     expect(total.data[4].itemStyle.color).toBe('var(--u-widget-tone-ok)');
     expect((draw().series as Obj[])[2].data[1]).toBe(500);
+  });
+
+  it('options.colors is increase, decrease, total', () => {
+    const colorOf = (option: Obj, name: string) => (option.series as Obj[]).find((s) => s.name === name)!.itemStyle?.color;
+    const two = draw({ colors: ['green', 'red'] });
+    expect(['Positive', 'Negative', 'Total'].map((k) => colorOf(two, k))).toEqual(['green', 'red', '#607d8b']);
+    expect(colorOf(draw({ colors: ['green', 'red', 'grey'] }), 'Total')).toBe('grey');
+    expect(colorOf(draw(), 'Positive')).toBeUndefined();
   });
 
   it('the tooltip names the bar and its value, not the stack, and escapes the name', () => {

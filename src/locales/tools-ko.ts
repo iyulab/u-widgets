@@ -81,6 +81,7 @@ export const toolLabelsKo: ToolLabels = {
     lastValue: '마지막 값 표시',
     xFormat: 'X축 서식',
     yFormat: 'Y축 서식',
+    valueAxis: '값 축',
     valueAxisZero: '값 축을 0부터',
     xAxisType: 'X축 종류',
     pageSize: '페이지당 행 수',

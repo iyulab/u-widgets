@@ -148,6 +148,7 @@ export const OPTION_DOCS: Readonly<Record<string, string>> = {
   lastValue: 'Mark the newest point of each line and write its value over it (line/area)',
   xFormat: 'X-axis label format, as a value format is written — number:1, compact, currency:KRW, percent, date, time',
   yFormat: 'Y-axis label format, as a value format is written — number:1, compact, currency:KRW, percent, date, time',
+  valueAxis: 'false hides the value axis and its lines — for bars that carry their values (showLabel) (bar/line/area/waterfall)',
   valueAxisZero: 'Value axis reaches zero (default); false spans the data — for values far from zero (bar/line/area)',
   xAxisType: "'value' — points at their numeric x (uneven times or distances), not evenly spaced categories (line/area)",
   // table / list
@@ -277,6 +278,7 @@ export const OPTION_TYPES: Readonly<Record<string, OptionTypeInfo>> = {
   lastValue: { type: 'boolean', default: false },
   xFormat: { type: 'string' },
   yFormat: { type: 'string' },
+  valueAxis: { type: 'boolean', default: true },
   valueAxisZero: { type: 'boolean', default: true },
   xAxisType: { type: '"category" | "value"', default: 'category' },
   pageSize: { type: 'number' },
@@ -407,16 +409,16 @@ function withNamesAndEnums(fields: Record<string, readonly Omit<DataFieldInfo, '
 
 /** Relevant option keys per widget type. Only lists keys from OPTION_DOCS. */
 export const WIDGET_OPTIONS: Readonly<Record<string, readonly string[]>> = {
-  'chart.bar': ['selectable', 'selected', 'stack', 'horizontal', 'histogram', 'colors', 'series', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'unit', 'valueAxisZero', 'legend', 'grid', 'animate', 'showLabel', 'echarts'],
-  'chart.line': ['selectable', 'selected', 'smooth', 'stack', 'step', 'colors', 'series', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'unit', 'valueAxisZero', 'xAxisType', 'legend', 'grid', 'animate', 'showLabel', 'lastValue', 'echarts'],
-  'chart.area': ['selectable', 'selected', 'smooth', 'stack', 'colors', 'series', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'unit', 'valueAxisZero', 'xAxisType', 'legend', 'grid', 'animate', 'showLabel', 'lastValue', 'echarts'],
+  'chart.bar': ['selectable', 'selected', 'stack', 'horizontal', 'histogram', 'colors', 'series', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'unit', 'valueAxis', 'valueAxisZero', 'legend', 'grid', 'animate', 'showLabel', 'echarts'],
+  'chart.line': ['selectable', 'selected', 'smooth', 'stack', 'step', 'colors', 'series', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'unit', 'valueAxis', 'valueAxisZero', 'xAxisType', 'legend', 'grid', 'animate', 'showLabel', 'lastValue', 'echarts'],
+  'chart.area': ['selectable', 'selected', 'smooth', 'stack', 'colors', 'series', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'unit', 'valueAxis', 'valueAxisZero', 'xAxisType', 'legend', 'grid', 'animate', 'showLabel', 'lastValue', 'echarts'],
   'chart.pie': ['donut', 'colors', 'legend', 'animate', 'showLabel', 'echarts'],
   'chart.scatter': ['colors', 'referenceLines', 'conditionalStyles', 'xFormat', 'yFormat', 'legend', 'grid', 'animate', 'echarts'],
   'chart.radar': ['colors', 'legend', 'animate', 'showLabel', 'echarts'],
   'chart.heatmap': ['colorRange', 'legend', 'grid', 'animate', 'showLabel', 'echarts'],
   'chart.box': ['colors', 'legend', 'grid', 'animate', 'echarts'],
   'chart.funnel': ['colors', 'legend', 'animate', 'showLabel', 'echarts'],
-  'chart.waterfall': ['connectors', 'colors', 'xFormat', 'yFormat', 'unit', 'legend', 'grid', 'animate', 'showLabel', 'selectable', 'selected', 'echarts'],
+  'chart.waterfall': ['connectors', 'colors', 'xFormat', 'yFormat', 'unit', 'valueAxis', 'legend', 'grid', 'animate', 'showLabel', 'selectable', 'selected', 'echarts'],
   'chart.treemap': ['colors', 'animate', 'showLabel', 'echarts'],
   'chart.histogram': ['bins', 'colors', 'referenceLines', 'xFormat', 'yFormat', 'legend', 'grid', 'animate', 'echarts'],
   'chart.gantt': ['categories', 'colors', 'referenceLines', 'xFormat', 'legend', 'grid', 'animate', 'showLabel', 'echarts'],

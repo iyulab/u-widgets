@@ -186,7 +186,7 @@ export class UwChart extends LitElement {
       const next = e.key === 'Home' ? 0 : e.key === 'End' ? items.length - 1 : at + (step[e.key] ?? NaN);
       if (Number.isNaN(next)) return;
       this._tabStop = Math.min(items.length - 1, Math.max(0, next));
-      void this.updateComplete.then(() => this.shadowRoot?.querySelectorAll<HTMLElement>('.category')[this._tabStop]?.focus());
+      this._focusTabStop();
     }
     e.preventDefault();
   };
@@ -206,12 +206,24 @@ export class UwChart extends LitElement {
       this._categories = null;
       return;
     }
-    const chosen = this._categories?.items[this._selected]?.name;
+    const before = this._categories?.items;
+    const chosen = before?.[this._selected]?.name;
+    const stop = before?.[this._tabStop]?.name;
+    const focused = this.shadowRoot!.activeElement?.classList.contains('category');
     const at = found.items.findIndex(({ name }) => name === (options!.selected === undefined ? chosen : String(options!.selected)));
-    if (this._selected !== at || !this._categories) this._tabStop = Math.max(0, at);
-    this._tabStop = Math.min(this._tabStop, found.items.length - 1);
+    // A category keeps its place in the tab order by its name — new data may give it another row. A new choice takes it.
+    if (chosen !== found.items[at]?.name || !before) this._tabStop = Math.max(0, at);
+    else if (found.items[this._tabStop]?.name !== stop) {
+      const moved = found.items.findIndex(({ name }) => name === stop);
+      this._tabStop = moved >= 0 ? moved : at >= 0 ? at : Math.min(this._tabStop, found.items.length - 1);
+    }
     this._selected = at;
     this._categories = { ...found, bands: this._bands(found) };
+    if (focused) this._focusTabStop();
+  }
+
+  private _focusTabStop() {
+    void this.updateComplete.then(() => this.shadowRoot?.querySelectorAll<HTMLElement>('.category')[this._tabStop]?.focus());
   }
 
   private _bands({ axis, items }: ChartCategories): [number, number][] {
@@ -229,7 +241,7 @@ export class UwChart extends LitElement {
     if (this._container && typeof ResizeObserver === 'function') {
       this._resizeObserver = new ResizeObserver(() => {
         this._chart?.resize();
-        if (chartLayoutKey(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey) this._updateChart();
+        if (this._layoutOf(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey) this._updateChart();
         else if (this._categories) this._categories = { ...this._categories, bands: this._bands(this._categories) };
       });
       this._resizeObserver.observe(this._container);
@@ -300,7 +312,7 @@ export class UwChart extends LitElement {
     if (!this._chart || !this.spec) return;
 
     const size = this._canvasSize();
-    this._layoutKey = chartLayoutKey(size);
+    this._layoutKey = this._layoutOf(size);
     this._themeKey = this._readThemeKey();
     const option = toEChartsOption(this.spec, size);
 
@@ -324,6 +336,7 @@ export class UwChart extends LitElement {
 
     // Inject text/axis/grid theme from CSS variables
     this._applyThemeStyle(option);
+    if (!hasSpecColors) this._colorSteps(option);
     this._resolveColors(option);
     fadeAreas(option, (color, alpha) => echarts.color.modifyAlpha(color, alpha) as string | undefined);
 
@@ -387,16 +400,32 @@ export class UwChart extends LitElement {
     }
   }
 
+  /** A waterfall's increases, decreases and totals in the colours the page gives them, where it gives any. */
+  private _colorSteps(option: Record<string, unknown>) {
+    if (this.spec?.widget !== 'chart.waterfall') return;
+    for (const s of option.series as { name?: string; itemStyle?: object }[]) {
+      const token = STEP_COLORS[s.name ?? ''];
+      const color = token && this._readColor(token);
+      if (color) s.itemStyle = { ...s.itemStyle, color };
+    }
+  }
+
   /** The adapter names a theme colour as `var(--token, fallback)`; the canvas needs the colour itself. */
   private _resolveColors(option: Record<string, unknown>) {
     const read = (style: { color?: unknown } | undefined) => {
       const [, token, fallback] = /^var\((--[\w-]+)(?:,\s*(.+))?\)$/.exec(String(style?.color)) ?? [];
-      if (token) style!.color = this._readCSSVar(token) || fallback;
+      if (token) style!.color = this._readColor(token) || fallback;
     };
     for (const s of [option.series].flat() as Record<string, any>[]) { // eslint-disable-line @typescript-eslint/no-explicit-any
       read(s?.markLine?.lineStyle);
+      read(s?.itemStyle);
       if (Array.isArray(s?.data)) for (const item of s.data) read(item?.itemStyle);
     }
+  }
+
+  /** What of the canvas's size the option was built for — a waterfall wraps its names to its width. */
+  private _layoutOf(size: ChartSize | undefined): string {
+    return chartLayoutKey(size) + (this.spec?.widget === 'chart.waterfall' ? `:${size?.width}` : '');
   }
 
   private _canvasSize(): ChartSize | undefined {
@@ -483,6 +512,18 @@ export class UwChart extends LitElement {
     return getComputedStyle(this).getPropertyValue(name).trim();
   }
 
+  /** A colour token as the canvas's colour maths reads it: `color-mix()`, `oklch()` and the like come back as `rgb()`. */
+  private _readColor(name: string): string {
+    const value = this._readCSSVar(name);
+    if (!value || /^(#|rgba?\()/i.test(value) || !CSS.supports('color', value)) return value;
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    if (!pen) return value;
+    pen.fillStyle = value;
+    pen.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data;
+    return `rgba(${r},${g},${b},${a / 255})`;
+  }
+
   private _fontProbe?: HTMLSpanElement;
 
   /** A font-size token in px, as the browser resolves it here (rem, em, calc) — 0 when the token is unset. */
@@ -511,6 +552,7 @@ export class UwChart extends LitElement {
       this._readCSSVar('--u-widget-font-size-label'),
       this._readCSSVar('--u-widget-tone-ok'),
       this._readCSSVar('--u-widget-tone-alarm'),
+      ...Object.values(STEP_COLORS).map((token) => this._readCSSVar(token)),
     ].join('|');
   }
 
@@ -535,6 +577,13 @@ declare global {
     'uw-chart': UwChart;
   }
 }
+
+/** The tokens a page colours a waterfall's bars with, by the series they are drawn in. */
+const STEP_COLORS: Record<string, string> = {
+  Positive: '--u-widget-chart-increase',
+  Negative: '--u-widget-chart-decrease',
+  Total: '--u-widget-chart-total',
+};
 
 /** How far ECharts sets a mark line's label from its end. */
 const LINE_LABEL_DISTANCE = 5;
