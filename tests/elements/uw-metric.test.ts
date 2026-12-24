@@ -19,6 +19,13 @@ describe('uw-metric', () => {
     document.body.innerHTML = '';
   });
 
+  it('writes one percent sign when the format and the unit both name it', async () => {
+    const both = await render(createElement({ widget: 'metric', data: { value: 90, unit: '%' }, options: { format: 'percent' } }));
+    expect(both.querySelector('.metric-unit')).toBeNull();
+    const unitOnly = await render(createElement({ widget: 'metric', data: { value: 90, unit: '%' } }));
+    expect(unitOnly.querySelector('.metric-unit')!.textContent).toBe('%');
+  });
+
   describe('meter', () => {
     it('draws a bar against the range, in the value tone unless it has its own', async () => {
       const shadow = await render(createElement({

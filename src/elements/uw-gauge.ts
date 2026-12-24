@@ -2,7 +2,7 @@ import { LitElement, html, svg, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { themeStyles } from '../styles/tokens.js';
-import { formatValue } from '../core/format.js';
+import { formatValue, withUnit } from '../core/format.js';
 import { isTone, normalizeTone, type Tone } from '../core/tone.js';
 
 interface GaugeThreshold {
@@ -291,7 +291,8 @@ export class UwGauge extends LitElement {
     const activeLabel = this.getActiveLabel(value, opts);
     const label = typeof this.spec!.title === 'string' ? this.spec!.title : 'Gauge';
     const shown = this.formatShown(value, opts);
-    const valueText = activeLabel ? `${shown}${opts.unit} ${activeLabel}` : `${shown}${opts.unit}`;
+    const unit = withUnit(shown, opts.unit) === shown ? '' : opts.unit;
+    const valueText = activeLabel ? `${shown}${unit} ${activeLabel}` : `${shown}${unit}`;
     const form: GaugeForm = (GAUGE_FORMS as readonly string[]).includes(opts.form ?? '') ? (opts.form as GaugeForm) : 'arc';
     const marks = (Array.isArray(opts.marks) ? opts.marks : [])
       .filter((m): m is GaugeMark => m != null && typeof m === 'object' && Number.isFinite(Number(m.at)))
@@ -301,8 +302,8 @@ export class UwGauge extends LitElement {
     this._subtitleWidth = form === 'arc' || form === 'segments' ? CENTER_TEXT_WIDTH : LEVEL_TEXT_WIDTH;
 
     const body = form === 'arc' || form === 'segments'
-      ? this.renderArc(form === 'segments', pct, fraction, color, shown, opts.unit, activeLabel, band, marks)
-      : this.renderLevel(form, pct, fraction, color, shown, opts.unit, activeLabel, band, marks);
+      ? this.renderArc(form === 'segments', pct, fraction, color, shown, unit, activeLabel, band, marks)
+      : this.renderLevel(form, pct, fraction, color, shown, unit, activeLabel, band, marks);
 
     return html`
       <div class="gauge-container" part="gauge" data-form=${form}
@@ -560,7 +561,7 @@ export class UwGauge extends LitElement {
 
   private formatLabel(value: number | null, pct: number | null): string {
     const opts = this.getOptions();
-    const shown = `${this.formatShown(value, opts)}${opts.unit}`;
+    const shown = withUnit(this.formatShown(value, opts), opts.unit, '');
     const template = (this.spec!.options as Record<string, unknown> | undefined)?.label;
     if (template) {
       return String(template)

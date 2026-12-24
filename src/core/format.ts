@@ -109,6 +109,15 @@ const ZERO_DECIMAL_CURRENCIES = new Set([
 ]);
 
 /**
+ * A value's text with its unit after it. A text that already carries a percent sign (a `percent` format, a `0.0%` code)
+ * is not given a second one by the unit `%`: a field may name its unit and its format both.
+ */
+export function withUnit(text: string, unit: unknown, gap = '\u00a0'): string {
+  if (unit == null || unit === '' || (unit === '%' && /[%٪]/.test(text))) return text;
+  return `${text}${gap}${String(unit)}`;
+}
+
+/**
  * Format a value according to a format hint string.
  *
  * Supported formats: `"number"` (a value too small for three fraction digits keeps four significant digits, in

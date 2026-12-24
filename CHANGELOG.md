@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **A `%` unit after a value already written as a percentage is not written again.** `format: "percent"` with `unit: "%"` read `90% %` on a chart's axis, labels and tooltip, and in every widget that takes both.
 - **A compact `status-card` wraps a reading wider than the card.** The value ran past the card's side and was cut off there.
 
 ## [0.55.0] - 2026-12-24

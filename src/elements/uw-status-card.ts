@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { formatTemplate, localeStringsOf } from '../core/locale.js';
-import { formatValue } from '../core/format.js';
+import { formatValue, withUnit } from '../core/format.js';
 import { meterStyles, readMeter, renderMeter, type Meter } from '../core/meter.js';
 import { normalizeEmphasis, normalizeTone, toneLabel, toneMark, toneStyles, type Emphasis, type Tone } from '../core/tone.js';
 import { themeStyles } from '../styles/tokens.js';
@@ -282,7 +282,7 @@ export class UwStatusCard extends LitElement {
     if (!title) return undefined;
     const locale = typeof this.spec?.options?.locale === 'string' ? this.spec.options.locale : undefined;
     const value = (v: unknown, format?: unknown, unit?: unknown) =>
-      `${typeof format === 'string' ? formatValue(v, format, locale) : v == null ? '—' : String(v)}${text(unit) ? ` ${unit}` : ''}`;
+      withUnit(typeof format === 'string' ? formatValue(v, format, locale) : v == null ? '—' : String(v), text(unit), ' ');
     const readings = (Array.isArray(d.readings) ? d.readings : [])
       .filter((r): r is Record<string, unknown> => r != null && typeof r === 'object' && (r as Record<string, unknown>).label != null)
       .map(r => ({

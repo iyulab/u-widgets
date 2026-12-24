@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { localeStringsOf } from '../core/locale.js';
-import { formatValue } from '../core/format.js';
+import { formatValue, withUnit } from '../core/format.js';
 import { normalizeEmphasis, normalizeTone, toneLabel, toneStyles, TONES, TONE_GLYPHS, type Emphasis, type Tone } from '../core/tone.js';
 import { themeStyles } from '../styles/tokens.js';
 
@@ -156,7 +156,7 @@ export class UwStatusGrid extends LitElement {
       .map(c => ({
         label: text(c.label),
         value: c.value == null || c.value === '' ? undefined
-          : `${typeof c.format === 'string' ? formatValue(c.value, c.format, locale) : String(c.value)}${text(c.unit) ? ` ${c.unit}` : ''}`,
+          : withUnit(typeof c.format === 'string' ? formatValue(c.value, c.format, locale) : String(c.value), text(c.unit), ' '),
         tone: normalizeTone(c.tone, 'uw-status-grid'),
         emphasis: normalizeEmphasis(c.emphasis, 'uw-status-grid'),
       }));

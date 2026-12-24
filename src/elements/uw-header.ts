@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { localeStringsOf } from '../core/locale.js';
-import { formatValue, parseDateText } from '../core/format.js';
+import { formatValue, parseDateText, withUnit } from '../core/format.js';
 import { normalizeTone, toneLabel, toneMark, toneStyles, type Tone } from '../core/tone.js';
 import { themeStyles } from '../styles/tokens.js';
 
@@ -217,7 +217,7 @@ export class UwHeader extends LitElement {
       .filter((a): a is Record<string, unknown> => a != null && typeof a === 'object' && text((a as Record<string, unknown>).label) !== undefined)
       .map(a => ({
         label: String(a.label),
-        value: `${typeof a.format === 'string' ? formatValue(a.value, a.format, locale) : a.value == null ? '—' : String(a.value)}${text(a.unit) ? ` ${a.unit}` : ''}`,
+        value: withUnit(typeof a.format === 'string' ? formatValue(a.value, a.format, locale) : a.value == null ? '—' : String(a.value), text(a.unit), ' '),
         ...(a.tone != null && { tone: normalizeTone(a.tone, 'uw-header') }),
       }));
     const hasSide = dateText || timeText || sinceText || asides.length > 0 || status;

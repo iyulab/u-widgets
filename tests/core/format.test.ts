@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { formatValue, plainCodeDigits, setNumberCodeReader } from '../../src/core/format.js';
+import { formatValue, plainCodeDigits, setNumberCodeReader, withUnit } from '../../src/core/format.js';
 
 describe('formatValue', () => {
   it('blank text under a number format is no value, not a zero', () => {
@@ -445,5 +445,23 @@ describe('formatValue — spreadsheet number-format codes', () => {
     expect(formatValue(-0.00001, '#,##0.00', 'en')).toBe('0.00');
     expect(formatValue(-1234, '#,##0;[Red](#,##0)', 'en')).toBe('(1,234)');
     expect(formatValue(1234.5, '#,##0.00', 'de')).toBe('1.234,50');
+  });
+});
+
+describe('withUnit', () => {
+  it('writes the unit after the text, and nothing for none', () => {
+    expect(withUnit('12', 'kg')).toBe('12\u00a0kg');
+    expect(withUnit('12', 'kg', '')).toBe('12kg');
+    expect(withUnit('12', '%')).toBe('12\u00a0%');
+    expect(withUnit('12', undefined)).toBe('12');
+    expect(withUnit('12', '')).toBe('12');
+  });
+
+  it('adds no second percent sign, wherever the locale puts the first', () => {
+    for (const locale of ['en', 'de', 'tr', 'ar-EG']) {
+      const text = formatValue(73, 'percent', locale);
+      expect(withUnit(text, '%'), locale).toBe(text);
+    }
+    expect(withUnit('73%', '%RH')).toBe('73%\u00a0%RH');
   });
 });

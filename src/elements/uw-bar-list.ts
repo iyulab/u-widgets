@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { localeStringsOf, formatTemplate } from '../core/locale.js';
-import { formatValue } from '../core/format.js';
+import { formatValue, withUnit } from '../core/format.js';
 import { segmentFraction, segmentStyles } from '../core/meter.js';
 import { normalizeTone, toneStyles, type Tone } from '../core/tone.js';
 import { themeStyles } from '../styles/tokens.js';
@@ -178,7 +178,7 @@ export class UwBarList extends LitElement {
         return [{
           label: String(r.label),
           value,
-          text: `${typeof r.format === 'string' ? formatValue(value, r.format, locale) : String(value)}${text(r.unit) ? ` ${r.unit}` : ''}`,
+          text: withUnit(typeof r.format === 'string' ? formatValue(value, r.format, locale) : String(value), text(r.unit), ' '),
           max: positive(r.max),
           tone: normalizeTone(r.tone, 'uw-bar-list'),
           note: text(r.note),

@@ -1,6 +1,6 @@
 import type { UWidgetSpec, NormalizedMapping, ReferenceLineOption, ChartSeriesOption, LineStyleKeyword } from '../core/types.js';
 import { escapeHtml } from '../core/escape.js';
-import { formatValue, localIsoString, parseDateText, plainCodeDigits } from '../core/format.js';
+import { formatValue, localIsoString, parseDateText, plainCodeDigits, withUnit } from '../core/format.js';
 import { normalizeMapping } from '../core/normalize.js';
 import { isDateLikeString } from '../core/utils.js';
 import { infer } from '../core/infer.js';
@@ -1747,8 +1747,7 @@ function buildAxisFormatter(fmt: string, locale?: string, timestamps = false, un
     const value = timestamps && isDateFormat && typeof raw === 'number' && Number.isFinite(raw)
       ? localIsoString(raw)
       : raw;
-    const text = formatValue(value, fmt, locale);
-    return unit ? `${text}\u00a0${unit}` : text;
+    return withUnit(formatValue(value, fmt, locale), unit);
   };
 }
 

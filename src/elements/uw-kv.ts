@@ -3,7 +3,7 @@ import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { localeStringsOf } from '../core/locale.js';
 import { themeStyles } from '../styles/tokens.js';
-import { formatValue } from '../core/format.js';
+import { formatValue, withUnit } from '../core/format.js';
 import { normalizeTone, toneMark, toneStyles, type Tone } from '../core/tone.js';
 
 interface Pair {
@@ -184,11 +184,10 @@ export class UwKv extends LitElement {
         .filter((item): item is Record<string, unknown> =>
           item != null && typeof item === 'object' && 'label' in item && 'value' in item)
         .map((item) => {
-          const unit = item.unit == null || item.unit === '' ? '' : `\u00A0${item.unit}`;
           const tone = normalizeTone(item.tone, 'uw-kv');
           return {
             label: String(item.label),
-            value: `${typeof item.format === 'string' ? formatValue(item.value, item.format, locale) : String(item.value)}${unit}`,
+            value: withUnit(typeof item.format === 'string' ? formatValue(item.value, item.format, locale) : String(item.value), item.unit),
             ...(tone && { tone }),
             ...(typeof item.glyph === 'string' && item.glyph !== '' && { glyph: item.glyph }),
             ...(item.note != null && item.note !== '' && { note: String(item.note) }),
