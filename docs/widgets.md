@@ -265,7 +265,7 @@ an offset is a wall clock where it was made and no zone moves it. Narrow, the fa
 `gauge` is a reading against its scale (`options.min` 0 to `options.max` 100, `options.unit`, the value written as
 `options.format` says). A scale the source gives — a capacity, a floor — rides in the data (`data.min`, `data.max`) and
 wins over the options, in every form; the options are the scale where the data gives none. `options.form` draws it as an `arc` (the default), an arc cut into `segments` as an instrument's is, or as a level rising from the bottom — a
-`vertical` column, a `tank` or a `thermometer` — with the reading written above it. Its colour is `data.tone` when the
+`vertical` column, a `tank` or a `thermometer` — with the reading written above it. With no value (missing, `null`, blank) it draws the empty scale and `—`, not a zero. Its colour is `data.tone` when the
 state is decided elsewhere, else the `options.thresholds` step it is under: `[{ to, color | tone, label? }]`, the label
 written under the reading. `options.band: { lo, hi }` is the acceptable range, drawn beside the scale in the `ok` tone
 (`lo` or `hi` alone runs to the scale's end); `options.marks: [{ at, label? }]` are labelled lines on the scale — a set
