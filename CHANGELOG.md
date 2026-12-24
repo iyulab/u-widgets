@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.55.1] - 2026-12-25
+
 ### Fixed
 
 - **The values `showLabel` writes beside a chart's marks are in the text colour, without an outline.** On a dark page they were dark figures doubled by a white edge. A label inside its mark keeps the colour that reads on the mark, and a colour given in `options.echarts` still wins.
