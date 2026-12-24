@@ -2,6 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
 import { toEChartsOption, chartLayoutKey, fadeAreas, type ChartSize } from '../renderers/echarts-adapter.js';
+import { placeLineLabels, type LineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
 
@@ -93,6 +94,9 @@ export class UwChart extends LitElement {
   private _resizeObserver: ResizeObserver | null = null;
   /** The layout the current option was built for (see chartLayoutKey) — a resize that changes it rebuilds. */
   private _layoutKey = '';
+  /** The labels over the vertical reference lines, and how they were last laid out — a resize that parts or joins them redraws. */
+  private _lineLabels: { item: Record<string, unknown>; text: string; font: string }[] = [];
+  private _lineLabelKey = '';
   /** The theme tokens the current option was built with (see _themeKey) — a page theme change that moves them redraws. */
   private _themeKey = '';
   private _unwatchTheme: (() => void) | null = null;
@@ -119,7 +123,7 @@ export class UwChart extends LitElement {
     if (this._container && typeof ResizeObserver === 'function') {
       this._resizeObserver = new ResizeObserver(() => {
         this._chart?.resize();
-        if (chartLayoutKey(this._canvasSize()) !== this._layoutKey) this._updateChart();
+        if (chartLayoutKey(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey) this._updateChart();
       });
       this._resizeObserver.observe(this._container);
     }
@@ -211,6 +215,61 @@ export class UwChart extends LitElement {
     fadeAreas(option, (color, alpha) => echarts.color.modifyAlpha(color, alpha) as string | undefined);
 
     this._chart.setOption(option, true);
+
+    // Where two labels meet depends on the drawn plot, so they are laid out once it stands.
+    this._lineLabels = this._readLineLabels(option);
+    const places = this._layLineLabels();
+    this._lineLabelKey = JSON.stringify(places);
+    if (places.some((p) => p.align !== 'center' || p.row > 0)) {
+      this._applyLineLabels(option, places);
+      this._chart.setOption(option, true);
+    }
+  }
+
+  private _readLineLabels(option: Record<string, unknown>): typeof this._lineLabels {
+    const base = option.textStyle as { fontSize?: number; fontFamily?: string } | undefined;
+    const series = Array.isArray(option.series) ? (option.series as Record<string, unknown>[]) : [];
+    return series.flatMap((s) => {
+      const markLine = s.markLine as { data?: unknown[]; label?: Record<string, unknown> } | undefined;
+      return (Array.isArray(markLine?.data) ? markLine.data : []).flatMap((entry) => {
+        const item = entry as Record<string, unknown>;
+        if (!item || Array.isArray(entry) || item.xAxis === undefined) return [];
+        const label = { ...markLine!.label, ...(item.label as Record<string, unknown> | undefined) };
+        // Words only ECharts knows (a date it writes itself, a passthrough's function), or a place the spec chose.
+        if (typeof label.formatter !== 'string' || label.show === false || (label.position !== 'end' && label.position !== 'start')) return [];
+        const font = `${label.fontSize ?? base?.fontSize ?? 12}px ${label.fontFamily ?? base?.fontFamily ?? 'sans-serif'}`;
+        return [{ item, text: label.formatter, font }];
+      });
+    });
+  }
+
+  private _layLineLabels(): LineLabelPlace[] {
+    if (!this._chart || this._lineLabels.length < 2) return [];
+    const pen = document.createElement('canvas').getContext('2d');
+    if (!pen) return [];
+    const labels: LineLabel[] = this._lineLabels.map(({ item, text, font }) => {
+      pen.font = font;
+      return { x: Number(this._chart!.convertToPixel({ xAxisIndex: 0 }, item.xAxis as number | string)), width: pen.measureText(text).width };
+    });
+    if (labels.some((l) => !Number.isFinite(l.x))) return [];
+    return placeLineLabels(labels, this._chart.getWidth());
+  }
+
+  private _applyLineLabels(option: Record<string, unknown>, places: LineLabelPlace[]) {
+    const rowHeight = (font: string) => Math.ceil(parseFloat(font) * 1.3);
+    this._lineLabels.forEach(({ item, font }, i) => {
+      const { align, row } = places[i];
+      item.label = {
+        ...(item.label as object),
+        ...(align !== 'center' && { align, padding: align === 'right' ? [0, 3, 0, 0] : [0, 0, 0, 3] }),
+        ...(row > 0 && { distance: LINE_LABEL_DISTANCE + row * rowHeight(font) }),
+      };
+    });
+    const rows = Math.max(...places.map((p) => p.row));
+    const grid = option.grid as { top?: unknown } | undefined;
+    if (rows > 0 && typeof grid?.top === 'number') {
+      option.grid = { ...grid, top: grid.top + rows * Math.max(...this._lineLabels.map((l) => rowHeight(l.font))) };
+    }
   }
 
   private _canvasSize(): ChartSize | undefined {
@@ -347,3 +406,6 @@ declare global {
     'uw-chart': UwChart;
   }
 }
+
+/** How far ECharts sets a mark line's label from its end. */
+const LINE_LABEL_DISTANCE = 5;

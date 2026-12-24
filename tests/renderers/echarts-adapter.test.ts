@@ -965,7 +965,7 @@ describe('toEChartsOption', () => {
       const [named, bare] = placed({ referenceLines: [{ value: 30, label: 'Target' }, { value: 35 }] });
       expect(bare.position).toBe('insideEndTop');
       expect(bare.position).toBe(named.position);
-      expect(bare.formatter).toBeUndefined(); // ECharts writes the line's value
+      expect(bare.formatter).toBe('35');
       expect(placed({ horizontal: true, referenceLines: [{ axis: 'x', value: 30 }] })[0].position).toBe('start');
       // The data reaches the line at both ends: the value goes past the plot's right end, where room is kept for it.
       const beside = toEChartsOption(spec({
