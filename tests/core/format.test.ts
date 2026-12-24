@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { formatValue, setNumberCodeReader } from '../../src/core/format.js';
+import { formatValue, plainCodeDigits, setNumberCodeReader } from '../../src/core/format.js';
 
 describe('formatValue', () => {
   it('returns em-dash for null/undefined', () => {
@@ -350,7 +350,36 @@ describe('formatValue — spreadsheet number-format codes', () => {
     vi.restoreAllMocks();
   });
 
-  it('without a reader a code is shown as the plain value, with one warning per code', () => {
+  it('without a reader the plain codes are read, and are the text the shared engine writes', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { applyNumberFormat } = await import('@iyulab/components/utilities/number-format');
+    const codes = ['0', '#', '000', '#,##0', '#,###', '0.', '0.0', '0.00', '#.##', '0.0#', '#,##0.00', '#,##0.###', '0,000.0', '0%', '#%', '0.0%', '#,##0.00%'];
+    const values = [0, -0, 0.5, 1.005, 2.5, -2.5, 0.07, 0.256, 999.995, 1234.5, -1234.5, 1234567.891, -0.00001, 1e21, 1e-9, Infinity, NaN, '1234.5', '', 'n/a', true];
+    for (const locale of ['en', 'de', 'ko', 'es', 'fr', 'en-IN', 'pl', 'de-CH']) {
+      for (const code of codes) {
+        for (const value of values) {
+          expect(formatValue(value, code, locale), `${String(value)} · ${code} · ${locale}`).toBe(applyNumberFormat(value, code, locale)!.text);
+        }
+      }
+    }
+    expect(formatValue(1234.5, '#,##0.00', 'en')).toBe('1,234.50');
+    expect(formatValue(0.256, '0.0%', 'en')).toBe('25.6%');
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('without a reader a plain code keeps the sign in a locale with its own digits, and an unknown locale falls back', () => {
+    expect(formatValue(-1234.5, '#,##0.0', 'ar-EG')).toBe('-١٬٢٣٤٫٥');
+    expect(formatValue(-0.001, '0.0', 'ar-EG')).toBe('٠٫٠');
+    expect(formatValue(-Infinity, '0', 'en')).toBe('-∞');
+    expect(formatValue(7, '000', 'not_a_locale')).toBe('007');
+  });
+
+  it('plainCodeDigits — the digits a plain code keeps of the value itself', () => {
+    expect(['0', '#,##0.00', '0%', '0.0%'].map(plainCodeDigits)).toEqual([0, 2, 2, 3]);
+    expect(['number', '#,##0원', '0;(0)', '[>1]0'].map(plainCodeDigits)).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it('without a reader any other code is shown as the plain value, with one warning per code', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(formatValue(1234.5, '#,##0.00-unread', 'en')).toBe('1234.5');
     expect(formatValue(7, '#,##0.00-unread', 'en')).toBe('7');

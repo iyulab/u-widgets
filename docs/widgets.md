@@ -341,7 +341,8 @@ readings is readable at about 50px tall.
 (a percentage, with `trend`: `up` · `down` · `flat`), `icon`, `tone` (the value's colour — [Tones](#tones)), `emphasis`,
 `meter` (the value against its range — [Meters](#meters)), `note` (a line under the value) and `sparkline` — the recent
 values, oldest first, drawn as a small line under the value. The line is scaled to its own range (it shows the shape,
-not the size), takes the tone's colour or the primary one, and needs two numbers or more.
+not the size), takes the tone's colour or the primary one, and needs two numbers or more. A `null` keeps its place and breaks the
+line, so a month without a value reads as missing rather than moving the later months.
 
 The arrow of `trend` says direction; the colour of the change says whether that is good news, and `polarity` decides
 which: `higher-better` (a rise is good — what a metric without `polarity` shows), `lower-better` (a defect rate, a lead
@@ -765,13 +766,16 @@ for a syllable to be finished before it filters.
 
 ### Number-format codes
 
-With the same import, a `format` can be a spreadsheet number-format code — `"#,##0.00"`, `"0.0%"`, `"#,##0;[Red](#,##0)"`,
-`"#,##0원"` — read by the engine that the `@iyulab/components` table and sheet read their column `format` with, so one
+A `format` can also be a spreadsheet number-format code. Digits, thousands and `%` — `"0"`, `"#,##0"`, `"#,##0.00"`,
+`"0.0%"` — are read with no import. A `%` code takes a ratio, as a sheet does: `0.256` is `25.6%`, where the word `percent`
+writes `25.6` as `25.6%`.
+
+With the same import, every other code is read too — `"#,##0;[Red](#,##0)"`, `"#,##0원"` — by the engine that the `@iyulab/components` table and sheet read their column `format` with, so one
 code writes one text in all three. It covers up to four `;` sections (positive; negative; zero; text), `0` `#` `?`
 placeholders with `.` and grouping `,`, trailing-comma scaling, `%`, quoted and escaped literals, and `[$₩-412]`; separators
 follow the widget's locale. A code with syntax the engine does not support (conditions such as `[>100]`, scientific `E+`,
 fractions) is shown as the plain value, with a console warning. A section color (`[Red]`) is not drawn by a widget — the
-text is. Without the import, a code is shown as the plain value and the console says to import it. The words above
+text is. Without the import, a code beyond digits, thousands and `%` is shown as the plain value and the console says to import it. The words above
 (`number`, `number:2`, `compact`, `currency:EUR`, `percent`, …) work with or without it.
 
 ## Locale

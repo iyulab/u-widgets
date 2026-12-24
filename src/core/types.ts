@@ -78,7 +78,7 @@ export interface UWidgetColumnDefinition {
   field: string;
   /** Display header label. Defaults to the field name. */
   label?: string;
-  /** Value format (`formatValue` — e.g. `"number:2"`, `"compact"`, `"currency:EUR"`, `"percent"`; with `@iyulab/u-widgets/components` imported also a spreadsheet code such as `"#,##0.00"`). */
+  /** Value format (`formatValue` — e.g. `"number:2"`, `"compact"`, `"currency:EUR"`, `"percent"`; or a spreadsheet code: `"#,##0.00"`, `"0.0%"`, and with `@iyulab/u-widgets/components` imported any other, such as `"#,##0;(#,##0)"`). */
   format?: 'number' | `number:${number}` | 'compact' | `compact:${string}` | 'currency' | `currency:${string}` | 'percent' | `percent:${number}` | 'date' | 'datetime' | 'time' | `${'date' | 'datetime' | 'time'}:${'ms' | 's'}` | 'bytes' | (string & Record<never, never>);
   /** Text alignment within the column. */
   align?: 'left' | 'center' | 'right';

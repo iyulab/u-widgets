@@ -181,12 +181,25 @@ describe('uw-metric', () => {
     });
 
     it('draws the recent values as a line under the value, scaled to their own range', async () => {
-      const el = createElement({ widget: 'metric', data: { value: 18.4, sparkline: [10, 20, 'x', 15], tone: 'alarm' } });
+      const el = createElement({ widget: 'metric', data: { value: 18.4, sparkline: [10, 20, 15], tone: 'alarm' } });
       const shadow = await render(el);
       const line = shadow.querySelector('.metric-sparkline .line');
       // Three numbers across the width: the lowest at the bottom margin, the highest at the top one.
       expect(line?.getAttribute('d')).toBe('M0,22L50,2L100,12');
       expect(shadow.querySelector('.metric-sparkline')?.getAttribute('aria-hidden')).toBe('true');
+    });
+
+    it('keeps the place of a missing value and breaks the line there', async () => {
+      const paths = async (sparkline: unknown[]) => {
+        const shadow = await render(createElement({ widget: 'metric', data: { value: 1, sparkline } }));
+        return ['.line', '.area', '.dots'].map((c) => shadow.querySelector(`.metric-sparkline ${c}`)?.getAttribute('d'));
+      };
+      expect(await paths([10, 20, null, 15, 10])).toEqual(['M0,22L25,2M75,12L100,22', 'M0,24L0,22L25,2L25,24ZM75,24L75,12L100,22L100,24Z', undefined]);
+      // Missing at both ends: the line does not stretch to fill them. A value alone between gaps is a dot, with no area.
+      expect(await paths([null, 10, null, 20, null])).toEqual(['', '', 'M25,22h0M75,2h0']);
+      // Anything that is not a number is a missing value, not a shorter series.
+      expect(await paths([10, 'x', 20])).toEqual(['', '', 'M0,22h0M100,2h0']);
+      expect(await paths([null, 10, null])).toEqual([undefined, undefined, undefined]);
     });
 
     it('draws a flat run in the middle, and no line for fewer than two values', async () => {
