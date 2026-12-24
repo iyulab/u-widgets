@@ -58,7 +58,8 @@ export interface StaticChartOptions {
  * same spec always gives the same string. It is named by the spec's `title` and described by its values. The background is
  * transparent; the title is not drawn — a page writes it, as `<u-widget>` does, over the picture.
  *
- * @throws When the spec is not valid, is not a chart, or has no data.
+ * @throws When the spec is not valid, is not a chart this library draws, or has nothing to draw — no rows, or no value in any row
+ * for a field the picture stands on.
  */
 export function renderToSvgString(spec: UWidgetSpec, options: StaticChartOptions = {}): string {
   const { width = 600, height = 300, theme = 'light' } = options;
@@ -66,6 +67,7 @@ export function renderToSvgString(spec: UWidgetSpec, options: StaticChartOptions
   const tokens = tokenTable(theme, options.tokens);
 
   const option = toEChartsOption(drawn, { width, height });
+  if (!option.series) fail(`there is no "${drawn.widget}", or its data is not in the shape it reads.`);
   applyChartTheme(drawn, option, tokens, echarts.color);
   fitToVersion(option, echarts.version);
   // One still picture: an entrance animation would be written into it as CSS.
@@ -91,9 +93,27 @@ export function renderToSvgString(spec: UWidgetSpec, options: StaticChartOptions
   }
 }
 
+function fail(why: string): never {
+  throw new Error(`[@iyulab/u-widgets] renderToSvgString: ${why}`);
+}
+
+/** The mapped fields a chart stands on: with no value in any row there is no picture, only its frame. A list of `y` needs one of them. */
+const DRAWN_FROM = ['x', 'y', 'value', 'axis', 'start', 'end'] as const;
+
+/** A build goes on past an empty picture and the page shows a blank place, so what a screen may show as «nothing yet» stops here. */
+function holdValues(widget: string, data: unknown, mapping: object | undefined): void {
+  if (!Array.isArray(data)) return;
+  if (data.length === 0) fail(`the ${widget} spec has no data.`);
+  for (const key of DRAWN_FROM) {
+    const fields = [(mapping as Record<string, unknown> | undefined)?.[key] ?? []].flat() as string[];
+    if (fields.length > 0 && !data.some((row) => fields.some((f) => (row as Record<string, unknown> | null)?.[f] != null))) {
+      fail(`no row of the ${widget} spec has a value for ${fields.map((f) => `"${f}"`).join(' or ')} (mapping.${key}).`);
+    }
+  }
+}
+
 /** The spec as `<u-widget>` hands it to its chart: checked, normalized, with its mapping and locale filled in. */
 function readSpec(spec: UWidgetSpec, locale?: string): UWidgetSpec {
-  const fail = (why: string): never => { throw new Error(`[@iyulab/u-widgets] renderToSvgString: ${why}`); };
   const { valid, errors } = validate(spec);
   if (!valid) fail(errors.join('; '));
   const normalized = normalize(spec);
@@ -101,6 +121,7 @@ function readSpec(spec: UWidgetSpec, locale?: string): UWidgetSpec {
   if (!widget.startsWith('chart.')) fail(`"${widget}" is not a chart — only chart.* widgets are drawn to SVG.`);
   if (!data) fail(`the ${widget} spec has no data.`);
   const mapping = normalized.mapping ?? infer(widget, data);
+  holdValues(widget, data, mapping);
   const tag = (normalized.options?.locale as string | undefined) ?? resolveLocale(locale);
   return { ...normalized, ...(mapping && { mapping }), options: { ...normalized.options, ...(tag && { locale: tag }) } };
 }

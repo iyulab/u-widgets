@@ -128,6 +128,17 @@ describe('renderToSvgString', () => {
     expect(() => renderToSvgString({} as UWidgetSpec)).toThrow(/renderToSvgString: .+/);
   });
 
+  it('stops at a spec that would leave an empty picture', () => {
+    const draw = (spec: object) => () => renderToSvgString({ widget: 'chart.line', data: MONTHS, ...spec } as UWidgetSpec);
+    expect(draw({ data: [] })).toThrow('has no data');
+    expect(draw({ widget: 'chart.foo' })).toThrow('there is no "chart.foo"');
+    expect(draw({ mapping: { x: 'm', y: 'missing' } })).toThrow('no row of the chart.line spec has a value for "missing" (mapping.y)');
+    expect(draw({ widget: 'chart.waterfall', mapping: { x: 'm', y: 'missing' } })).toThrow('mapping.y');
+    expect(draw({ widget: 'chart.pie', mapping: { label: 'm', value: 'missing' } })).toThrow('mapping.value');
+    // A series without values yet beside one that has them is a picture.
+    expect(draw({ data: MONTHS.map((r) => ({ ...r, b: null })), mapping: { x: 'm', y: ['a', 'b'] } })).not.toThrow();
+  });
+
   it('warns about nothing', () => {
     const warn = vi.spyOn(console, 'warn');
     for (const spec of Object.values(EVERY)) renderToSvgString(spec);

@@ -449,8 +449,9 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 ### Drawing a chart without a browser
 
 `renderToSvgString(spec, options?)` from `@iyulab/u-widgets/static` draws any `chart.*` spec to an SVG string, in Node or anywhere
-else. The spec is read as `<u-widget>` reads it — a missing `mapping` is inferred — and a spec that is not valid, is not a chart or
-has no data throws.
+else. The spec is read as `<u-widget>` reads it — a missing `mapping` is inferred — and a spec that is not valid, is not a chart
+this library has or has nothing to draw throws: no rows, or no value in any row for a field in `mapping` that the picture stands on. The build
+stops there instead of publishing an empty picture.
 
 | Option | Default | |
 |---|---|---|
