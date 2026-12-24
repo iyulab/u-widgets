@@ -321,7 +321,18 @@ export class UwChart extends LitElement {
     // The last values' words are read as text — in the text colour.
     // Reference lines' labels — in the secondary text colour unless a line gives its own (a data item's label wins).
     const series = Array.isArray(option.series) ? (option.series as Record<string, unknown>[]) : [];
+    // A mark's label beside it stands on the page, not on the mark: in the text colour. ECharts gives a label without a
+    // colour one of its own with a contrasting outline, which on a dark page drew the figures doubled. A label inside its
+    // mark keeps that — there the outline is what sets it off.
+    const beside = <T>(item: T, always = false): T => {
+      const given = (item as { label?: Record<string, unknown> } | null)?.label;
+      return given && given.show !== false && (always || LABEL_SIDES.has(given.position))
+        ? { ...item, label: { color: textColor, textBorderWidth: 0, ...given } }
+        : item;
+    };
     for (const s of series) {
+      Object.assign(s, beside(s, s.type === 'radar'));
+      if (Array.isArray(s.data)) s.data = s.data.map((d) => beside(d));
       const mark = s.markPoint as { label?: Record<string, unknown> } | undefined;
       if (mark?.label) s.markPoint = { ...mark, label: { color: textColor, ...(label ? { fontSize: label } : {}), ...mark.label } };
       const markLine = s.markLine as Record<string, unknown> | undefined;
@@ -406,6 +417,9 @@ declare global {
     'uw-chart': UwChart;
   }
 }
+
+/** The places of a label beside its mark. */
+const LABEL_SIDES = new Set<unknown>(['top', 'right', 'bottom', 'left']);
 
 /** How far ECharts sets a mark line's label from its end. */
 const LINE_LABEL_DISTANCE = 5;

@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **The values `showLabel` writes beside a chart's marks are in the text colour, without an outline.** On a dark page they were dark figures doubled by a white edge. A label inside its mark keeps the colour that reads on the mark, and a colour given in `options.echarts` still wins.
 - **A `%` unit after a value already written as a percentage is not written again.** `format: "percent"` with `unit: "%"` read `90% %` on a chart's axis, labels and tooltip, and in every widget that takes both.
 - **A compact `status-card` wraps a reading wider than the card.** The value ran past the card's side and was cut off there.
 
