@@ -939,7 +939,7 @@ autoSpec(data);                      // One-call auto spec from data
 so a host can branch on `code` or show the message in its reader's language with
 `specErrorMessage(issue, getLocaleStrings(lang))`. The "Invalid widget spec" card lists them in the widget's locale.
 
-`checkSpec(spec)` (in `./tools`) answers in the same shape and also holds a hand-written spec to the catalog — for an
+`checkSpec(spec)` (in `./tools`) answers in the same shape and also holds a hand-written spec, and every widget a `compose` holds, to the catalog — for an
 editor or a tool that writes specs, before showing one. A widget the library does not have is an error
 (`widget-unknown`, with a "did you mean" warning for a near spelling); a top-level key no widget reads, an option the
 widget does not have and an option value of the wrong type are warnings, each naming what that place takes:

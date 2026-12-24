@@ -190,12 +190,28 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
     applyLocaleNumberDefaults(result, locale);
   }
   applyPointerFormat(result, locale);
+  result.xAxis = nameUnderAxis(result.xAxis);
+  // A tooltip left of a finger near the middle of a phone ran off the canvas, which the element clips.
+  if (result.tooltip && !Array.isArray(result.tooltip)) result.tooltip = { confine: true, ...(result.tooltip as object) };
 
   // Guard series-type false affordance: catches both options.series[i].type
   // overrides and options.echarts.series passthrough at the final assembly point.
   warnUnregisteredSeriesTypes(result.series);
 
   return result;
+}
+
+/** Room for one line of tick labels between an x axis and its name; ECharts 6 moves the name further off labels that need more. */
+const AXIS_NAME_GAP = 28;
+
+/**
+ * An x axis's name goes under the axis, centred. Beside its end — ECharts' own place — the plot gives up the name's whole width: a
+ * third of a phone's canvas was left to the curve. A spec that names a place keeps it.
+ */
+function nameUnderAxis(axis: unknown): unknown {
+  if (Array.isArray(axis)) return axis.map(nameUnderAxis);
+  const { name, nameLocation } = (axis ?? {}) as { name?: unknown; nameLocation?: unknown };
+  return name && nameLocation === undefined ? { nameGap: AXIS_NAME_GAP, ...(axis as object), nameLocation: 'middle' } : axis;
 }
 
 /**

@@ -22,21 +22,27 @@ const SPEC_KEYS = new Set([
  *   field a reference line or a series does not have (or of the wrong kind) are warnings, each naming what that place takes — and an option of the widget written at the top level says to
  *   move it into `options`.
  *
+ * The widgets a `compose` holds are held to the same, and named by their place: `children[0]: …`.
+ *
  * `validate` stays the lighter check a renderer runs; this one needs the catalog, so it lives in `./tools`.
  */
 export function checkSpec(spec: unknown): ValidationResult {
   const base = validate(spec);
   if (!base.valid || spec === null || typeof spec !== 'object') return base;
-  const obj = spec as Record<string, unknown>;
+  const found = checkCatalog(spec as Record<string, unknown>, help().map((info) => info.widget));
+  return result([...base.issues, ...found.issues], [...base.warnings, ...found.warnings]);
+}
+
+/** What the catalog has against a spec `validate` found sound — its depth held, so the children are walked without a count. */
+function checkCatalog(obj: Record<string, unknown>, known: readonly string[]): { issues: ValidationIssue[]; warnings: string[] } {
   const widget = obj.widget as string;
-  const known = help().map((info) => info.widget);
-  const warnings = [...base.warnings];
+  const warnings: string[] = [];
 
   if (!known.includes(widget)) {
     const issue: ValidationIssue = { code: 'widget-unknown', params: { widget }, path: [] };
     const near = known.filter((name) => oneEditApart(name, widget) || oneEditApart(name.split('.').pop() ?? name, widget));
     if (near.length) warnings.push(`did you mean ${near.map((n) => `"${n}"`).join(', ')}?`);
-    return result([issue], warnings);
+    return { issues: [issue], warnings };
   }
 
   const optionKeys = new Set(widget in WIDGET_OPTIONS ? getWidgetOptions(widget).map((info) => info.key) : []);
@@ -71,8 +77,18 @@ export function checkSpec(spec: unknown): ValidationResult {
   }
 
   warnings.push(...mediaWarnings(widget, obj.data));
+  // A chart may be drawn wholly through `options.echarts`, its rows left empty.
+  if (widget.startsWith('chart.') && Array.isArray(obj.data) && obj.data.length === 0 && !(options as Record<string, unknown> | undefined)?.echarts) warnings.push(`data is empty — ${widget} draws nothing until it has rows`);
 
-  return result(base.issues, warnings);
+  const issues: ValidationIssue[] = [];
+  if (widget === 'compose') {
+    (obj.children as Record<string, unknown>[]).forEach((child, i) => {
+      const inner = checkCatalog(child, known);
+      issues.push(...inner.issues.map((issue) => ({ ...issue, path: [`children[${i}]`, ...issue.path] })));
+      warnings.push(...inner.warnings.map((w) => `children[${i}]: ${w}`));
+    });
+  }
+  return { issues, warnings };
 }
 
 /**
