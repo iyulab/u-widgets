@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-26
+
 ### Added
 
 - **`<uw-chart>` says where its values are drawn.** `plotArea` answers the area between the axes in CSS px (`null` for a chart without axes), so a page can tell a chart whose title and labels left it no room.
