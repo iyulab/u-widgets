@@ -299,7 +299,7 @@ export class UwChart extends LitElement {
       ...(fontFamily && { fontFamily }),
     };
 
-    // Axis styling — deep-merge into existing axis config preserving all existing properties
+    // Axis styling — the theme's colours under what the axis already carries: a colour given in `options.echarts` wins
     const mergeAxisTheme = (axis: unknown): unknown => {
       if (!axis || typeof axis !== 'object') return axis;
       if (Array.isArray(axis)) return axis.map(mergeAxisTheme);
@@ -310,9 +310,9 @@ export class UwChart extends LitElement {
       const existingSplitStyle = existingSplit.lineStyle as Record<string, unknown> ?? {};
       return {
         ...a,
-        axisLabel: { ...(caption ? { fontSize: caption } : {}), ...(a.axisLabel as Record<string, unknown> ?? {}), color: secondaryColor || textColor },
-        axisLine: { ...existingLine, lineStyle: { ...existingLineStyle, color: borderColor || secondaryColor } },
-        splitLine: { ...existingSplit, lineStyle: { ...existingSplitStyle, color: borderColor } },
+        axisLabel: { ...(caption ? { fontSize: caption } : {}), color: secondaryColor || textColor, ...(a.axisLabel as Record<string, unknown> ?? {}) },
+        axisLine: { ...existingLine, lineStyle: { color: borderColor || secondaryColor, ...existingLineStyle } },
+        splitLine: { ...existingSplit, lineStyle: { color: borderColor, ...existingSplitStyle } },
       };
     };
     if (option.xAxis) option.xAxis = mergeAxisTheme(option.xAxis);
@@ -343,7 +343,7 @@ export class UwChart extends LitElement {
     // Legend — merge textStyle preserving existing properties
     if (option.legend && typeof option.legend === 'object') {
       const leg = option.legend as Record<string, unknown>;
-      option.legend = { ...leg, textStyle: { ...(label ? { fontSize: label } : {}), ...(leg.textStyle as Record<string, unknown> ?? {}), color: textColor } };
+      option.legend = { ...leg, textStyle: { ...(label ? { fontSize: label } : {}), color: textColor, ...(leg.textStyle as Record<string, unknown> ?? {}) } };
     }
   }
 

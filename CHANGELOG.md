@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A colour given in `options.echarts` for an axis or the legend is kept.** `axisLabel.color`, `axisLine` and `splitLine` line colours and the legend's `textStyle.color` were replaced by the theme's, so a chart on a ground of its own could not set readable labels.
+
 ## [0.55.1] - 2026-12-25
 
 ### Fixed
