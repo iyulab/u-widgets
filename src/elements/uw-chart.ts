@@ -154,6 +154,30 @@ export class UwChart extends LitElement {
     }
   }
 
+  /**
+   * The area between the axes, where the values are drawn, in CSS px from the chart's top left corner; `null` before the
+   * first drawing and for a chart without axes (a pie, a radar). What is drawn is a canvas, so a page that asks whether a
+   * chart has room to be read has no other way to see how much of the box its words left.
+   */
+  get plotArea(): { x: number; y: number; width: number; height: number } | null {
+    const chart = this._chart;
+    if (!chart) return null;
+    const [w, h] = [chart.getWidth(), chart.getHeight()];
+    if (!chart.getOption()?.grid) return null;
+    const holds = (x: number, y: number) => chart.containPixel({ gridIndex: 0 }, [x, y]);
+    for (let y = 0; y <= h; y++) {
+      for (let x = 0; x <= w; x += 4) {
+        if (!holds(x, y)) continue;
+        let [left, right, bottom] = [x, x, y];
+        while (left > 0 && holds(left - 1, y)) left--;
+        while (right < w && holds(right + 1, y)) right++;
+        while (bottom < h && holds(x, bottom + 1)) bottom++;
+        return { x: left, y, width: right - left, height: bottom - y };
+      }
+    }
+    return null;
+  }
+
   private _onChartClick(params: Record<string, unknown>) {
     if (!this.spec) return;
     const detail: UWidgetEvent = {

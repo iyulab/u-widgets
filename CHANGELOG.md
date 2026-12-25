@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`<uw-chart>` says where its values are drawn.** `plotArea` answers the area between the axes in CSS px (`null` for a chart without axes), so a page can tell a chart whose title and labels left it no room.
+
 ### Fixed
 
 - **A colour given in `options.echarts` for an axis or the legend is kept.** `axisLabel.color`, `axisLine` and `splitLine` line colours and the legend's `textStyle.color` were replaced by the theme's, so a chart on a ground of its own could not set readable labels.

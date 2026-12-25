@@ -169,6 +169,9 @@ runs on scrolls, so none of it becomes unreachable, and media scales down with i
 argument and returns the compact layout for a small one; `<uw-chart>` passes its own size and
 rebuilds the option when the layout changes. Anything set in `options.echarts` still wins.
 
+`<uw-chart>`'s `plotArea` answers the area between the axes, in CSS px from the chart's top left corner (`null` for a
+chart without axes, and before the first drawing) — how much room the title, legend and labels left to draw the values in.
+
 ## Tones
 
 A widget that colours a value by its state takes a **tone** — one of eleven, the same in every widget (`status` items,
