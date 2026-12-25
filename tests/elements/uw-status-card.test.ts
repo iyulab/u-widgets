@@ -85,8 +85,15 @@ describe('uw-status-card', () => {
     expect(root.querySelector('.card')?.getAttribute('data-emphasis')).toBe('stamp');
   });
 
-  it('draws nothing without a title, and takes only the overflow policies it knows', async () => {
-    expect((await card({ tone: 'ok' })).querySelector('.card')).toBeNull();
+  it('draws what it has without a title, and nothing when it has nothing to show', async () => {
+    const root = await card({ title: '', tone: 'ok', status: 'Running', readings: [{ label: 'Flow', value: 41.5, unit: 'm³/h' }] });
+    expect(root.querySelector('.card')?.getAttribute('aria-label')).toBe('Running');
+    expect(root.querySelector('[part="title"]')).toBeNull();
+    expect(root.querySelector('dd')?.textContent).toMatch(/^41\.5\sm³\/h$/);
+    expect((await card({ title: '', readings: [] })).querySelector('.card')).toBeNull();
+  });
+
+  it('takes only the overflow policies it knows', async () => {
     expect((await card({ title: 'A' }, { overflow: 'fade' })).querySelector('.card')?.getAttribute('data-overflow')).toBe('fade');
     expect((await card({ title: 'A' }, { overflow: 'wrap' })).querySelector('.card')?.getAttribute('data-overflow')).toBe('clip');
   });

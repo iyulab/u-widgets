@@ -394,7 +394,7 @@ describe('validate — status data', () => {
     expect(validate({ widget: 'status', data: { label: 'Pump' } }).warnings).toContain('data has no "value" or "tone" — the status widget draws nothing');
     expect(validate({ widget: 'status', data: [{ value: 'Up' }, { label: 'DB' }] }).warnings).toContain('data[1] has no "value" or "tone" — the status item is not drawn');
     expect(validate({ widget: 'status', data: [{ label: 'DB', tone: 'alarm' }] }).warnings).toEqual([]);
-    expect(validate({ widget: 'status-card', data: { tone: 'ok' } }).warnings).toContain('data has no "title" — the status card draws nothing');
+    expect(validate({ widget: 'status-card', data: { tone: 'ok' } }).warnings).toContain('data has no "title" — the status card does not say what it is about');
     expect(validate({ widget: 'kv', data: [{ key: 'Old', value: 1 }] }).warnings).toContain('data[0] has no "label" and "value" — the pair is not drawn ("key" is now "label")');
     expect(validate({ widget: 'metric', data: { value: 1, description: 'Old' } }).warnings).toContain('data has "description" — the line under the value is now "note"');
     expect(validate({ widget: 'stat-group', data: [{ label: 'A', value: 1 }, { label: 'B', value: 2, description: 'Old' }] }).warnings).toContain('data[1] has "description" — the line under the value is now "note"');

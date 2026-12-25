@@ -15,7 +15,7 @@ interface Reading {
 }
 
 interface Card {
-  title: string;
+  title?: string;
   subtitle?: string;
   tone?: Tone;
   status?: string;
@@ -242,7 +242,7 @@ export class UwStatusCard extends LitElement {
     const status = card.status ?? (card.tone ? toneLabel(card.tone, strings) : undefined);
     const overflow = this.spec?.options?.overflow;
     return html`
-      <div class="card" part="card" role="group" aria-label=${status ? `${card.title}: ${status}` : card.title}
+      <div class="card" part="card" role="group" aria-label=${[card.title, status].filter(Boolean).join(': ') || nothing}
         data-tone=${card.tone ?? nothing} data-emphasis=${card.emphasis ?? nothing}
         ?data-compact=${this.spec?.options?.compact === true}
         data-overflow=${typeof overflow === 'string' && OVERFLOWS.has(overflow) ? overflow : 'clip'}>
@@ -252,7 +252,7 @@ export class UwStatusCard extends LitElement {
             ? html`<div class="picture" part="picture"><img src=${card.image} alt="" /></div>`
             : card.icon ? html`<div class="picture" part="picture" aria-hidden="true">${card.icon}</div>` : nothing}
           <div class="names">
-            <div class="title" part="title" title=${this.spec?.options?.compact === true ? card.title : nothing}>${card.title}</div>
+            ${card.title ? html`<div class="title" part="title" title=${this.spec?.options?.compact === true ? card.title : nothing}>${card.title}</div>` : nothing}
             ${card.subtitle ? html`<div class="subtitle" part="subtitle">${card.subtitle}</div>` : nothing}
           </div>
           </div>
@@ -279,7 +279,6 @@ export class UwStatusCard extends LitElement {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return undefined;
     const d = data as Record<string, unknown>;
     const title = text(d.title);
-    if (!title) return undefined;
     const locale = typeof this.spec?.options?.locale === 'string' ? this.spec.options.locale : undefined;
     const value = (v: unknown, format?: unknown, unit?: unknown) =>
       withUnit(typeof format === 'string' ? formatValue(v, format, locale) : v == null ? '—' : String(v), text(unit), ' ');
@@ -291,6 +290,8 @@ export class UwStatusCard extends LitElement {
         ...(r.tone != null && { tone: normalizeTone(r.tone, 'uw-status-card') }),
       }));
     const meter = readMeter(d.meter, value, 'uw-status-card');
+    // A card its author gave no name still shows what it knows; with nothing to show there is no card.
+    if (!title && !text(d.status) && d.tone == null && !readings.length && !meter && !text(d.note)) return undefined;
     return {
       title,
       subtitle: text(d.subtitle),

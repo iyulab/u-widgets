@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- **A `status-card` without a `title` draws its state, readings, meter and note.** An empty title left the whole card blank, values and all. `validate` still warns when there is none.
 - **A colour given in `options.echarts` for an axis or the legend is kept.** `axisLabel.color`, `axisLine` and `splitLine` line colours and the legend's `textStyle.color` were replaced by the theme's, so a chart on a ground of its own could not set readable labels.
 
 ## [0.55.1] - 2026-12-25
