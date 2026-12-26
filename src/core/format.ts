@@ -23,6 +23,9 @@ export function setNumberCodeReader(reader: NumberCodeReader | undefined): void 
 /** The words a format string begins with — `formatValue`'s own list. */
 export const FORMAT_WORDS: readonly string[] = ['number', 'compact', 'currency', 'percent', 'date', 'datetime', 'time', 'bytes'] satisfies FormatType[];
 
+/** Those of them that write a number. */
+const NUMBER_WORDS: readonly string[] = ['number', 'compact', 'currency', 'percent', 'bytes'] satisfies FormatType[];
+
 /** Whether `format` is written in the grammar `formatValue` reads: one of its words (with its `:` parameter) or a spreadsheet number-format code. */
 export function isKnownFormat(format: string): boolean {
   return FORMAT_WORDS.includes(format.split(':')[0]!) || isNumberCode(format);
@@ -121,7 +124,7 @@ const ZERO_DECIMAL_CURRENCIES = new Set([
  * @param value - The value to format (coerced to number where needed).
  * @param format - Format hint, optionally with a parameter after `:` (e.g., `"currency:USD"`).
  * @param locale - BCP 47 locale tag for number/currency formatting. Falls back to browser default.
- * @returns Formatted string. Null/undefined values render as `—` (em-dash) so
+ * @returns Formatted string. Null/undefined values, and blank text under a number format, render as `—` (em-dash) so
  * empty cells in tables/metrics are visually distinct from "0".
  *
  * @example
@@ -143,6 +146,9 @@ export function formatValue(value: unknown, format?: string, locale?: string): s
 
   // Parse format string: 'currency:USD' → type='currency', param='USD'
   const [type, param] = format?.split(':') ?? [];
+
+  // Blank text under a number format is a value that is not there — `Number('')` would make it a zero nobody measured.
+  if (typeof value === 'string' && value.trim() === '' && (NUMBER_WORDS.includes(type!) || isNumberCode(format))) return '—';
 
   switch (type as FormatType) {
     case 'number':

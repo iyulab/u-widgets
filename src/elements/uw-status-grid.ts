@@ -133,7 +133,7 @@ export class UwStatusGrid extends LitElement {
 
     return html`
       <ul class="grid" part="grid" data-cell=${shape} role="list" aria-label=${this.spec?.title ?? strings.status}
-        style=${columns ? `grid-template-columns: repeat(${columns}, minmax(0, 1fr))` : nothing}>
+        .style=${columns ? `grid-template-columns: repeat(${columns}, minmax(0, 1fr))` : ''}>
         ${cells.map(c => html`
           <li class="cell" part="cell" data-tone=${c.tone ?? nothing} data-emphasis=${c.emphasis ?? nothing} aria-label=${name(c) || nothing} title=${name(c) || nothing}>
             ${shape !== 'dot' && c.label ? html`<span class="cell-label" aria-hidden="true">${c.label}</span>` : nothing}

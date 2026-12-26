@@ -261,14 +261,17 @@ export class UwGauge extends LitElement {
     return { ...DEFAULT_GAUGE_OPTIONS, ...opts, ...scale };
   }
 
-  private getValue(): number {
-    const data = this.spec!.data as Record<string, unknown>;
-    return Number(data.value ?? 0);
+  /** The reading, or `null` when the data has none — which is not a reading of zero, and is not drawn as one. */
+  private getValue(): number | null {
+    const { value } = this.spec!.data as Record<string, unknown>;
+    if (value === null || value === undefined || value === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
   }
 
-  private getActiveLabel(value: number, opts: GaugeOptions): string {
+  private getActiveLabel(value: number | null, opts: GaugeOptions): string {
     if (opts.subtitle) return opts.subtitle;
-    if (!opts.thresholds?.length) return '';
+    if (value === null || !opts.thresholds?.length) return '';
     const sorted = [...opts.thresholds].sort((a, b) => a.to - b.to);
     for (const t of sorted) {
       if (value <= t.to && t.label) return t.label;
@@ -282,7 +285,8 @@ export class UwGauge extends LitElement {
     const value = this.getValue();
     const range = opts.max - opts.min;
     const fraction = (v: number) => (range > 0 ? Math.max(0, Math.min(1, (v - opts.min) / range)) : 0);
-    const pct = fraction(value);
+    // With no reading only the scale is drawn.
+    const pct = value === null ? null : fraction(value);
     const color = this.readingColor(value, opts);
     const activeLabel = this.getActiveLabel(value, opts);
     const label = typeof this.spec!.title === 'string' ? this.spec!.title : 'Gauge';
@@ -302,12 +306,12 @@ export class UwGauge extends LitElement {
 
     return html`
       <div class="gauge-container" part="gauge" data-form=${form}
-        role="meter"
-        aria-valuenow=${value}
-        aria-valuemin=${opts.min}
-        aria-valuemax=${opts.max}
-        aria-label=${label}
-        aria-valuetext=${valueText}
+        role=${value === null ? 'img' : 'meter'}
+        aria-valuenow=${value ?? nothing}
+        aria-valuemin=${value === null ? nothing : opts.min}
+        aria-valuemax=${value === null ? nothing : opts.max}
+        aria-label=${value === null ? `${label}: ${valueText}` : label}
+        aria-valuetext=${value === null ? nothing : valueText}
       >${body}</div>
     `;
   }
@@ -324,7 +328,7 @@ export class UwGauge extends LitElement {
 
   private renderArc(
     segments: boolean,
-    pct: number,
+    pct: number | null,
     fraction: (v: number) => number,
     color: string,
     shown: string,
@@ -340,7 +344,7 @@ export class UwGauge extends LitElement {
     const angle = (f: number) => startAngle + totalAngle * f;
 
     const trackPath = describeArc(cx, cy, r, startAngle, startAngle + totalAngle);
-    const fillPath = pct > 0 ? describeArc(cx, cy, r, startAngle, angle(pct)) : null;
+    const fillPath = pct !== null && pct > 0 ? describeArc(cx, cy, r, startAngle, angle(pct)) : null;
 
     const lines: { kind: 'value' | 'unit' | 'subtitle'; text: string; height: number }[] = [
       { kind: 'value', text: shown, height: VALUE_LINE },
@@ -366,7 +370,7 @@ export class UwGauge extends LitElement {
     const steps = segments
       ? Array.from({ length: ARC_STEPS + 1 }, (_, i) => {
           const f = i / ARC_STEPS;
-          const lit = pct > 0 && f <= pct + 1e-9;
+          const lit = pct !== null && pct > 0 && f <= pct + 1e-9;
           const [x1, y1] = at(f, r - 7);
           const [x2, y2] = at(f, r + 7);
           return svg`<line class=${lit ? 'gauge-fill' : 'gauge-track'} x1=${x1} y1=${y1} x2=${x2} y2=${y2} stroke=${lit ? color : nothing}></line>`;
@@ -400,7 +404,7 @@ export class UwGauge extends LitElement {
    */
   private renderLevel(
     form: Exclude<GaugeForm, 'arc' | 'segments'>,
-    pct: number,
+    pct: number | null,
     fraction: (v: number) => number,
     color: string,
     shown: string,
@@ -416,27 +420,28 @@ export class UwGauge extends LitElement {
     const w = form === 'tank' ? 48 : form === 'thermometer' ? 12 : 22;
     const x0 = cx - w / 2;
     const y = (f: number) => bottom - f * (bottom - top);
-    const level = y(pct);
+    const level = y(pct ?? 0);
+    const filled = pct !== null && pct > 0;
 
     let shape;
     if (form === 'tank') {
       // The liquid inside the vessel's wall.
       const inset = 4;
-      const inner = bottom - inset - pct * (bottom - top - inset * 2);
+      const inner = bottom - inset - (pct ?? 0) * (bottom - top - inset * 2);
       shape = svg`
         <rect class="gauge-vessel" x=${x0} y=${top} width=${w} height=${bottom - top} rx="10"></rect>
-        ${pct > 0 ? svg`<rect class="gauge-level" part="level" x=${x0 + inset} y=${inner} width=${w - inset * 2} height=${bottom - inset - inner} rx="6" fill=${color}></rect>` : nothing}`;
+        ${filled ? svg`<rect class="gauge-level" part="level" x=${x0 + inset} y=${inner} width=${w - inset * 2} height=${bottom - inset - inner} rx="6" fill=${color}></rect>` : nothing}`;
     } else if (form === 'thermometer') {
       const bulbY = bottom + 16;
       shape = svg`
         <rect class="gauge-tube" x=${x0} y=${top} width=${w} height=${bulbY - top} rx=${w / 2}></rect>
         <circle class="gauge-tube" cx=${cx} cy=${bulbY} r="14"></circle>
-        <rect class="gauge-level" part="level" x=${x0 + 3} y=${level} width=${w - 6} height=${bulbY - level} rx=${(w - 6) / 2} fill=${color}></rect>
-        <circle class="gauge-level" cx=${cx} cy=${bulbY} r="10" fill=${color}></circle>`;
+        ${pct === null ? nothing : svg`<rect class="gauge-level" part="level" x=${x0 + 3} y=${level} width=${w - 6} height=${bulbY - level} rx=${(w - 6) / 2} fill=${color}></rect>
+        <circle class="gauge-level" cx=${cx} cy=${bulbY} r="10" fill=${color}></circle>`}`;
     } else {
       shape = svg`
         <rect class="gauge-tube" x=${x0} y=${top} width=${w} height=${bottom - top} rx="4"></rect>
-        ${pct > 0 ? svg`<rect class="gauge-level" part="level" x=${x0} y=${level} width=${w} height=${bottom - level} rx="4" fill=${color}></rect>` : nothing}`;
+        ${filled ? svg`<rect class="gauge-level" part="level" x=${x0} y=${level} width=${w} height=${bottom - level} rx="4" fill=${color}></rect>` : nothing}`;
     }
 
     const bandLine = band
@@ -514,12 +519,11 @@ export class UwGauge extends LitElement {
   }
 
   private renderProgress() {
-    const data = this.spec!.data as Record<string, unknown>;
-    const value = Number(data.value ?? 0);
+    const value = this.getValue();
     const opts = this.getOptions();
     const { min, max } = opts;
     const range = max - min;
-    const pct = range > 0 ? Math.max(0, Math.min(100, ((value - min) / range) * 100)) : 0;
+    const pct = value === null ? null : range > 0 ? Math.max(0, Math.min(100, ((value - min) / range) * 100)) : 0;
     const color = this.getThresholdColor(value, opts);
     const label = this.formatLabel(value, pct);
 
@@ -528,7 +532,8 @@ export class UwGauge extends LitElement {
     return html`
       <div class="progress-container" part="progress"
         role="progressbar"
-        aria-valuenow=${value}
+        aria-valuenow=${value ?? nothing}
+        aria-valuetext=${value === null ? label : nothing}
         aria-valuemin=${min}
         aria-valuemax=${max}
         aria-label=${ariaLabel}
@@ -536,42 +541,43 @@ export class UwGauge extends LitElement {
         <div class="progress-bar-track">
           <div
             class="progress-bar-fill"
-            style="width:${pct}%; background:${color || 'var(--u-widget-primary, #4f46e5)'}"
+            .style=${`width:${pct ?? 0}%; background:${color || 'var(--u-widget-primary, #4f46e5)'}`}
             part="progress-fill"
           ></div>
         </div>
         <div class="progress-info">
           <span>${label}</span>
-          <span>${Math.round(pct)}%</span>
+          <span>${pct === null ? '' : `${Math.round(pct)}%`}</span>
         </div>
       </div>
     `;
   }
 
   /** The value as shown — in the widget's locale (`79,17` on a German page), through `options.format` (default `number`). */
-  private formatShown(value: number, opts: GaugeOptions): string {
+  private formatShown(value: number | null, opts: GaugeOptions): string {
     return formatValue(value, opts.format ?? 'number', typeof opts.locale === 'string' ? opts.locale : undefined);
   }
 
-  private formatLabel(value: number, pct: number): string {
+  private formatLabel(value: number | null, pct: number | null): string {
     const opts = this.getOptions();
     const shown = `${this.formatShown(value, opts)}${opts.unit}`;
     const template = (this.spec!.options as Record<string, unknown> | undefined)?.label;
     if (template) {
       return String(template)
         .replace('{value}', shown)
-        .replace('{percent}', String(Math.round(pct)));
+        .replace('{percent}', pct === null ? '—' : String(Math.round(pct)));
     }
     return shown;
   }
 
   /** The reading's colour: its own `tone` (`data.tone` — a state decided elsewhere), else the threshold it is under. */
-  private readingColor(value: number, opts: GaugeOptions): string {
+  private readingColor(value: number | null, opts: GaugeOptions): string {
     const tone = normalizeTone((this.spec!.data as Record<string, unknown>).tone, 'uw-gauge');
     return tone ? `var(--u-widget-tone-${tone})` : this.getThresholdColor(value, opts);
   }
 
-  private getThresholdColor(value: number, opts: GaugeOptions): string {
+  private getThresholdColor(value: number | null, opts: GaugeOptions): string {
+    if (value === null) return 'var(--u-widget-text-secondary, #5b6777)';
     if (!opts.thresholds?.length) return 'var(--u-widget-primary, #4f46e5)';
 
     const sorted = [...opts.thresholds].sort((a, b) => a.to - b.to);
