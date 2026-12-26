@@ -50,9 +50,10 @@ function matchConditionalStyle(
  *
  * Pass `size` (the canvas in pixels) to lay the chart out for it: below about 320×260 a compact
  * layout replaces ECharts' default margins, which otherwise leave a small canvas almost no plot.
- * `<uw-chart>` passes its own size and rebuilds when the layout changes.
+ * `<uw-chart>` passes its own size and rebuilds when the layout changes. `textWidth` measures the chart's text in pixels; without it
+ * the room for a label beside the plot is estimated from its length.
  */
-export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<string, unknown> {
+export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?: TextWidth): Record<string, unknown> {
   const widget = spec.widget;
   const data = spec.data;
   const mapping = spec.mapping ? normalizeMapping(spec.mapping) : undefined;
@@ -176,8 +177,8 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
   // Axis config placed at options top-level (instead of options.echarts) is dropped — warn.
   warnMisplacedAxisOptions(options);
 
-  if (result.xAxis && result.yAxis) fitCartesianGrid(result);
-  if (chartLayoutKey(size)) applyCompactLayout(result, widget, options, size!);
+  if (result.xAxis && result.yAxis) fitCartesianGrid(result, textWidth);
+  if (chartLayoutKey(size)) applyCompactLayout(result, widget, options, size!, textWidth);
 
   // Apply echarts passthrough: recursive deep-merge onto the generated option.
   const passthrough = options.echarts as Record<string, unknown> | undefined;
@@ -190,7 +191,7 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize): Record<str
     applyLocaleNumberDefaults(result, locale);
   }
   applyPointerFormat(result, locale);
-  result.xAxis = nameUnderAxis(result.xAxis);
+  if (result.xAxis) result.xAxis = settleXAxis(result.xAxis);
   // A tooltip left of a finger near the middle of a phone ran off the canvas, which the element clips.
   if (result.tooltip && !Array.isArray(result.tooltip)) result.tooltip = { confine: true, ...(result.tooltip as object) };
 
@@ -207,23 +208,31 @@ const AXIS_NAME_GAP = 28;
 /**
  * An x axis's name goes under the axis, centred. Beside its end — ECharts' own place — the plot gives up the name's whole width: a
  * third of a phone's canvas was left to the curve. A spec that names a place keeps it.
+ *
+ * A value axis picks its ticks without knowing how wide the numbers are, so long ones (200.000 … 700.000 on a phone) were
+ * written over each other; those with no room are left out.
  */
-function nameUnderAxis(axis: unknown): unknown {
-  if (Array.isArray(axis)) return axis.map(nameUnderAxis);
-  const { name, nameLocation } = (axis ?? {}) as { name?: unknown; nameLocation?: unknown };
-  return name && nameLocation === undefined ? { nameGap: AXIS_NAME_GAP, ...(axis as object), nameLocation: 'middle' } : axis;
+function settleXAxis(axis: unknown): unknown {
+  if (Array.isArray(axis)) return axis.map(settleXAxis);
+  if (!axis || typeof axis !== 'object') return axis;
+  const { name, nameLocation, type, axisLabel } = axis as { name?: unknown; nameLocation?: unknown; type?: unknown; axisLabel?: object };
+  return {
+    ...(name && nameLocation === undefined ? { nameGap: AXIS_NAME_GAP, ...(axis as object), nameLocation: 'middle' } : axis),
+    ...(type === 'value' && { axisLabel: { hideOverlap: true, ...axisLabel } }),
+  };
 }
 
 /**
  * The room a chart's mark lines need outside the plot: a label (a reference line, gantt's makespan) sits above the plot's
  * top edge — or, for a y line whose label goes past the plot's right end, beside it, as wide as its words.
  */
-function markLineRoom(result: Record<string, unknown>): { markLineLabel: number; besideRight: number } {
+function markLineRoom(result: Record<string, unknown>, textWidth?: TextWidth): { markLineLabel: number; besideRight: number } {
   const markLines = ((result.series as Record<string, unknown>[] | undefined) ?? []).flatMap((s) => ((s.markLine as { data?: Record<string, unknown>[] } | undefined)?.data ?? []));
   const besideRight = Math.max(0, ...markLines
     .filter((m) => m.yAxis !== undefined && (m.label as { position?: string } | undefined)?.position === 'end')
     // Without a formatter the words are the line's value.
-    .map((m) => String((m.label as { formatter?: unknown }).formatter ?? m.yAxis).length * 12 + 8));
+    .map((m) => String((m.label as { formatter?: unknown }).formatter ?? m.yAxis))
+    .map((words) => Math.ceil(textWidth?.(words) ?? words.length * 12) + 8));
   const marksLast = ((result.series as Record<string, unknown>[] | undefined) ?? []).some((s) => s.markPoint !== undefined);
   return { markLineLabel: markLines.length > 0 || marksLast ? 14 : 0, besideRight };
 }
@@ -234,12 +243,12 @@ function markLineRoom(result: Record<string, unknown>): { markLineLabel: number;
  * 60px below and a tenth of the width each side whatever the chart holds, so a chart a few hundred pixels tall drew its
  * plot in about half its canvas. A grid the builder set (a heatmap's room for its colour scale) is kept over this.
  */
-function fitCartesianGrid(result: Record<string, unknown>): void {
+function fitCartesianGrid(result: Record<string, unknown>, textWidth?: TextWidth): void {
   const legend = result.legend as Record<string, unknown> | undefined;
   const legendVisible = !!legend && legend.show !== false;
   // On top, where the room is left for it — ECharts 6 puts a legend at the foot by default, over the axis labels.
   if (legendVisible && legend.top === undefined && legend.bottom === undefined) result.legend = { ...legend, top: 0 };
-  const { markLineLabel, besideRight } = markLineRoom(result);
+  const { markLineLabel, besideRight } = markLineRoom(result, textWidth);
   result.grid = {
     top: (legendVisible ? 40 : 20) + markLineLabel,
     right: 20 + besideRight,
@@ -262,6 +271,9 @@ function followLegendToFoot(result: Record<string, unknown>, passthrough: Record
   if (!grid || grid.outerBoundsMode !== 'same' || passthrough.grid !== undefined) return;
   result.grid = { ...grid, top: (grid.top as number) - 20, bottom: (grid.bottom as number) + 28 };
 }
+
+/** The width of a text in the chart's own font, in pixels — `undefined` where it cannot be measured. */
+type TextWidth = (text: string) => number | undefined;
 
 /** The pixel size of the canvas a chart is drawn into. */
 export interface ChartSize {
@@ -314,6 +326,7 @@ function applyCompactLayout(
   widget: string,
   options: Record<string, unknown>,
   size: ChartSize,
+  textWidth?: TextWidth,
 ): void {
   const showLegend = size.height >= LEGEND_MIN_HEIGHT;
   const sideLegend = showLegend && size.width >= SIDE_LEGEND_MIN_WIDTH;
@@ -337,7 +350,7 @@ function applyCompactLayout(
     const keepLegend = legendVisible && showLegend;
     if (legend) result.legend = keepLegend ? { ...legend, top: 0, ...COMPACT_LEGEND } : { ...legend, show: false };
     if (result.visualMap) result.visualMap = { ...(result.visualMap as Record<string, unknown>), show: false };
-    const { markLineLabel, besideRight } = markLineRoom(result);
+    const { markLineLabel, besideRight } = markLineRoom(result, textWidth);
     // 'same' + 'all': the rect below is the outer bound, and the axis labels and names are fitted inside it.
     result.grid = {
       ...(result.grid as Record<string, unknown> | undefined),

@@ -4,6 +4,7 @@
 
 ### Added
 
+- **`--u-widget-chart-height` can be set on any ancestor.** Each widget declared it on itself, which hid the value of the page around it, so a page could only set it on the widget. Unset, a chart is 300px tall as before.
 - **Plain spreadsheet number-format codes are read without an import** — digits, thousands and `%` (`"#,##0"`, `"#,##0.00"`, `"0.0%"`), in every `format`. They were shown as the plain value unless `@iyulab/u-widgets/components` was imported; that import is still what reads the other codes (sections, colours, literals, currency).
 - **`options.lastValue` on `chart.line` and `chart.area`** — a dot on each line's newest point with its value written over it, in the value format and unit.
 - **`segments`, one word for an instrument's cut scale** — `options.form: "segments"` on `gauge` (an arc of segments) and `bar-list`, and `form: "segments"` on a `meter` (`metric`, `stat-group`, `status-card`). A bar lights whole segments of twenty: any amount lights one, only a full scale lights all.
@@ -11,6 +12,9 @@
 
 ### Fixed
 
+- **A printed chart is whole, and reads on white.** It kept the width it had on the screen, so its right part fell off the paper, and a dark one printed pale text. It is redrawn for paper before the page is printed, and every widget prints with the light colours. `--u-widget-chart-print-width` sets the width for another page size.
+- **Long numbers on a value x axis do not run into each other.** Ticks with no room are left out.
+- **A reference line's label beside the plot takes the width of its words.** Twice that was kept free, which on a phone left the plot a few pixels.
 - **The name of an x axis stands under the axis, centred.** It stood beside the axis's end and the plot gave up the name's whole width — on a phone the curve kept a third of the canvas, or a tenth. `options.echarts.xAxis.nameLocation` still decides where it is given.
 - **A chart's tooltip stays on its canvas.** Near an edge it ran past the canvas and was cut off. `options.echarts.tooltip.confine: false` lets it out.
 - **`checkSpec` looks inside `compose`.** A child widget the library does not have, an option it does not take or a value of the wrong type passed as valid; each is now reported by its place (`children[0]: …`). A chart whose `data` is an empty list is a warning.

@@ -114,8 +114,17 @@ canvas text follows; the compact layout of a small chart keeps its own smaller s
 | Property | Value | Description |
 |----------|-------|--------------|
 | `--u-widget-chart-height` | `300px` | `uw-chart` height **when nothing constrains the host** |
+| `--u-widget-chart-print-width` | the chart's share of a 718px page | the width a chart is redrawn at when the page is printed (a number of px) |
 
-This is a default, not a cap. Give the host element a `height` or `max-height` and the chart follows
+Neither is declared on the element, so — unlike the tokens above — a page can set them on **any ancestor**: a horizontal bar
+chart of many rows gets its height from the page that knows the rows.
+
+**On paper** a chart is redrawn at the width it will have on a portrait A4 or Letter page, in the light colours and without
+animation, and is drawn for the screen again afterwards; every widget prints with the light values of the tokens. Set
+`--u-widget-chart-print-width` for a landscape page. A page with a theme of its own (a theme sheet, its own token values)
+switches it to light in `beforeprint`: the charts follow before the page is taken.
+
+The height is a default, not a cap. Give the host element a `height` or `max-height` and the chart follows
 that instead — the token only decides how tall the chart is when the host is free to grow.
 
 ## Shadow
@@ -126,7 +135,7 @@ that instead — the token only decides how tall the chart is when the host is f
 
 ## Per-widget sizing (not in the shared sheet)
 
-These two have no declared default in `tokens.ts` — they're consumed with an inline fallback in
+These have no declared default in `tokens.ts` — they're consumed with an inline fallback in
 the element that uses them, so they only take effect on that specific tag:
 
 | Property | Default | Used by |

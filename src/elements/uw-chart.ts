@@ -5,6 +5,7 @@ import { toEChartsOption, chartLayoutKey, fadeAreas, type ChartSize } from '../r
 import { placeLineLabels, type LineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
+import { drawForPrint } from '../print.js';
 
 // Tree-shakeable ECharts imports
 import * as echarts from 'echarts/core';
@@ -83,6 +84,19 @@ export class UwChart extends LitElement {
           height: var(--u-widget-chart-height-narrow, 200px);
         }
       }
+
+      /* On paper the canvas is a picture of the size it was last drawn at: fitted into its place whole, in its proportions. */
+      @media print {
+        .chart-container > :first-child,
+        .chart-container canvas {
+          width: 100% !important;
+          height: 100% !important;
+        }
+
+        .chart-container canvas {
+          object-fit: contain;
+        }
+      }
     `,
   ];
 
@@ -100,6 +114,9 @@ export class UwChart extends LitElement {
   /** The theme tokens the current option was built with (see _themeKey) — a page theme change that moves them redraws. */
   private _themeKey = '';
   private _unwatchTheme: (() => void) | null = null;
+  private _unwatchPrint: (() => void) | null = null;
+  /** The size drawn for paper, while the page is being printed. */
+  private _printSize: ChartSize | undefined;
 
   connectedCallback() {
     super.connectedCallback();
@@ -108,6 +125,33 @@ export class UwChart extends LitElement {
     this._unwatchTheme = onPageThemeChange(() => {
       if (this._chart && this._themeKey !== this._readThemeKey()) this._updateChart();
     });
+    this._unwatchPrint = drawForPrint(this);
+  }
+
+  /** @internal */
+  beginPrint() {
+    const screen = this._canvasSize();
+    if (!this._chart || !screen?.width) return;
+    // The width on paper is not known here. The share of the page the chart has now, of a portrait A4 or Letter page, is close
+    // enough for the text to keep its size; the print style fits what is left.
+    const width = parseFloat(this._readCSSVar('--u-widget-chart-print-width'))
+      || screen.width * Math.min(1, PAPER_WIDTH / document.documentElement.clientWidth);
+    this._printSize = { width: Math.round(width), height: screen.height };
+    this._drawAt(this._printSize);
+  }
+
+  /** @internal */
+  endPrint() {
+    if (!this._printSize) return;
+    this._printSize = undefined;
+    this._drawAt({ width: 'auto', height: 'auto' });
+  }
+
+  private _drawAt(size: { width: number | 'auto'; height: number | 'auto' }) {
+    this._chart?.resize({ ...size, animation: { duration: 0 } });
+    this._updateChart(false);
+    // ECharts paints on the next frame; the page is printed before it.
+    this._chart?.getZr().flush();
   }
 
   render() {
@@ -184,13 +228,14 @@ export class UwChart extends LitElement {
     );
   }
 
-  private _updateChart() {
+  private _updateChart(animate = !this._printSize) {
     if (!this._chart || !this.spec) return;
 
     const size = this._canvasSize();
     this._layoutKey = chartLayoutKey(size);
     this._themeKey = this._readThemeKey();
-    const option = toEChartsOption(this.spec, size);
+    const option = toEChartsOption(this.spec, size, (text) => this._textWidth(text));
+    if (!animate) option.animation = false;
 
     // Inject theme colors from CSS custom properties,
     // but only if the spec didn't provide explicit colors
@@ -224,6 +269,14 @@ export class UwChart extends LitElement {
       this._applyLineLabels(option, places);
       this._chart.setOption(option, true);
     }
+  }
+
+  /** The width of the chart's own text (see _applyThemeStyle), as it will be drawn. */
+  private _textWidth(text: string): number | undefined {
+    const pen = document.createElement('canvas').getContext('2d');
+    if (!pen) return undefined;
+    pen.font = `${this._readFontPx('--u-widget-font-size-caption') || 12}px ${this._readCSSVar('--u-widget-font-family') || 'sans-serif'}`;
+    return pen.measureText(text).width;
   }
 
   private _readLineLabels(option: Record<string, unknown>): typeof this._lineLabels {
@@ -274,6 +327,7 @@ export class UwChart extends LitElement {
 
   private _canvasSize(): ChartSize | undefined {
     if (!this._container) return undefined;
+    if (this._printSize) return this._printSize;
     return { width: this._container.clientWidth, height: this._container.clientHeight };
   }
 
@@ -389,6 +443,8 @@ export class UwChart extends LitElement {
     super.disconnectedCallback();
     this._unwatchTheme?.();
     this._unwatchTheme = null;
+    this._unwatchPrint?.();
+    this._unwatchPrint = null;
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
     this._chart?.dispose();
@@ -406,6 +462,9 @@ declare global {
     'uw-chart': UwChart;
   }
 }
+
+/** A portrait A4 or Letter page inside its margins, in CSS pixels. */
+const PAPER_WIDTH = 718;
 
 /** How far ECharts sets a mark line's label from its end. */
 const LINE_LABEL_DISTANCE = 5;
