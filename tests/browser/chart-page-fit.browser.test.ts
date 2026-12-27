@@ -74,7 +74,11 @@ describe('a phone-wide chart', () => {
     const [words] = texts(chart, new RegExp(label));
     expect(words.right).toBeLessThanOrEqual(328);
     expect(words.right).toBeGreaterThan(328 - 30);
-    expect(chart.convertToPixel({ xAxisIndex: 0 }, 4) - chart.convertToPixel({ xAxisIndex: 0 }, 0)).toBeGreaterThan(100);
+    // The plot has the rest: it ends where the words begin, whatever their width in this system's font.
+    const [first, last] = [0, 4].map((at) => chart.convertToPixel({ xAxisIndex: 0 }, at));
+    const plotEnd = last + (last - first) / 8;
+    expect(words.left - plotEnd).toBeGreaterThanOrEqual(0);
+    expect(words.left - plotEnd).toBeLessThan(16);
   });
 });
 
