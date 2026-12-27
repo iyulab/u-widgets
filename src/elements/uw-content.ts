@@ -125,6 +125,18 @@ export class UwContent extends LitElement {
       text-align: start;
     }
 
+    .markdown [data-align="left"] {
+      text-align: left; /* physical-ok: the author wrote :--- for the left side */
+    }
+
+    .markdown [data-align="center"] {
+      text-align: center;
+    }
+
+    .markdown [data-align="right"] {
+      text-align: right; /* physical-ok: the author wrote ---: for the right side */
+    }
+
     .markdown hr {
       border: none;
       border-top: 1px solid var(--u-widget-border, #e2e8f0);
@@ -325,17 +337,18 @@ export class UwContent extends LitElement {
         const aligns = parseCells(sepLine).map(s => {
           if (s.startsWith(':') && s.endsWith(':')) return 'center';
           if (s.endsWith(':')) return 'right';
-          return 'left';
+          return s.startsWith(':') ? 'left' : null; // no colon: the reading direction decides
         });
+        const alignAttr = (i: number) => aligns[i] ? ` data-align="${aligns[i]}"` : '';
         const rows = bodyBlock.trim().split('\n').map(parseCells);
 
-        // html-sink: style attr — the alignment is one of three fixed literals; header and cell text was escaped above
+        // html-sink: attr — the alignment is one of three fixed literals (a `style` attribute here is refused by a strict CSP); header and cell text was escaped above
         const ths = headers.map((h, i) =>
-          `<th scope="col" style="text-align:${aligns[i] ?? 'left'}">${h}</th>`).join('');
-        // html-sink: style attr — same fixed alignment literals as the header cells
+          `<th scope="col"${alignAttr(i)}>${h}</th>`).join('');
+        // html-sink: attr — same fixed alignment literals as the header cells
         const trs = rows.map(row =>
           '<tr>' + row.map((c, i) =>
-            `<td style="text-align:${aligns[i] ?? 'left'}">${c}</td>`).join('') + '</tr>').join('');
+            `<td${alignAttr(i)}>${c}</td>`).join('') + '</tr>').join('');
 
         return `<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
       },

@@ -88,7 +88,7 @@ describe('uw-bar-list', () => {
     expect(labels(await bars(data, { sort: 'desc', maxItems: 2 }))).toEqual(['A', 'B']);
     // The bars still share the scale of every row, not of the ones shown.
     const lowest = await bars(data, { sort: 'asc', maxItems: 2 });
-    expect([...lowest.querySelectorAll('.fill')].map(f => f.getAttribute('style'))).toEqual(['width:11.1%', 'width:55.6%']); // 1 and 5 of 9, not of 5
+    expect([...lowest.querySelectorAll('.fill')].map(f => (f as HTMLElement).style.width)).toEqual(['11.1%', '55.6%']); // 1 and 5 of 9, not of 5
   });
 
   it('is drawn by <u-widget>', async () => {

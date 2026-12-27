@@ -98,13 +98,13 @@ export const themeStyles = css`
 
     /* ── Chart palette (light) ── */
     --u-widget-chart-color-1: #4f46e5;
-    --u-widget-chart-color-2: #0ea5e9;
-    --u-widget-chart-color-3: #10b981;
-    --u-widget-chart-color-4: #f59e0b;
-    --u-widget-chart-color-5: #ef4444;
+    --u-widget-chart-color-2: #069ce4;
+    --u-widget-chart-color-3: #06a878;
+    --u-widget-chart-color-4: #cc8400;
+    --u-widget-chart-color-5: #dc2626;
     --u-widget-chart-color-6: #8b5cf6;
     --u-widget-chart-color-7: #ec4899;
-    --u-widget-chart-color-8: #06b6d4;
+    --u-widget-chart-color-8: #0a94a8;
 
     /* ── Spacing ── */
     --u-widget-gap: 16px;

@@ -145,7 +145,7 @@ export class UwCompose extends LitElement {
 
     if (layout === 'grid') {
       const gridCols = this._gridColumns(columns);
-      return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${title ? html`<div class="compose-title" part="title">${title}</div>` : nothing}<div class="layout-grid" part="layout" style="grid-template-columns: ${gridCols}">${items}</div></div>`;
+      return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${title ? html`<div class="compose-title" part="title">${title}</div>` : nothing}<div class="layout-grid" part="layout" .style=${`grid-template-columns: ${gridCols}`}>${items}</div></div>`;
     }
 
     return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${title ? html`<div class="compose-title" part="title">${title}</div>` : nothing}<div class="layout-stack" part="layout">${items}</div></div>`;
@@ -182,14 +182,14 @@ export class UwCompose extends LitElement {
     if (child.collapsed) {
       const summary = child.title || 'Details';
       return html`
-        <details class="child-collapsed" part="child" style=${spanStyle || nothing}>
+        <details class="child-collapsed" part="child" .style=${spanStyle}>
           <summary part="collapsed-summary">${summary}</summary>
           <div class="collapsed-content">${widgetHtml}</div>
         </details>
       `;
     }
 
-    return html`<div class="child" style=${spanStyle || nothing} part="child" data-frame=${frame ?? nothing}>${widgetHtml}</div>`;
+    return html`<div class="child" .style=${spanStyle} part="child" data-frame=${frame ?? nothing}>${widgetHtml}</div>`;
   }
 }
 

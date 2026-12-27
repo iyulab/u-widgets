@@ -69,13 +69,13 @@
 
   /* ── 차트 팔레트 — 칸 대 칸, 순서 그대로 ── */
   --u-widget-chart-color-1:  var(--u-chart-color-1, #4f46e5);
-  --u-widget-chart-color-2:  var(--u-chart-color-2, #0ea5e9);
-  --u-widget-chart-color-3:  var(--u-chart-color-3, #10b981);
-  --u-widget-chart-color-4:  var(--u-chart-color-4, #f59e0b);
-  --u-widget-chart-color-5:  var(--u-chart-color-5, #ef4444);
+  --u-widget-chart-color-2:  var(--u-chart-color-2, #069ce4);
+  --u-widget-chart-color-3:  var(--u-chart-color-3, #06a878);
+  --u-widget-chart-color-4:  var(--u-chart-color-4, #cc8400);
+  --u-widget-chart-color-5:  var(--u-chart-color-5, #dc2626);
   --u-widget-chart-color-6:  var(--u-chart-color-6, #8b5cf6);
   --u-widget-chart-color-7:  var(--u-chart-color-7, #ec4899);
-  --u-widget-chart-color-8:  var(--u-chart-color-8, #06b6d4);
+  --u-widget-chart-color-8:  var(--u-chart-color-8, #0a94a8);
 
   /* ★on-color 는 «칠해진 면 위의 글자» 다 — 하우스도 같은 개념을 갖는다.
      positive·negative 는 하우스에서 각각 success·danger 계열이다. */

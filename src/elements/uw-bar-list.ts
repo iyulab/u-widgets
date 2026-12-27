@@ -155,7 +155,7 @@ export class UwBarList extends LitElement {
               </div>
               ${asGlyphs
                 ? html`<div class="glyphs" part="glyphs" aria-hidden="true">${glyph.repeat(on)}<span class="rest">${glyph.repeat(all - on)}</span></div>`
-                : html`<div class="bar" part="bar" ?data-segments=${segments} aria-hidden="true"><div class="fill" style="width:${((segments ? segmentFraction(fraction) : fraction) * 100).toFixed(1)}%"></div></div>`}
+                : html`<div class="bar" part="bar" ?data-segments=${segments} aria-hidden="true"><div class="fill" .style=${`width:${((segments ? segmentFraction(fraction) : fraction) * 100).toFixed(1)}%`}></div></div>`}
               ${r.note ? html`<div class="note" part="note">${r.note}</div>` : nothing}
             </li>`;
         })}
