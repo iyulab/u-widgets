@@ -53,7 +53,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('charts bundle is under 14.75 KB gzip', () => {
+  it('charts bundle is under 15 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-charts.js'));
     // includes format.ts for axis label formatting. Re-baselined from 7 KB when the host became a
     // flex column so a constrained host reaches the chart area (0.18.2) — that is real CSS, and it
@@ -89,7 +89,8 @@ describe('bundle size budget', () => {
     // Re-baselined from 14 KB for the labels beside their marks in the text colour: measured 14.004 KB with them.
     // Re-baselined from 14 KB for the x axis's name under the axis and the tooltip kept on the canvas: measured 14.02 KB with them.
     // Re-baselined from 14.25 KB for drawing a chart for paper and measuring the label beside a plot: measured 14.57 KB with them.
-    expect(size).toBeLessThan(14.75 * 1024);
+    // Re-baselined from 14.75 KB for both sets together, the text-coloured labels and the drawing for paper: measured 14.88 KB.
+    expect(size).toBeLessThan(15 * 1024);
   });
 
   it('tools bundle (with its names chunk) is under 22 KB gzip', () => {
