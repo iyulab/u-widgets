@@ -13,6 +13,7 @@
 ### Fixed
 
 - **A printed chart is whole, and reads on white.** It kept the width it had on the screen, so its right part fell off the paper, and a dark one printed pale text. It is redrawn for paper before the page is printed, and every widget prints with the light colours. `--u-widget-chart-print-width` sets the width for another page size.
+- **A vertical reference line's label is not written over the name of the y axis.** Near the left edge the two met above the plot; the name now stands over the label where they would. `options.echarts.yAxis.nameGap` still decides where it is given.
 - **Long numbers on a value x axis do not run into each other.** Ticks with no room are left out.
 - **A reference line's label beside the plot takes the width of its words.** Twice that was kept free, which on a phone left the plot a few pixels.
 - **The name of an x axis stands under the axis, centred.** It stood beside the axis's end and the plot gave up the name's whole width — on a phone the curve kept a third of the canvas, or a tenth. `options.echarts.xAxis.nameLocation` still decides where it is given.

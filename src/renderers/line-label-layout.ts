@@ -66,3 +66,14 @@ export function placeLineLabels(labels: LineLabel[], canvas: number): LineLabelP
   }
   return places;
 }
+
+/** The highest row on which a placed label stands under one of these names, each centred on its `x`; -1 when none does. */
+export function highestRowUnder(names: LineLabel[], labels: LineLabel[], places: LineLabelPlace[]): number {
+  return Math.max(-1, ...places.filter(({ align }, i) => {
+    const [from, to] = span(labels[i], align);
+    return names.some((name) => {
+      const [f, t] = span(name, 'center');
+      return from < t + GAP && f < to + GAP;
+    });
+  }).map(({ row }) => row));
+}

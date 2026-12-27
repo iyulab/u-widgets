@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
 import { toEChartsOption, chartLayoutKey, fadeAreas, type ChartSize } from '../renderers/echarts-adapter.js';
-import { placeLineLabels, type LineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
+import { highestRowUnder, placeLineLabels, type LineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
 import { drawForPrint } from '../print.js';
@@ -111,6 +111,8 @@ export class UwChart extends LitElement {
   /** The labels over the vertical reference lines, and how they were last laid out — a resize that parts or joins them redraws. */
   private _lineLabels: { item: Record<string, unknown>; text: string; font: string }[] = [];
   private _lineLabelKey = '';
+  /** The names standing above the plot at a y axis's end, where a reference line's label may meet them. */
+  private _axisNames: AxisName[] = [];
   /** The theme tokens the current option was built with (see _themeKey) — a page theme change that moves them redraws. */
   private _themeKey = '';
   private _unwatchTheme: (() => void) | null = null;
@@ -167,7 +169,7 @@ export class UwChart extends LitElement {
     if (this._container && typeof ResizeObserver === 'function') {
       this._resizeObserver = new ResizeObserver(() => {
         this._chart?.resize();
-        if (chartLayoutKey(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey) this._updateChart();
+        if (chartLayoutKey(this._canvasSize()) !== this._layoutKey || this._layLineLabels().key !== this._lineLabelKey) this._updateChart();
       });
       this._resizeObserver.observe(this._container);
     }
@@ -287,10 +289,11 @@ export class UwChart extends LitElement {
 
     // Where two labels meet depends on the drawn plot, so they are laid out once it stands.
     this._lineLabels = this._readLineLabels(option);
-    const places = this._layLineLabels();
-    this._lineLabelKey = JSON.stringify(places);
-    if (places.some((p) => p.align !== 'center' || p.row > 0)) {
-      this._applyLineLabels(option, places);
+    this._axisNames = this._readAxisNames(option);
+    const { places, nameRow, key } = this._layLineLabels();
+    this._lineLabelKey = key;
+    if (nameRow >= 0 || places.some((p) => p.align !== 'center' || p.row > 0)) {
+      this._applyLineLabels(option, places, nameRow);
       this._chart.setOption(option, true);
     }
   }
@@ -320,19 +323,44 @@ export class UwChart extends LitElement {
     });
   }
 
-  private _layLineLabels(): LineLabelPlace[] {
-    if (!this._chart || this._lineLabels.length < 2) return [];
-    const pen = document.createElement('canvas').getContext('2d');
-    if (!pen) return [];
-    const labels: LineLabel[] = this._lineLabels.map(({ item, text, font }) => {
-      pen.font = font;
-      return { x: Number(this._chart!.convertToPixel({ xAxisIndex: 0 }, item.xAxis as number | string)), width: pen.measureText(text).width };
+  /** The y axis names drawn over the plot. A spec that sets the gap or turns the name has placed it itself. */
+  private _readAxisNames(option: Record<string, unknown>): AxisName[] {
+    const base = option.textStyle as { fontSize?: number; fontFamily?: string } | undefined;
+    return [option.yAxis].flat().flatMap((entry, index) => {
+      const axis = entry as Record<string, unknown> | undefined;
+      if (!axis?.name || axis.show === false || axis.inverse || axis.nameGap !== undefined || axis.nameRotate !== undefined) return [];
+      if (axis.nameLocation !== undefined && axis.nameLocation !== 'end') return [];
+      const style = axis.nameTextStyle as { fontSize?: number; fontFamily?: string } | undefined;
+      const font = `${style?.fontSize ?? base?.fontSize ?? 12}px ${style?.fontFamily ?? base?.fontFamily ?? 'sans-serif'}`;
+      return [{ index, text: String(axis.name), font, right: axis.position === undefined ? index % 2 === 1 : axis.position === 'right' }];
     });
-    if (labels.some((l) => !Number.isFinite(l.x))) return [];
-    return placeLineLabels(labels, this._chart.getWidth());
   }
 
-  private _applyLineLabels(option: Record<string, unknown>, places: LineLabelPlace[]) {
+  /**
+   * Where each label goes, and the highest row of labels that meets an axis name (-1: none does). `key` changes when a
+   * redraw would come out differently.
+   */
+  private _layLineLabels(): { places: LineLabelPlace[]; nameRow: number; key: string } {
+    const none = { places: [], nameRow: -1, key: '' };
+    if (!this._chart || this._lineLabels.length + this._axisNames.length < 2 || this._lineLabels.length === 0) return none;
+    const pen = document.createElement('canvas').getContext('2d');
+    if (!pen) return none;
+    const measure = (text: string, font: string) => {
+      pen.font = font;
+      return pen.measureText(text).width;
+    };
+    const labels: LineLabel[] = this._lineLabels.map(({ item, text, font }) => (
+      { x: Number(this._chart!.convertToPixel({ xAxisIndex: 0 }, item.xAxis as number | string)), width: measure(text, font) }
+    ));
+    if (labels.some((l) => !Number.isFinite(l.x))) return none;
+    const places = placeLineLabels(labels, this._chart.getWidth());
+    const plot = this._axisNames.length > 0 ? this.plotArea : null;
+    const names = plot ? this._axisNames.map(({ text, font, right }) => ({ x: plot.x + (right ? plot.width : 0), width: measure(text, font) })) : [];
+    const nameRow = highestRowUnder(names, labels, places);
+    return { places, nameRow, key: JSON.stringify([places, nameRow]) };
+  }
+
+  private _applyLineLabels(option: Record<string, unknown>, places: LineLabelPlace[], nameRow: number) {
     const rowHeight = (font: string) => Math.ceil(parseFloat(font) * 1.3);
     this._lineLabels.forEach(({ item, font }, i) => {
       const { align, row } = places[i];
@@ -342,11 +370,16 @@ export class UwChart extends LitElement {
         ...(row > 0 && { distance: LINE_LABEL_DISTANCE + row * rowHeight(font) }),
       };
     });
-    const rows = Math.max(...places.map((p) => p.row));
-    const grid = option.grid as { top?: unknown } | undefined;
-    if (rows > 0 && typeof grid?.top === 'number') {
-      option.grid = { ...grid, top: grid.top + rows * Math.max(...this._lineLabels.map((l) => rowHeight(l.font))) };
+    const height = Math.max(...this._lineLabels.map((l) => rowHeight(l.font)));
+    if (nameRow >= 0) {
+      const lifted = new Set(this._axisNames.map((n) => n.index));
+      const lift = (axis: unknown, index: number) => (lifted.has(index) ? { ...(axis as object), nameGap: LINE_LABEL_DISTANCE + (nameRow + 1) * height } : axis);
+      option.yAxis = Array.isArray(option.yAxis) ? option.yAxis.map(lift) : lift(option.yAxis, 0);
     }
+    // The plot keeps clear of an axis name by itself, so the rows under a lifted one have their room already.
+    const rows = Math.max(...places.map((p) => p.row)) - Math.max(nameRow, 0);
+    const grid = option.grid as { top?: unknown } | undefined;
+    if (rows > 0 && typeof grid?.top === 'number') option.grid = { ...grid, top: grid.top + rows * height };
   }
 
   private _canvasSize(): ChartSize | undefined {
@@ -496,6 +529,14 @@ declare global {
   interface HTMLElementTagNameMap {
     'uw-chart': UwChart;
   }
+}
+
+/** A y axis's name over the plot: its place in the option, its words, and the side of the plot it is centred on. */
+interface AxisName {
+  index: number;
+  text: string;
+  font: string;
+  right: boolean;
 }
 
 /** The places of a label beside its mark. */

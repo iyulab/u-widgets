@@ -13,7 +13,7 @@ afterEach(() => { document.body.replaceChildren(); });
 
 const frames = async (ms = 60) => { await new Promise((r) => setTimeout(r, ms)); };
 
-async function mount(width: number, referenceLines: object[]): Promise<{ widget: HTMLElement; chart: Chart; root: ShadowRoot }> {
+async function mount(width: number, referenceLines: object[], echarts?: object): Promise<{ widget: HTMLElement; chart: Chart; root: ShadowRoot }> {
   const widget = document.createElement('u-widget') as HTMLElement & { spec: unknown; locale: string; updateComplete: Promise<unknown> };
   widget.style.cssText = `display:block;width:${width}px;height:360px`;
   widget.locale = 'de';
@@ -21,7 +21,7 @@ async function mount(width: number, referenceLines: object[]): Promise<{ widget:
     widget: 'chart.line',
     data: Array.from({ length: 51 }, (_, x) => ({ x: x * 30, y: 100 - x * 3.5 })),
     mapping: { x: 'x', y: 'y' },
-    options: { xAxisType: 'value', animate: false, referenceLines },
+    options: { xAxisType: 'value', animate: false, referenceLines, ...(echarts ? { echarts } : {}) },
   };
   document.body.appendChild(widget);
   await widget.updateComplete;
@@ -78,5 +78,54 @@ describe('the tooltip over a numeric x axis', () => {
     expect(words).toContain('1.050');
     expect(words).not.toContain('1,050');
     expect(words).toContain('-22,5');
+  });
+});
+
+describe('a reference line near the left edge', () => {
+  const drawn = (chart: Chart) => chart.getZr().storage.getDisplayList(true).filter((s) => s.type === 'tspan').map((s) => s.style.text);
+
+  for (const [name, label] of [['Prozessgröße', 'Maximum'], ['Spannung (MPa)', 'Übergang (Cc)'], ['%', 'Optimaler Lastanteil']]) {
+    it(`keeps its label «${label}» off the y axis name «${name}» above the plot`, async () => {
+      const { chart } = await mount(328, [{ axis: 'x', value: 90, label }], { yAxis: { name } });
+      const boxes = [box(chart, label), box(chart, name)];
+      expect(overlap(boxes[0], boxes[1]), JSON.stringify([boxes, drawn(chart)])).toBe(false);
+      expect(Math.min(...boxes.map((b) => b.y))).toBeGreaterThanOrEqual(0);
+      expect(boxes[0].x).toBeGreaterThanOrEqual(0);
+    });
+  }
+
+  it('leaves an axis name where it was when no label meets it', async () => {
+    const top = async (lines: object[]) => {
+      const { chart } = await mount(600, lines, { yAxis: { name: 'Spannung' } });
+      const [name, tick] = [box(chart, 'Spannung'), box(chart, '120')];
+      return tick.y - name.y;
+    };
+    expect(await top([{ axis: 'x', value: 900, label: 'Maximum' }])).toBeCloseTo(await top([{ axis: 'x', value: 900 }]), 0);
+  });
+
+  it('lifts the name over stacked labels, and lets it down when the chart grows', async () => {
+    const lines = [60, 90, 120].map((value, i) => ({ axis: 'x', value, label: ['Aktueller Zinssatz', 'Zielzinssatz', 'Maximum'][i] }));
+    const { widget, chart } = await mount(328, lines, { yAxis: { name: 'Prozessgröße' } });
+    const all = () => ['Prozessgröße', ...lines.map((l) => l.label)].map((t) => box(chart, t));
+    const apart = (boxes: Rect[]) => boxes.every((a, i) => boxes.every((b, j) => i >= j || !overlap(a, b)));
+    const narrow = all();
+    expect(apart(narrow), JSON.stringify(narrow)).toBe(true);
+    expect(Math.min(...narrow.map((b) => b.y))).toBeGreaterThanOrEqual(0);
+    const gap = box(chart, '120').y - narrow[0].y;
+    widget.style.width = '4000px';
+    await frames(300);
+    expect(apart(all())).toBe(true);
+    expect(box(chart, '120').y - all()[0].y).toBeLessThan(gap);
+  });
+
+  it('keeps off the name of an axis on the right', async () => {
+    const { chart } = await mount(328, [{ axis: 'x', value: 1440, label: 'Maximum' }], { yAxis: { name: 'Prozessgröße', position: 'right' } });
+    expect(overlap(box(chart, 'Maximum'), box(chart, 'Prozessgröße'))).toBe(false);
+  });
+
+  it('keeps the gap a spec gives', async () => {
+    const { chart } = await mount(328, [{ axis: 'x', value: 90, label: 'Maximum' }], { yAxis: { name: 'Prozessgröße', nameGap: 40 } });
+    expect(box(chart, '120').y - box(chart, 'Prozessgröße').y).toBeGreaterThan(40);
+    expect(box(chart, '120').y - box(chart, 'Prozessgröße').y).toBeLessThan(56);
   });
 });
