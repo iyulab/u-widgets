@@ -77,8 +77,8 @@ describe('themeStyles', () => {
       // body tier reuses the existing --u-widget-font-size token (0.875rem) — no new token for it.
     });
 
-    it('defines chart height token', () => {
-      expect(cssText).toContain('--u-widget-chart-height:');
+    it('declares no chart height — a page sets it on any ancestor', () => {
+      expect(cssText).not.toContain('--u-widget-chart-height:');
     });
 
     it('defines shadow tokens', () => {

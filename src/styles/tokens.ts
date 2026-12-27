@@ -21,7 +21,8 @@ import { css } from 'lit';
  * - Title: title-bg and title-ink (the fill and the ink of the title above a widget — transparent and the text colour when unset),
  *   title-pad, title-radius, title-display and title-width (`inline-block` and `max-content` make it a tab rather than a strip) — none is declared here, so a host
  *   that sets nothing gets the plain title it always had
- * - Chart: chart-height, chart-color-1..10
+ * - Chart: chart-color-1..10. chart-height (300px when unset), chart-height-narrow and chart-print-width are read with a fallback and
+ *   not declared here, so a page can set them on any ancestor
  * - Motion: duration-fast/slow — every transition reads these; they drop to 0ms under
  *   `prefers-reduced-motion: reduce`
  *
@@ -30,6 +31,7 @@ import { css } from 'lit';
  * 1. Auto mode: `:host` declares `color-scheme: light dark` — inherits from parent
  *    or falls back to `prefers-color-scheme` media query.
  * 2. Manual override: `theme="dark"` or `theme="light"` forces `color-scheme`.
+ * 3. Print: the light values, whatever the screen shows.
  *
  * Note: `light-dark()` CSS function is NOT used for color tokens because
  * `getComputedStyle().getPropertyValue()` returns the raw function string
@@ -121,9 +123,6 @@ export const themeStyles = css`
     --u-widget-font-size-caption: 0.75rem;
     --u-widget-font-size-overline: 0.6875rem;
 
-    /* ── Chart ── */
-    --u-widget-chart-height: 300px;
-
     /* ── Motion — transition durations; zero under prefers-reduced-motion (below) ── */
     --u-widget-duration-fast: 150ms;
     --u-widget-duration-slow: 300ms;
@@ -134,8 +133,8 @@ export const themeStyles = css`
       0 1px 2px rgba(0,0,0,0.06);
   }
 
-  /* ── Dark mode (auto via prefers-color-scheme) ── */
-  @media (prefers-color-scheme: dark) {
+  /* ── Dark mode (auto via prefers-color-scheme) — on a screen only: paper is white, and its fills are not printed ── */
+  @media screen and (prefers-color-scheme: dark) {
     :host(:not([theme="light"]):not([nested])) {
       --u-widget-bg: #1e1e2e;
       --u-widget-surface: #2a2a3e;
@@ -170,40 +169,42 @@ export const themeStyles = css`
   }
 
   /* ── Dark mode (manual via theme attribute) ── */
-  :host([theme="dark"]) {
-    color-scheme: dark;
-  }
+  @media screen {
+    :host([theme="dark"]) {
+      color-scheme: dark;
+    }
 
-  :host([theme="dark"]:not([nested])) {
-    --u-widget-bg: #1e1e2e;
-    --u-widget-surface: #2a2a3e;
-    --u-widget-text: #e2e8f0;
-    --u-widget-text-secondary: #94a3b8;
-    --u-widget-border: #374151;
-    --u-widget-primary: #818cf8;
-    --u-widget-positive: #4ade80;
-    --u-widget-negative: #f87171;
-    --u-widget-on-primary: #1e1e2e;
-    --u-widget-on-negative: #1e1e2e;
-    --u-widget-on-positive: #1e1e2e;
-    --u-widget-tone-info: #60a5fa;
-    --u-widget-tone-watch: #facc15;
-    --u-widget-tone-warn: #fbbf24;
-    --u-widget-tone-off: #a8a29e;
-    --u-widget-tone-idle: #94a3b8;
+    :host([theme="dark"]:not([nested])) {
+      --u-widget-bg: #1e1e2e;
+      --u-widget-surface: #2a2a3e;
+      --u-widget-text: #e2e8f0;
+      --u-widget-text-secondary: #94a3b8;
+      --u-widget-border: #374151;
+      --u-widget-primary: #818cf8;
+      --u-widget-positive: #4ade80;
+      --u-widget-negative: #f87171;
+      --u-widget-on-primary: #1e1e2e;
+      --u-widget-on-negative: #1e1e2e;
+      --u-widget-on-positive: #1e1e2e;
+      --u-widget-tone-info: #60a5fa;
+      --u-widget-tone-watch: #facc15;
+      --u-widget-tone-warn: #fbbf24;
+      --u-widget-tone-off: #a8a29e;
+      --u-widget-tone-idle: #94a3b8;
 
-    --u-widget-chart-color-1: #818cf8;
-    --u-widget-chart-color-2: #38bdf8;
-    --u-widget-chart-color-3: #34d399;
-    --u-widget-chart-color-4: #fbbf24;
-    --u-widget-chart-color-5: #f87171;
-    --u-widget-chart-color-6: #a78bfa;
-    --u-widget-chart-color-7: #f472b6;
-    --u-widget-chart-color-8: #22d3ee;
+      --u-widget-chart-color-1: #818cf8;
+      --u-widget-chart-color-2: #38bdf8;
+      --u-widget-chart-color-3: #34d399;
+      --u-widget-chart-color-4: #fbbf24;
+      --u-widget-chart-color-5: #f87171;
+      --u-widget-chart-color-6: #a78bfa;
+      --u-widget-chart-color-7: #f472b6;
+      --u-widget-chart-color-8: #22d3ee;
 
-    --u-widget-shadow:
-      0 1px 3px rgba(0,0,0,0.3),
-      0 1px 2px rgba(0,0,0,0.2);
+      --u-widget-shadow:
+        0 1px 3px rgba(0,0,0,0.3),
+        0 1px 2px rgba(0,0,0,0.2);
+    }
   }
 
   :host([theme="light"]) {
