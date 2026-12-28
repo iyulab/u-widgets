@@ -127,7 +127,7 @@ export const meterStyles = css`
     background: color-mix(in srgb, var(--u-widget-text-secondary, #5b6777) 20%, transparent);
     overflow: hidden;
   }
-  .meter-fill { height: 100%; background: var(--tone, var(--u-widget-primary, #4f46e5)); }
+  .meter-fill { height: 100%; background: var(--tone, var(--u-widget-primary, #4f46e5)); transition: width var(--u-widget-duration-slow, 300ms) ease; }
   /* The comparison mark — taller than the bar and in the text colour, so it reads against any tone (Few's bullet graph). */
   .meter-target {
     position: absolute;
@@ -140,7 +140,7 @@ export const meterStyles = css`
   .meter-ring { flex: none; width: 2.25em; height: 2.25em; transform: rotate(-90deg); }
   .meter-ring circle { fill: none; stroke-width: 4; }
   .meter-ring-track { stroke: color-mix(in srgb, var(--u-widget-text-secondary, #5b6777) 20%, transparent); }
-  .meter-ring-fill { stroke: var(--tone, var(--u-widget-primary, #4f46e5)); stroke-linecap: butt; }
+  .meter-ring-fill { stroke: var(--tone, var(--u-widget-primary, #4f46e5)); stroke-linecap: butt; transition: stroke-dasharray var(--u-widget-duration-slow, 300ms) ease; }
   .meter-text {
     flex: none;
     font-family: var(--u-widget-font-numeric);

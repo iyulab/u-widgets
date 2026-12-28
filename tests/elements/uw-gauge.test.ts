@@ -505,7 +505,7 @@ describe('uw-gauge — forms, band, marks and tone', () => {
 
   it('takes the scale from the data when the data gives it — in every form, as the progress bar does', async () => {
     const arc = async (options: Record<string, unknown>, data: Record<string, unknown>) =>
-      (await gauge(options, data)).querySelector('.gauge-fill')?.getAttribute('d');
+      (await gauge(options, data)).querySelector('.gauge-fill')?.getAttribute('stroke-dasharray');
     // A capacity the source gives is the arc's end, as if the options had said so.
     expect(await arc({}, { value: 630, max: 1260 })).toBe(await arc({ max: 1260 }, { value: 630 }));
     expect(await arc({}, { value: 630, max: 1260 })).not.toBe(await arc({}, { value: 630 }));

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **Bars, meters and gauges go to a new value in a short transition** (`--u-widget-duration-slow`, 300ms) instead of jumping: a `bar-list`'s bars, a card's or a metric's meter and ring, a gauge's arc and its rising levels, as the progress bar already did. Nothing moves at the first draw, and nothing where the reader asked for less motion. The written figure changes at once. A row of a sorted `bar-list` moves from its own last length when it changes places.
+
 ## [0.58.0] - 2026-12-28
 
 ### Added

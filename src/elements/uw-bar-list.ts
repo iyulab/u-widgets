@@ -1,5 +1,6 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { localeStringsOf, formatTemplate } from '../core/locale.js';
 import { formatValue, withUnit } from '../core/format.js';
@@ -19,6 +20,20 @@ interface Row {
 
 /** More glyphs than this in a row is no longer a count one can read at a glance — the row is drawn as a bar. */
 const MAX_GLYPHS = 60;
+
+/**
+ * A row's key: its label, and which of the rows with that label it is. A row that changes its place in a sorted list keeps its own
+ * bar, so the bar moves from its own last length and not from that of the row that stood there.
+ */
+function rowKeys(rows: readonly Row[]): (row: Row) => string {
+  const seen = new Map<string, number>();
+  const keys = new Map(rows.map((row) => {
+    const nth = seen.get(row.label) ?? 0;
+    seen.set(row.label, nth + 1);
+    return [row, `${nth} ${row.label}`] as const;
+  }));
+  return (row) => keys.get(row)!;
+}
 
 function text(value: unknown): string | undefined {
   return value === undefined || value === null || value === '' ? undefined : String(value);
@@ -80,7 +95,7 @@ export class UwBarList extends LitElement {
       background: color-mix(in srgb, var(--u-widget-text-secondary, #5b6777) 18%, transparent);
       overflow: hidden;
     }
-    .fill { height: 100%; border-radius: inherit; background: var(--tone, var(--u-widget-primary, #4f46e5)); }
+    .fill { height: 100%; border-radius: inherit; background: var(--tone, var(--u-widget-primary, #4f46e5)); transition: width var(--u-widget-duration-slow, 300ms) ease; }
 
     .glyphs {
       line-height: 1.1;
@@ -173,7 +188,7 @@ export class UwBarList extends LitElement {
 
     return html`
       <ul class="rows" part="rows" role="list" aria-label=${this.spec?.title ?? nothing} ?data-compact=${options.compact === true} ?data-inline=${options.layout === 'inline'}>
-        ${shown.map(r => {
+        ${repeat(shown, rowKeys(shown), r => {
           const max = r.max ?? scale;
           const fraction = max > 0 ? Math.min(1, Math.max(0, r.value / max)) : 0;
           const on = Math.round(Math.max(0, r.value) / per);

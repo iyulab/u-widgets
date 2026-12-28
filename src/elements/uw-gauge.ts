@@ -188,7 +188,8 @@ export class UwGauge extends LitElement {
     }
     .gauge-tube { fill: var(--u-widget-border, #e2e8f0); }
     .gauge-vessel { fill: none; stroke: var(--u-widget-text-secondary, #5b6777); stroke-width: 2; }
-    .gauge-level { opacity: 0.9; }
+    .gauge-level { opacity: 0.9; transition: y var(--u-widget-duration-slow, 300ms) ease, height var(--u-widget-duration-slow, 300ms) ease; }
+    path.gauge-fill { transition: stroke-dasharray var(--u-widget-duration-slow, 300ms) ease; }
 
     /* ── progress bar ── */
     .progress-container {
@@ -345,7 +346,7 @@ export class UwGauge extends LitElement {
     const angle = (f: number) => startAngle + totalAngle * f;
 
     const trackPath = describeArc(cx, cy, r, startAngle, startAngle + totalAngle);
-    const fillPath = pct !== null && pct > 0 ? describeArc(cx, cy, r, startAngle, angle(pct)) : null;
+    const filled = pct !== null && pct > 0;
 
     const lines: { kind: 'value' | 'unit' | 'subtitle'; text: string; height: number }[] = [
       { kind: 'value', text: shown, height: VALUE_LINE },
@@ -392,7 +393,7 @@ export class UwGauge extends LitElement {
     return html`
         <svg class="gauge-svg" width=${box.w} height=${box.h} viewBox="${box.x} ${box.y} ${box.w} ${box.h}" role="presentation" aria-hidden="true">
           ${segments ? steps : svg`<path class="gauge-track" d="${trackPath}" fill="none" stroke-width="12" stroke-linecap="round"></path>
-          <path class="gauge-fill" d="${fillPath ?? 'M0 0'}" fill="none" stroke="${fillPath ? color : 'none'}" stroke-width="12" stroke-linecap="round"></path>`}
+          <path class="gauge-fill" d="${trackPath}" pathLength="100" stroke-dasharray="${((pct ?? 0) * 100).toFixed(2)} 200" fill="none" stroke="${filled ? color : 'none'}" stroke-width="12" stroke-linecap="round"></path>`}
           ${bandPath ? svg`<path class="gauge-band" part="band" d=${bandPath} fill="none" stroke-width="4" stroke-linecap="round"></path>` : nothing}
           ${ticks}
           ${texts}
