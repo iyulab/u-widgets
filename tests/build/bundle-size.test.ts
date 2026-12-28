@@ -53,7 +53,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('charts bundle is under 17 KB gzip', () => {
+  it('charts bundle is under 19 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-charts.js'));
     // includes format.ts for axis label formatting. Re-baselined from 7 KB when the host became a
     // flex column so a constrained host reaches the chart area (0.18.2) — that is real CSS, and it
@@ -94,10 +94,12 @@ describe('bundle size budget', () => {
     // last values' places and their layout, the check that a value fits its segment, a time axis's ticks in the locale.
     // Re-baselined from 16.25 KB for the y axis's name kept off a reference line's label: measured 16.77 KB with it — the name's
     // place read from the option and the drawn plot, and the gap that lifts it over the labels.
-    expect(size).toBeLessThan(17 * 1024);
+    // Re-baselined from 17 KB for a chart's data as a table and its colours by name: measured 18.77 KB with them (16.77 KB
+    // before) — the columns read per chart type, the table's markup and style, and the colour found for each name.
+    expect(size).toBeLessThan(19 * 1024);
   });
 
-  it('tools bundle (with its names chunk) is under 22 KB gzip', () => {
+  it('tools bundle (with its names chunk) is under 23.5 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-tools.js')) + gzipSize(resolve(DIST, toolLabelsChunk()));
     // includes EXAMPLES, WIDGET_OPTIONS, WIDGET_DATA_FIELDS, WIDGET_INFERENCE, OPTION_TYPES.
     // Re-baselined from 13 KB for chart.gantt's catalog entry, template and two examples (0.20.0,
@@ -125,7 +127,9 @@ describe('bundle size budget', () => {
     // and Korean: 22.06 KB measured.
     // Re-baselined from 22.5 KB for `interactive` and `chosen` on the input widgets (form · confirm · actions) — an
     // answered input drawn again — their descriptions and names in English and Korean: 22.54 KB measured.
-    expect(size).toBeLessThan(23 * 1024);
+    // Re-baselined from 23 KB for `table`, `colors` by name and the bar list's `layout` — descriptions, names, an example: 23.2 KB
+    // measured.
+    expect(size).toBeLessThan(23.5 * 1024);
   });
 
   it('math bundle is under 2 KB gzip', () => {
@@ -154,7 +158,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('shared chunks total is under 12.5 KB gzip', () => {
+  it('shared chunks total is under 13.75 KB gzip', () => {
     const { readdirSync } = require('fs');
     const files = readdirSync(DIST) as string[];
     // The editor names chunk is loaded only by `./tools` and its locales — counted in the tools budget.
@@ -190,6 +194,8 @@ describe('bundle size budget', () => {
     // 12.18 KB measured. The engine for every other code is still not here.
     // Re-baselined from 12.3 KB for `withUnit`, the one place a unit is put after a value: 12.27 KB measured locally, 12.31 KB
     // in CI — no lock file is committed, so CI may build with a newer bundler and land a little apart. Leave room for that.
-    expect(totalGzip).toBeLessThan(12.5 * 1024);
+    // Re-baselined from 12.5 KB for the tone vocabulary, which the charts now read too (a colour named by its tone), and the
+    // words of a chart's table: 13.5 KB measured. The tones moved here from the core entry; they were not added.
+    expect(totalGzip).toBeLessThan(13.75 * 1024);
   });
 });
