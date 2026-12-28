@@ -5,6 +5,7 @@ import { formatValue, localIsoString, parseDateText, plainCodeDigits, withUnit }
 import { normalizeMapping } from '../core/normalize.js';
 import { isDateLikeString } from '../core/utils.js';
 import { infer } from '../core/infer.js';
+import { isTone } from '../core/tone.js';
 
 interface ConditionalStyleRule {
   field: string;
@@ -495,12 +496,12 @@ function warnUnregisteredSeriesTypes(series: unknown): void {
   }
 }
 
-/** The colour `options.colors` gives a value by name (`{ "Late": "#dc2626" }`); a list of colours names none. */
+/** The colour `options.colors` gives a value by name (`{ "Late": "#dc2626" }`); a list of colours names none, nor does a tone no theme was read for. */
 function namedColor(options: Record<string, unknown>, value: unknown): string | undefined {
   const { colors } = options;
   if (!isPlainObject(colors) || value == null) return undefined;
   const color = Object.prototype.hasOwnProperty.call(colors, String(value)) ? colors[String(value)] : undefined;
-  return typeof color === 'string' && color !== '' ? color : undefined;
+  return typeof color === 'string' && color !== '' && !isTone(color) ? color : undefined;
 }
 
 function namedStyle(options: Record<string, unknown>, value: unknown): { itemStyle?: { color: string } } {
@@ -910,7 +911,8 @@ function buildPie(
     type: 'pie',
     radius,
     data: pieData,
-    label: { overflow: 'truncate', width: 80 },
+    // No width of its own: ECharts then gives a label beside the pie what is left of the canvas there, and shortens only what does not fit.
+    label: { overflow: 'truncate' },
   };
 
   if (options.showLabel === false) {

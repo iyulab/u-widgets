@@ -16,7 +16,8 @@ export const MAPPING_DOCS: Readonly<Record<string, string>> = {
   y: 'Y-axis value field(s)',
   label: 'Label field (pie/funnel/gantt)',
   value: 'Value field (pie/funnel/heatmap/histogram)',
-  color: 'Color grouping field (scatter/gantt)',
+  color: 'Color grouping field (scatter/gantt)',
+
   texture: 'Texture words per interval — hatch, dashed (gantt)',
   size: 'Size encoding field (scatter bubble)',
   opacity: 'Opacity encoding field (scatter bubble)',
@@ -127,7 +128,7 @@ export const OPTION_DOCS: Readonly<Record<string, string>> = {
   stack: 'Stack series (bar/line/area)',
   horizontal: 'Horizontal orientation (bar)',
   donut: 'Donut style (pie)',
-  colors: 'Colours of the chart: a list, taken in order, or a colour per value ({ "Late": "#dc2626" }) — a series, a slice or a bar by its name; values not named take the palette',
+  colors: 'Colours of the chart: a list, taken in order, or a colour or a tone per value ({ "Late": "#dc2626" }) — a series, a slice or a bar by its name; values not named take the palette',
   colorRange: 'Heatmap color gradient',
   echarts: 'Raw ECharts option, deep-merged onto the generated one — what the other options do not say',
   histogram: 'Histogram mode (bar)',

@@ -6,6 +6,7 @@ import { highestRowUnder, placeLineLabels, type LineLabel, type LineLabelPlace }
 import { placeEndLabels, type EndLabel, type EndLabelPlace } from '../renderers/end-label-layout.js';
 import { chartTable, type ChartTable } from '../renderers/chart-table.js';
 import { formatTemplate, localeStringsOf } from '../core/locale.js';
+import { isTone } from '../core/tone.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
 import { drawForPrint } from '../print.js';
@@ -241,6 +242,14 @@ export class UwChart extends LitElement {
     </div>`;
   }
 
+  /** The spec with the tones its `colors` names read from the theme — a canvas takes a colour, not a token. */
+  private _withToneColours(spec: UWidgetSpec): UWidgetSpec {
+    const colors = (spec.options as Record<string, unknown> | undefined)?.colors;
+    if (!colors || typeof colors !== 'object' || Array.isArray(colors)) return spec;
+    const read = Object.entries(colors).map(([name, colour]) => [name, isTone(colour) ? this._readCSSVar(`--u-widget-tone-${colour}`) : colour]);
+    return { ...spec, options: { ...spec.options, colors: Object.fromEntries(read) } };
+  }
+
   protected firstUpdated() {
     this._container = this.shadowRoot?.querySelector('.chart-container') as HTMLDivElement | null;
     this._initChart();
@@ -345,7 +354,7 @@ export class UwChart extends LitElement {
     const size = this._canvasSize();
     this._layoutKey = chartLayoutKey(size);
     this._themeKey = this._readThemeKey();
-    const option = toEChartsOption(this.spec, size, (text) => this._textWidth(text));
+    const option = toEChartsOption(this._withToneColours(this.spec), size, (text) => this._textWidth(text));
     if (!animate) option.animation = false;
 
     // Inject theme colors from CSS custom properties,
@@ -582,7 +591,8 @@ export class UwChart extends LitElement {
         : item;
     };
     for (const s of series) {
-      Object.assign(s, beside(s, s.type === 'radar'));
+      const place = (s.label as { position?: unknown } | undefined)?.position;
+      Object.assign(s, beside(s, s.type === 'radar' || (s.type === 'pie' && (place === undefined || place === 'outside' || place === 'outer'))));
       if (Array.isArray(s.data)) s.data = s.data.map((d) => beside(d));
       const mark = s.markPoint as { label?: Record<string, unknown> } | undefined;
       if (mark?.label) s.markPoint = { ...mark, label: { color: textColor, ...(label ? { fontSize: label } : {}), ...mark.label } };

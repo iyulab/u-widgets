@@ -13,6 +13,14 @@ describe('the table of a chart', () => {
     })).toEqual({ columns: ['day', 'Good', 'b'], rows: [['Mon', '1,200.0\u00a0kg', '—'], ['Tue', '3.0\u00a0kg', '4.0\u00a0kg']], more: 0 });
   });
 
+  it('heads a column with the name its axis is drawn with, turned with the chart; a scatter writes each axis in its format', () => {
+    const names = { echarts: { xAxis: { name: 'Hours' }, yAxis: { name: 'Machine' } } };
+    expect(table({ widget: 'chart.bar', data: [{ m: 1, v: 0.5 }], mapping: { x: 'm', y: 'v' }, options: { horizontal: true, xFormat: 'number:2', yFormat: 'number:1', ...names } }))
+      .toMatchObject({ columns: ['Machine', 'Hours'], rows: [['1.0', '0.50']] });
+    expect(table({ widget: 'chart.bar', data: [{ m: 'A', v: 1, w: 2 }], options: { series: [{ label: 'Good' }], ...names } })).toMatchObject({ columns: ['Hours', 'Good', 'w'] });
+    expect(table({ widget: 'chart.scatter', data: [{ a: 1, b: 2 }], options: { xFormat: 'number:1', yFormat: 'number:2', ...names } })).toMatchObject({ columns: ['Hours', 'Machine'], rows: [['1.0', '2.00']] });
+  });
+
   it('guesses the fields the drawing guesses', () => {
     expect(table({ widget: 'chart.pie', data: [{ state: 'Late', n: 4 }] })).toMatchObject({ columns: ['state', 'n'], rows: [['Late', '4']] });
     expect(table({ widget: 'chart.line', data: [{ day: 'Mon', a: 1, b: 2 }], mapping: { y: 'b' } })).toMatchObject({ columns: ['day', 'b'] });
