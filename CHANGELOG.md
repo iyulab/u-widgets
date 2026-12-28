@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.57.1] - 2026-12-28
+
 ### Fixed
 
 - **`chart.gantt` reads a timestamp of any precision.** A first `start` longer than 30 characters — seven fraction digits and an offset, `2026-12-28T10:09:23.5630036+09:00` — was not taken as a date, and the chart drew its rows with no bars. A table column of such times is now also read as one of times. When no interval of a chart can be drawn, the console says which values it read.
