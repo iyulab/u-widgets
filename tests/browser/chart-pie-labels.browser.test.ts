@@ -36,6 +36,10 @@ describe('the names beside a pie', () => {
     }
   });
 
+  it('short names are whole on a canvas of 420px', async () => {
+    expect((await labels(420)).map((l) => l.text)).toEqual(expect.arrayContaining(['Completed', 'In progress']));
+  });
+
   it('are whole where there is room', async () => {
     expect((await labels(760)).map((l) => l.text)).toEqual(expect.arrayContaining(['Completed', 'In progress', 'Waiting for a spare part']));
   });

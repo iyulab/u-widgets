@@ -22,6 +22,12 @@ describe('placeLineLabels', () => {
     expect(placeLineLabels([{ x: 150, width: 90 }, { x: 140, width: 20 }], 600)).toEqual([{ align: 'left', row: 0 }, { align: 'right', row: 0 }]);
   });
 
+  it('sets a lone label that would leave the canvas beside its line; one no side has room for stays centred', () => {
+    expect(placeLineLabels([{ x: 40, width: 90 }], 300)).toEqual([{ align: 'left', row: 0 }]);
+    expect(placeLineLabels([{ x: 280, width: 90 }], 300)).toEqual([{ align: 'right', row: 0 }]);
+    expect(placeLineLabels([{ x: 150, width: 400 }], 300)).toEqual([{ align: 'center', row: 0 }]);
+  });
+
   it('goes a row up where parting would leave the canvas or meet a third', () => {
     const edge = [{ x: 30, width: 50 }, { x: 40, width: 90 }];
     expect(placeLineLabels(edge, 600)[1].row).toBe(1);

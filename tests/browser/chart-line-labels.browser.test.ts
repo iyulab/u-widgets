@@ -52,6 +52,13 @@ describe('labels of vertical reference lines', () => {
     expect(Math.min(left.y, right.y)).toBeGreaterThanOrEqual(0);
   });
 
+  it.each([['left', 30], ['right', 1470]])('a lone one near the %s edge stays on the canvas', async (_, value) => {
+    const { chart } = await mount(328, [{ axis: 'x', value, label: 'Aktueller Zinssatz im Vergleich' }]);
+    const { x, width } = box(chart, 'Aktueller Zinssatz im Vergleich');
+    expect(x).toBeGreaterThanOrEqual(0);
+    expect(x + width).toBeLessThanOrEqual(328);
+  });
+
   it('stack inside the canvas when three meet, and part again when the chart grows', async () => {
     const lines = [...near, { axis: 'x', value: 330, label: 'Zielzinssatz' }];
     const { widget, chart } = await mount(320, lines);

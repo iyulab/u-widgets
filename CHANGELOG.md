@@ -16,6 +16,7 @@
 - **The bars of a compact `bar-list` can be compared.** Each row set its own columns, so the bar beside a longer value was shorter for the same share. Every bar now starts and ends at the same place, and the label column is no wider than its longest label.
 - **A chart's values can be read without seeing it.** A screen reader had only the chart's title. Beside each chart there is now a table of what it draws — a column per field, a row per row, in the chart's formats, up to 200 rows — that takes no room on the page. It is `::part(table)`.
 - **`description` is drawn under the title of every widget**, small and in the secondary text colour — what the figures cover: a period, a unit, a source. The spec has always taken it, and only `confirm` drew it. It is `::part(description)`, and a chart also carries it as its accessible description. A `header` keeps its own `subtitle`.
+- **A lone reference line's label stays on the canvas.** Near an edge its words ran past the canvas and were cut off; it now stands beside its line there.
 - **A vertical reference line's label is not written over the name of the y axis.** Near the left edge the two met above the plot; the name now stands over the label where they would. `options.echarts.yAxis.nameGap` still decides where it is given.
 
 ## [0.57.1] - 2026-12-28

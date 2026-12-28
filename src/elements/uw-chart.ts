@@ -487,7 +487,7 @@ export class UwChart extends LitElement {
    */
   private _layLineLabels(): { places: LineLabelPlace[]; nameRow: number; key: string } {
     const none = { places: [], nameRow: -1, key: '' };
-    if (!this._chart || this._lineLabels.length + this._axisNames.length < 2 || this._lineLabels.length === 0) return none;
+    if (!this._chart || this._lineLabels.length === 0) return none;
     const pen = document.createElement('canvas').getContext('2d');
     if (!pen) return none;
     const measure = (text: string, font: string) => {

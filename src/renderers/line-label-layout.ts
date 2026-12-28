@@ -21,16 +21,18 @@ function span({ x, width }: LineLabel, align: LineLabelPlace['align']): [number,
 
 /**
  * Lay the labels of vertical reference lines out together, so none is written over another. Each is centred on its
- * line where it has the room. Where two neighbours would overlap, the left one ends at its line and the right one
+ * line where it has the room, else set beside it, on the canvas. Where two neighbours would overlap, the left one ends at its line and the right one
  * starts at its own; where that does not free them either, a label goes a row up.
  *
  * @param labels - In any order; the result is in the same order.
  * @param canvas - The width the labels must stay within.
  */
 export function placeLineLabels(labels: LineLabel[], canvas: number): LineLabelPlace[] {
-  const places: LineLabelPlace[] = labels.map(() => ({ align: 'center', row: 0 }));
-  const order = labels.map((_, i) => i).sort((a, b) => labels[a].x - labels[b].x);
   const inside = ([from, to]: [number, number]) => from >= 0 && to <= canvas;
+  // Centred, or at the side of its line that keeps it on the canvas.
+  const own = (label: LineLabel): LineLabelPlace['align'] => (['center', 'left', 'right'] as const).find((align) => inside(span(label, align))) ?? 'center';
+  const places: LineLabelPlace[] = labels.map((label) => ({ align: own(label), row: 0 }));
+  const order = labels.map((_, i) => i).sort((a, b) => labels[a].x - labels[b].x);
   /** Whether label `i`, set this way, is clear of every label already standing on `row`. */
   const clear = (i: number, align: LineLabelPlace['align'], row: number, placed: number[]) => {
     const [from, to] = span(labels[i], align);
@@ -44,7 +46,7 @@ export function placeLineLabels(labels: LineLabel[], canvas: number): LineLabelP
   const placed: number[] = [];
   for (const i of order) {
     const previous = placed[placed.length - 1];
-    if (!clear(i, 'center', 0, placed)) {
+    if (!clear(i, places[i].align, 0, placed)) {
       const others = placed.slice(0, -1);
       const parted = places[previous].row === 0
         && inside(span(labels[previous], 'right')) && inside(span(labels[i], 'left'))

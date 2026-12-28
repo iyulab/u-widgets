@@ -912,11 +912,14 @@ function buildPie(
     radius,
     data: pieData,
     // No width of its own: ECharts then gives a label beside the pie what is left of the canvas there, and shortens only what does not fit.
-    label: { overflow: 'truncate' },
+    // Its line is short and its margin small, so on a narrow canvas the room goes to the words.
+    label: { overflow: 'truncate', bleedMargin: 2, distanceToLabelLine: 4 },
+    labelLine: { length: 8, length2: 6 },
   };
 
   if (options.showLabel === false) {
     seriesItem.label = { show: false };
+    delete seriesItem.labelLine;
   }
 
   const result: Record<string, unknown> = {
