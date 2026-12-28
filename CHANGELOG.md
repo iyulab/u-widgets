@@ -12,6 +12,9 @@
 
 ### Fixed
 
+- **A time axis names its months in the widget's locale.** The default ticks of `chart.gantt` and of a `time` axis in `options.echarts` had English month names on every page (`29 · Dec · 3`); a Korean one now reads `29 · 12월 · 3`. `xFormat` and a formatter in `options.echarts` still win.
+- **`showLabel` on a stacked bar writes a value only where its segment has the room.** A segment of zero wrote its `0` over its neighbour's edge, and a narrow one ran past its sides. The tooltip still has every value.
+- **The `lastValue` figures of lines that end close together are laid out apart.** They were written over each other; the upper ones now stand over the points and the lower ones under them, and they are laid out again when the chart is resized.
 - **A printed chart is whole, and reads on white.** It kept the width it had on the screen, so its right part fell off the paper, and a dark one printed pale text. It is redrawn for paper before the page is printed, and every widget prints with the light colours. `--u-widget-chart-print-width` sets the width for another page size.
 - **Long numbers on a value x axis do not run into each other.** Ticks with no room are left out.
 - **A reference line's label beside the plot takes the width of its words.** Twice that was kept free, which on a phone left the plot a few pixels.

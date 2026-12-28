@@ -3,6 +3,7 @@ import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
 import { toEChartsOption, chartLayoutKey, fadeAreas, type ChartSize } from '../renderers/echarts-adapter.js';
 import { placeLineLabels, type LineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
+import { placeEndLabels, type EndLabel, type EndLabelPlace } from '../renderers/end-label-layout.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
 import { drawForPrint } from '../print.js';
@@ -19,6 +20,7 @@ import {
   MarkPointComponent,
   VisualMapComponent,
 } from 'echarts/components';
+import { LabelLayout } from 'echarts/features';
 import { CanvasRenderer } from 'echarts/renderers';
 
 // The CDN script maps these imports onto the page's `echarts` global, a full build that has every chart and
@@ -41,6 +43,7 @@ echartsUse([
   MarkLineComponent,
   MarkPointComponent,
   VisualMapComponent,
+  LabelLayout,
   CanvasRenderer,
 ]);
 
@@ -111,6 +114,9 @@ export class UwChart extends LitElement {
   /** The labels over the vertical reference lines, and how they were last laid out — a resize that parts or joins them redraws. */
   private _lineLabels: { item: Record<string, unknown>; text: string; font: string }[] = [];
   private _lineLabelKey = '';
+  /** The figures at the lines' newest points, and how they were last laid out — as with the labels above. */
+  private _endLabels: { seriesIndex: number; coord: number[]; label: Record<string, unknown>; text: string; font: string; size: number }[] = [];
+  private _endLabelKey = '';
   /** The theme tokens the current option was built with (see _themeKey) — a page theme change that moves them redraws. */
   private _themeKey = '';
   private _unwatchTheme: (() => void) | null = null;
@@ -167,7 +173,8 @@ export class UwChart extends LitElement {
     if (this._container && typeof ResizeObserver === 'function') {
       this._resizeObserver = new ResizeObserver(() => {
         this._chart?.resize();
-        if (chartLayoutKey(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey) this._updateChart();
+        if (chartLayoutKey(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey
+          || JSON.stringify(this._layEndLabels()) !== this._endLabelKey) this._updateChart();
       });
       this._resizeObserver.observe(this._container);
     }
@@ -293,6 +300,46 @@ export class UwChart extends LitElement {
       this._applyLineLabels(option, places);
       this._chart.setOption(option, true);
     }
+
+    this._endLabels = this._readEndLabels(option);
+    const ends = this._layEndLabels();
+    this._endLabelKey = JSON.stringify(ends);
+    if (ends.length > 0) {
+      this._endLabels.forEach(({ label }, i) => Object.assign(label, ends[i]));
+      this._chart.setOption(option, true);
+    }
+  }
+
+  /** The figures `lastValue` writes at the lines' newest points (`markLastValues`). */
+  private _readEndLabels(option: Record<string, unknown>): typeof this._endLabels {
+    const base = option.textStyle as { fontSize?: number; fontFamily?: string } | undefined;
+    if ((this.spec?.options as Record<string, unknown> | undefined)?.lastValue !== true || !Array.isArray(option.series)) return [];
+    return (option.series as Record<string, unknown>[]).flatMap((s, seriesIndex) => {
+      const mark = s.markPoint as { data?: { coord?: unknown; value?: unknown }[]; label?: Record<string, unknown> } | undefined;
+      const [point, label] = [mark?.data?.[0], mark?.label];
+      // A place the spec chose for it stays.
+      if (!Array.isArray(point?.coord) || !label || label.position !== 'top' || label.show === false || typeof label.formatter !== 'function') return [];
+      const size = Number(label.fontSize ?? base?.fontSize ?? 12);
+      return [{
+        seriesIndex, label, coord: point.coord as number[], size,
+        text: String(label.formatter({ value: point.value })),
+        font: `${label.fontWeight ?? 'normal'} ${size}px ${label.fontFamily ?? base?.fontFamily ?? 'sans-serif'}`,
+      }];
+    });
+  }
+
+  private _layEndLabels(): EndLabelPlace[] {
+    if (!this._chart || this._endLabels.length < 2) return [];
+    const pen = document.createElement('canvas').getContext('2d');
+    const plot = this.plotArea;
+    if (!pen || !plot) return [];
+    const labels: EndLabel[] = this._endLabels.map(({ seriesIndex, coord, text, font }) => {
+      pen.font = font;
+      const [x, y] = this._chart!.convertToPixel({ seriesIndex }, coord) as unknown as number[];
+      return { x, y, width: pen.measureText(text).width };
+    });
+    if (labels.some((l) => !Number.isFinite(l.x) || !Number.isFinite(l.y))) return [];
+    return placeEndLabels(labels, Math.max(...this._endLabels.map((l) => l.size)) + 2, plot.y + plot.height);
   }
 
   /** The width of the chart's own text (see _applyThemeStyle), as it will be drawn. */
