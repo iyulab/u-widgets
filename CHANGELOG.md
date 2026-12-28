@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **`chart.gantt` reads a timestamp of any precision.** A first `start` longer than 30 characters — seven fraction digits and an offset, `2026-12-28T10:09:23.5630036+09:00` — was not taken as a date, and the chart drew its rows with no bars. A table column of such times is now also read as one of times. When no interval of a chart can be drawn, the console says which values it read.
+- **A reference line past the data is drawn on every axis that measures.** A due date before the first bar of a `chart.gantt`, or a limit beyond the points of a `chart.scatter` or of a numeric x axis, was left out; the axis now reaches it. A `min` or `max` in `options.echarts` still wins.
+- **`checkSpec` takes `options.compact` for any widget.** The frame has always read it — it closes the panel's padding — but the check called it unknown on a widget without a compact form of its own.
+
 ## [0.57.0] - 2026-12-28
 
 ### Added

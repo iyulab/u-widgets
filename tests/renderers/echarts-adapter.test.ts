@@ -422,6 +422,21 @@ describe('toEChartsOption', () => {
       expect((zero.yAxis as Obj).min).toBeUndefined();
     });
 
+    it('reaches a line on either axis of a scatter, and on a numeric x axis', () => {
+      const scatter = toEChartsOption(spec({
+        widget: 'chart.scatter', data: [{ a: 1, b: 10 }, { a: 5, b: 20 }], mapping: { x: 'a', y: 'b' },
+        options: { referenceLines: [{ axis: 'x', value: 8 }, { axis: 'y', value: 30 }] },
+      }));
+      expect((scatter.xAxis as Obj).max).toBeGreaterThan(8);
+      expect((scatter.yAxis as Obj).max).toBeGreaterThan(30);
+      const line = toEChartsOption(spec({
+        widget: 'chart.line', data: [{ a: 1, b: 10 }, { a: 5, b: 20 }], mapping: { x: 'a', y: 'b' },
+        options: { xAxisType: 'value', referenceLines: [{ axis: 'x', value: 8 }] },
+      }));
+      expect((line.xAxis as Obj).max).toBeGreaterThan(8);
+      expect((line.yAxis as Obj).max).toBeUndefined();
+    });
+
     it('follows the value axis of a horizontal chart, and leaves stacked series to the chart engine', () => {
       const horizontal = toEChartsOption(spec({ widget: 'chart.bar', data: demand, mapping: { x: 't', y: 'kw' }, options: { horizontal: true, referenceLines: [{ axis: 'x', value: 1500 }] } }));
       expect((horizontal.xAxis as Obj).max).toBe(1600);

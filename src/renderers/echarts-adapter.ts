@@ -174,6 +174,8 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
   }
 
   if (isCartesian) reachReferenceLines(result, options);
+  if (widget === 'chart.scatter') reachMeasuredAxes(result, ['xAxis', 'yAxis']);
+  else if (widget === 'chart.gantt' || (isCartesian && options.xAxisType === 'value')) reachMeasuredAxes(result, ['xAxis']);
 
   // Axis config placed at options top-level (instead of options.echarts) is dropped — warn.
   warnMisplacedAxisOptions(options);
@@ -527,8 +529,43 @@ function reachReferenceLines(result: Record<string, unknown>, options: Record<st
     }))
     .filter((v): v is number => typeof v === 'number');
   const axis = [result[key]].flat()[0] as Record<string, unknown> | undefined;
-  if (!data.length || !axis) return;
-  const hi = Math.max(...lines), lo = Math.min(...lines), max = Math.max(...data), min = Math.min(...data);
+  if (axis) reachAxis(axis, lines, data);
+}
+
+/** The same for the axes that measure besides a cartesian chart's value axis: a gantt's x, a line's over numbers, both of a scatter. */
+function reachMeasuredAxes(result: Record<string, unknown>, keys: readonly ('xAxis' | 'yAxis')[]): void {
+  const series = (result.series as Record<string, unknown>[] | undefined) ?? [];
+  const marks = series.flatMap((s) => ((s.markLine as { data?: Record<string, unknown>[] } | undefined)?.data ?? []));
+  const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  for (const key of keys) {
+    const dim = key === 'xAxis' ? 0 : 1;
+    const axis = [result[key]].flat()[0] as Record<string, unknown> | undefined;
+    if (axis?.type !== 'value' && axis?.type !== 'time') continue;
+    const data = series.flatMap((s) => {
+      // A custom series says which of its values lie on the axis (a gantt's start and end).
+      const dims = [((s.encode as Record<string, number | number[]> | undefined)?.[key[0]!] ?? dim)].flat();
+      return (Array.isArray(s.data) ? s.data : []).flatMap((p) => {
+        const v = (p as { value?: unknown } | null)?.value ?? p;
+        return Array.isArray(v) ? dims.map((d) => v[d]) : [];
+      });
+    }).filter(isNumber);
+    reachAxis(axis, marks.map((m) => m[key]).filter(isNumber), data);
+  }
+}
+
+/** Takes an axis out past the data to the `lines` that lie beyond it. */
+function reachAxis(axis: Record<string, unknown>, lines: readonly number[], data: readonly number[]): void {
+  if (!lines.length || !data.length) return;
+  const least = (values: readonly number[]) => values.reduce((a, b) => Math.min(a, b));
+  const most = (values: readonly number[]) => values.reduce((a, b) => Math.max(a, b));
+  const lo = least(lines), hi = most(lines), min = least(data), max = most(data);
+  if (axis.type === 'time') {
+    // An instant has no round number to end at; the line only stands clear of the plot's edge.
+    const room = (Math.max(hi, max) - Math.min(lo, min)) / 50;
+    if (hi > max) axis.max = hi + room;
+    if (lo < min) axis.min = lo - room;
+    return;
+  }
   if (hi > max) axis.max = roundAway(hi + (hi - Math.min(0, min)) / 50, 1);
   if (lo < min && (axis.scale || lo < 0)) axis.min = roundAway(lo - (Math.max(0, max) - lo) / 50, -1);
 }
@@ -824,7 +861,10 @@ function buildScatter(
   const refLines = options.referenceLines as ReferenceLineOption[] | undefined;
   if (Array.isArray(refLines) && refLines.length > 0) {
     const firstSeries = (result.series as Record<string, unknown>[])[0];
-    firstSeries.markLine = buildMarkLine(refLines);
+    // An x line past the points stands at the plot's right end with its label over it, where a y line's label goes otherwise.
+    const right = Math.max(...refLines.filter((rl) => rl.axis === 'x').map((rl) => Number(rl.value)));
+    const crowded = data.every((row) => Number(row[xField]) < right);
+    firstSeries.markLine = buildMarkLine(refLines, undefined, 'end', () => (crowded ? 'insideStartTop' : 'insideEndTop'));
   }
 
   return result;
@@ -1473,6 +1513,10 @@ function buildGantt(
     const texture = { hatch: words.includes('hatch'), dashed: words.includes('dashed') };
     bucket.items.push({ row: name, label, ...(texture.hatch || texture.dashed ? { texture } : {}), rawStart: row[startField], rawEnd: row[endField] });
   });
+
+  if (groups.size === 0) {
+    console.warn(`[@iyulab/u-widgets] chart.gantt: no interval is drawn — no row has a number or a date in both "${startField}" and "${endField}" (first row: ${JSON.stringify([records[0]![startField], records[0]![endField]])})`);
+  }
 
   const showLabel = options.showLabel !== false;
   const refLines = options.referenceLines as ReferenceLineOption[] | undefined;
