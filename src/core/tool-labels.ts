@@ -96,6 +96,7 @@ const EN: ToolLabels = {
     animate: 'Animation',
     showLabel: 'Value labels',
     lastValue: 'Last value',
+    viewAsTable: 'Table button',
     xFormat: 'X-axis format',
     yFormat: 'Y-axis format',
     valueAxisZero: 'Value axis from zero',

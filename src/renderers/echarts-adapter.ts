@@ -1697,7 +1697,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
  * day when every value is on one day, the date when every value is a midnight, both otherwise. The raw strings are
  * what a source sends; as labels they are unreadable. `undefined` when the values are not all such times.
  */
-function timeCategories(values: unknown[], options: Record<string, unknown>): string[] | undefined {
+export function timeCategories(values: unknown[], options: Record<string, unknown>): string[] | undefined {
   // Only a format that is read counts — an axis format written as the old object is not, so the labels stay readable.
   if (formatOption(options.xFormat) || formatOption(options.categoryAxisFormat) || options.horizontal || options.xAxisType) return undefined;
   if (values.length === 0 || !values.every((v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v))) return undefined;
@@ -1901,7 +1901,7 @@ export function fadeAreas(option: Record<string, unknown>, withAlpha: (color: st
  * An axis format option: a format string (`"number:1"`, `"currency:KRW"`, `"compact"`, `"time"` — `formatValue`'s
  * grammar). Anything else is no format; `validate` names an object written in the shape axes took before.
  */
-function formatOption(value: unknown): string | undefined {
+export function formatOption(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 

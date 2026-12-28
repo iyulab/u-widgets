@@ -53,7 +53,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('charts bundle is under 17.25 KB gzip', () => {
+  it('charts bundle is under 19 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-charts.js'));
     // includes format.ts for axis label formatting. Re-baselined from 7 KB when the host became a
     // flex column so a constrained host reaches the chart area (0.18.2) — that is real CSS, and it
@@ -94,7 +94,9 @@ describe('bundle size budget', () => {
     // last values' places and their layout, the check that a value fits its segment, a time axis's ticks in the locale.
     // Re-baselined from 16.25 KB for colours by value on every chart that names its marks, and a stacked bar's totals — their
     // series, the room on the axis, the legend that counts them again: 17.03 KB measured.
-    expect(size).toBeLessThan(17.25 * 1024);
+    // Re-baselined from 17.25 KB for the table of a chart's values — read from the spec for every chart type, its styles and the
+    // button that shows it: 18.66 KB measured.
+    expect(size).toBeLessThan(19 * 1024);
   });
 
   it('tools bundle (with its names chunk) is under 23.5 KB gzip', () => {

@@ -18,6 +18,9 @@ export const ko: UWidgetLocaleStrings = {
   nextPage: '다음 페이지',
   tablePagination: '표 페이지 이동',
   dataTable: '데이터 표',
+  count: '개수',
+  showTable: '표로 보기',
+  showChart: '차트로 보기',
   opensInNewTab: ', 새 탭에서 열림',
 
   // Validation messages — form
