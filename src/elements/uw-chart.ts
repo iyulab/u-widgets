@@ -624,7 +624,8 @@ export class UwChart extends LitElement {
         : item;
     };
     for (const s of series) {
-      Object.assign(s, beside(s, s.type === 'radar'));
+      const place = (s.label as { position?: unknown } | undefined)?.position;
+      Object.assign(s, beside(s, s.type === 'radar' || (s.type === 'pie' && (place === undefined || place === 'outside' || place === 'outer'))));
       if (Array.isArray(s.data)) s.data = s.data.map((d) => beside(d));
       const mark = s.markPoint as { label?: Record<string, unknown> } | undefined;
       if (mark?.label) s.markPoint = { ...mark, label: { color: textColor, ...(label ? { fontSize: label } : {}), ...mark.label } };

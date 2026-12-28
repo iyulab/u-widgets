@@ -10,6 +10,7 @@
 
 ### Fixed
 
+- **The names beside a pie stay on the canvas, and read on a dark page.** They took 80px whatever room there was, so near an edge a name was cut off and a long one shortened on a wide chart; a name now takes the room there is. On a dark page they were dark letters doubled by a white edge; they are in the text colour, without an outline.
 - **The bars of a compact `bar-list` can be compared.** Each row set its own columns, so the bar of a row with a longer value was shorter for the same share. The columns are now the list's: every bar starts and ends at the same place, and the label column is no wider than its longest label.
 - **A vertical reference line's label is not written over the name of the y axis.** Near the left edge the two met above the plot; the name now stands over the label where they would. `options.echarts.yAxis.nameGap` still decides where it is given.
 

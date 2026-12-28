@@ -924,7 +924,8 @@ function buildPie(
     type: 'pie',
     radius,
     data: pieData,
-    label: { overflow: 'truncate', width: 80 },
+    // No width of its own: ECharts then gives a label beside the pie what is left of the canvas there, and shortens only what does not fit.
+    label: { overflow: 'truncate' },
   };
 
   if (options.showLabel === false) {
