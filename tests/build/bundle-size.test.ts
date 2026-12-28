@@ -196,8 +196,10 @@ describe('bundle size budget', () => {
     // 12.18 KB measured. The engine for every other code is still not here.
     // Re-baselined from 12.3 KB for `withUnit`, the one place a unit is put after a value: 12.27 KB measured locally, 12.31 KB
     // in CI — no lock file is committed, so CI may build with a newer bundler and land a little apart. Leave room for that.
-    // Re-baselined from 12.5 KB for the short dates and the words of a chart's table (12.52 KB in CI), and the tone vocabulary,
-    // which the charts now read too: 13.67 KB measured. The tones moved here from the core entry; they were not added.
+    // Re-baselined from 12.5 KB for the short date words (`date:short`, `date:weekday`) and the three words of a chart's table in the
+    // locale module: 12.48 KB measured locally, 12.52 KB in CI.
+    // Re-baselined from 12.75 KB for the tone vocabulary, which the charts now read too: 13.67 KB measured. The tones moved here
+    // from the core entry; they were not added.
     expect(totalGzip).toBeLessThan(14 * 1024);
   });
 });
