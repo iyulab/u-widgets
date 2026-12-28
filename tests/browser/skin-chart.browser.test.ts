@@ -26,4 +26,22 @@ describe('a skin set on the widget', () => {
     expect(option.yAxis[0].axisLabel.color.toLowerCase()).toBe('#6b5a45');
     expect(w.shadowRoot!.querySelector('[part="card"]')?.getAttribute('data-frame')).toBe('plate');
   });
+
+  it('gives way to a colour the chart names itself', async () => {
+    const w = document.createElement('u-widget') as HTMLElement & { spec: unknown; updateComplete: Promise<unknown> };
+    w.style.cssText = 'display:block;width:400px;--u-widget-text:#2b2118;--u-widget-text-secondary:#6b5a45;--u-widget-border:#cccccc';
+    w.spec = {
+      widget: 'chart.bar', data: [{ name: 'a', value: 1 }, { name: 'b', value: 2 }],
+      options: { echarts: { xAxis: { axisLabel: { color: '#a9d3bb' } }, yAxis: { splitLine: { lineStyle: { color: '#112233' } } }, legend: { textStyle: { color: '#445566' } } } },
+    };
+    document.body.appendChild(w);
+    await w.updateComplete;
+    const find = () => w.shadowRoot!.querySelector('uw-chart') as unknown as { _chart?: { getOption(): Record<string, any> } } | null;
+    for (let i = 0; i < 50 && !find()?._chart; i++) await new Promise((r) => setTimeout(r, 40));
+    const option = find()!._chart!.getOption();
+    expect(option.xAxis[0].axisLabel.color).toBe('#a9d3bb');
+    expect(option.yAxis[0].axisLabel.color).toBe('#6b5a45');
+    expect(option.yAxis[0].splitLine.lineStyle.color).toBe('#112233');
+    expect(option.legend[0].textStyle.color).toBe('#445566');
+  });
 });

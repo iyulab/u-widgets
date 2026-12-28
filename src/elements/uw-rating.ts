@@ -221,7 +221,7 @@ export class UwRating extends LitElement {
             @click=${interactive ? () => this._select(pos) : undefined}>
         <span aria-hidden="true">${char}</span>
         ${state === 'half'
-          ? html`<span class="half-overlay" aria-hidden="true"><span style="color: inherit">${icons[2]}</span></span>`
+          ? html`<span class="half-overlay" aria-hidden="true"><span>${icons[2]}</span></span>`
           : nothing}
       </span>
     `;

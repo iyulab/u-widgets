@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { localeStringsOf } from '../core/locale.js';
-import { formatValue } from '../core/format.js';
+import { formatValue, withUnit } from '../core/format.js';
 import { normalizeEmphasis, normalizeTone, toneLabel, toneStyles, TONES, TONE_GLYPHS, type Emphasis, type Tone } from '../core/tone.js';
 import { themeStyles } from '../styles/tokens.js';
 
@@ -133,7 +133,7 @@ export class UwStatusGrid extends LitElement {
 
     return html`
       <ul class="grid" part="grid" data-cell=${shape} role="list" aria-label=${this.spec?.title ?? strings.status}
-        style=${columns ? `grid-template-columns: repeat(${columns}, minmax(0, 1fr))` : nothing}>
+        .style=${columns ? `grid-template-columns: repeat(${columns}, minmax(0, 1fr))` : ''}>
         ${cells.map(c => html`
           <li class="cell" part="cell" data-tone=${c.tone ?? nothing} data-emphasis=${c.emphasis ?? nothing} aria-label=${name(c) || nothing} title=${name(c) || nothing}>
             ${shape !== 'dot' && c.label ? html`<span class="cell-label" aria-hidden="true">${c.label}</span>` : nothing}
@@ -156,7 +156,7 @@ export class UwStatusGrid extends LitElement {
       .map(c => ({
         label: text(c.label),
         value: c.value == null || c.value === '' ? undefined
-          : `${typeof c.format === 'string' ? formatValue(c.value, c.format, locale) : String(c.value)}${text(c.unit) ? ` ${c.unit}` : ''}`,
+          : withUnit(typeof c.format === 'string' ? formatValue(c.value, c.format, locale) : String(c.value), text(c.unit), ' '),
         tone: normalizeTone(c.tone, 'uw-status-grid'),
         emphasis: normalizeEmphasis(c.emphasis, 'uw-status-grid'),
       }));

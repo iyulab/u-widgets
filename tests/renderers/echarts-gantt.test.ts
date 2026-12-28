@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { toEChartsOption } from '../../src/renderers/echarts-adapter.js';
 import type { UWidgetSpec } from '../../src/core/types.js';
 
@@ -280,6 +280,55 @@ describe('chart.gantt', () => {
     const series = result.series as ObjArray;
     expect((series[0].data as ObjArray).map((d) => d.rowIndex)).toEqual([0, 3]);
     expect((series[1].data as ObjArray).map((d) => d.rowIndex)).toEqual([2]);
+  });
+
+  it('draws intervals whose timestamps carry seven fraction digits and an offset', () => {
+    const result = gantt({
+      data: [{ r: 'A', s: '2026-12-28T10:09:23.5630036+09:00', e: '2026-12-28T11:00:00+09:00' }],
+      mapping: { y: 'r', start: 's', end: 'e' },
+    });
+    expect((result.xAxis as Obj).type).toBe('time');
+    const [, from, to] = ((result.series as ObjArray)[0].data as ObjArray)[0].value as number[];
+    expect(from).toBe(Date.parse('2026-12-28T01:09:23.563Z'));
+    expect(to).toBe(Date.parse('2026-12-28T02:00:00Z'));
+  });
+
+  it('says so when no interval can be drawn, and names what it read', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    gantt({ data: [{ r: 'A', s: 'soon', e: 'later' }], mapping: { y: 'r', start: 's', end: 'e' } });
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/no interval is drawn.*"soon","later"/));
+    warn.mockClear();
+    gantt({ data: SCHEDULE, mapping: { y: 'machine', start: 'start', end: 'end' } });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  describe('reference lines past the bars', () => {
+    const mapping = { y: 'r', start: 's', end: 'e' };
+    const at = (day: number) => new Date(2026, 11, day).getTime();
+    const axis = (value: string, echarts?: Obj) => gantt({
+      data: [{ r: 'A', s: '2026-12-10', e: '2026-12-20' }], mapping,
+      options: { referenceLines: [{ axis: 'x', value, label: 'Due' }], ...(echarts && { echarts }) },
+    }).xAxis as Obj;
+
+    it('takes a time axis out to a line before the first bar, or after the last', () => {
+      expect(axis('2026-12-05').min).toBeLessThan(at(5));
+      expect(axis('2026-12-05').min).toBeGreaterThan(at(4));
+      expect(axis('2026-12-05').max).toBeUndefined();
+      expect(axis('2026-12-25').max).toBeGreaterThan(at(25));
+      expect(axis('2026-12-25').min).toBeUndefined();
+    });
+
+    it('leaves the axis alone when the line is among the bars, and to a range the author gives', () => {
+      expect(axis('2026-12-15')).not.toHaveProperty('min');
+      expect(axis('2026-12-15')).not.toHaveProperty('max');
+      expect(axis('2026-12-05', { xAxis: { min: at(1) } }).min).toBe(at(1));
+    });
+
+    it('takes a value axis out to a round number past the line', () => {
+      const result = gantt({ data: SCHEDULE, mapping: { y: 'machine', start: 'start', end: 'end' }, options: { referenceLines: [{ axis: 'x', value: 12 }] } });
+      expect((result.xAxis as Obj).max).toBe(13);
+    });
   });
 
   it('returns an empty option when no row or interval fields can be found', () => {

@@ -1,12 +1,17 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
-import { toEChartsOption, chartLayoutKey, fitToVersion, type ChartSize } from '../renderers/echarts-adapter.js';
-import { applyChartTheme, STEP_COLORS, themeColors, type ChartTheme } from '../renderers/chart-theme.js';
-import { applyLineLabels, layLineLabels, readLineLabels, type DrawnLineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
+import { toEChartsOption, chartLayoutKey, fitToVersion, stackTotals, type ChartSize } from '../renderers/echarts-adapter.js';
+import { applyChartTheme, STEP_COLORS, themeColors, withToneColors, type ChartTheme } from '../renderers/chart-theme.js';
+import { applyLineLabels, layLineLabels, readAxisNames, readLineLabels, type AxisName, type DrawnLineLabel, type LineLabelLayout } from '../renderers/line-label-layout.js';
+import { applyEndLabels, layEndLabels, readEndLabels, type DrawnEndLabel, type EndLabelPlace } from '../renderers/end-label-layout.js';
+import { plotAreaOf } from '../renderers/drawn-chart.js';
+import { chartTable, type ChartTable } from '../renderers/chart-table.js';
 import { categoryBands, chartCategories, type ChartCategories } from '../renderers/chart-categories.js';
+import { formatTemplate, localeStringsOf } from '../core/locale.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
+import { drawForPrint } from '../print.js';
 
 // Tree-shakeable ECharts imports
 import * as echarts from 'echarts/core';
@@ -46,6 +51,7 @@ export class UwChart extends LitElement {
         display: flex;
         flex-direction: column;
         container: uw-chart / inline-size;
+        position: relative;
       }
 
       .chart-container {
@@ -93,11 +99,73 @@ export class UwChart extends LitElement {
           height: var(--u-widget-chart-height-narrow, 200px);
         }
       }
+
+      /* The chart's values as a table: always there for a screen reader — the canvas says nothing to it — and on the page in the
+         chart's place when the reader asks for it. */
+      .values:not([data-shown]) {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .toggle {
+        flex: none;
+        align-self: flex-end;
+        padding: 2px 6px;
+        border: 0;
+        border-radius: 4px;
+        background: none;
+        color: var(--u-widget-text-secondary, #5b6777);
+        font: inherit;
+        font-family: var(--u-widget-font-family);
+        font-size: var(--u-widget-font-size-caption, 0.75rem);
+        line-height: 18px;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        cursor: pointer;
+      }
+      .toggle:hover { color: var(--u-widget-text, #1a1a2e); }
+      .toggle:focus-visible { outline: 2px solid var(--u-widget-primary, #4f46e5); }
+      .chart-container[data-hidden] { visibility: hidden; }
+      .values[data-shown] {
+        position: absolute;
+        inset: 24px 0 0;
+        overflow: auto;
+        color: var(--u-widget-text, #1a1a2e);
+        font-family: var(--u-widget-font-family);
+        font-size: var(--u-widget-font-size-label, 0.8125rem);
+      }
+      .values[data-shown]:focus-visible { outline: 2px solid var(--u-widget-primary, #4f46e5); outline-offset: -2px; }
+      .values[data-shown] caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .values table { width: 100%; border-collapse: collapse; color: inherit; font-size: inherit; }
+      .values :is(th, td) { padding: 5px 8px; border-bottom: 1px solid var(--u-widget-border, #e2e8f0); text-align: start; font-weight: inherit; }
+      .values thead th { position: sticky; top: 0; background: var(--u-widget-bg, #fff); color: var(--u-widget-text-secondary, #5b6777); font-weight: 600; }
+      .values :is(th, td):not(:first-child) { text-align: end; font-variant-numeric: tabular-nums; }
+
+      /* On paper the canvas is a picture of the size it was last drawn at: fitted into its place whole, in its proportions. */
+      @media print {
+        .chart-container > :first-child,
+        .chart-container canvas {
+          width: 100% !important;
+          height: 100% !important;
+        }
+
+        .chart-container canvas {
+          object-fit: contain;
+        }
+      }
     `,
   ];
 
   @property({ type: Object })
   spec: UWidgetSpec | null = null;
+
+  /** The reader turned the chart into its table (`options.viewAsTable`). */
+  @state() private _asTable = false;
 
   private _chart: echarts.ECharts | null = null;
   private _container: HTMLDivElement | null = null;
@@ -107,9 +175,19 @@ export class UwChart extends LitElement {
   /** The labels over the vertical reference lines, and how they were last laid out — a resize that parts or joins them redraws. */
   private _lineLabels: DrawnLineLabel[] = [];
   private _lineLabelKey = '';
+  /** The names standing above the plot at a y axis's end, where a reference line's label may meet them. */
+  private _axisNames: AxisName[] = [];
+  /** The figures at the lines' newest points, and how they were last laid out — as with the labels above. */
+  private _endLabels: DrawnEndLabel[] = [];
+  private _endLabelKey = '';
   /** The theme tokens the current option was built with (see _themeKey) — a page theme change that moves them redraws. */
   private _themeKey = '';
+  /** The option last drawn. */
+  private _option: Record<string, unknown> | undefined;
   private _unwatchTheme: (() => void) | null = null;
+  private _unwatchPrint: (() => void) | null = null;
+  /** The size drawn for paper, while the page is being printed. */
+  private _printSize: ChartSize | undefined;
 
   /** The categories a reader can choose, and the pixels each one covers along its axis (`options.selectable`). */
   @state() private _categories: (ChartCategories & { bands: [from: number, size: number][] }) | null = null;
@@ -124,14 +202,59 @@ export class UwChart extends LitElement {
     this._unwatchTheme = onPageThemeChange(() => {
       if (this._chart && this._themeKey !== this._readThemeKey()) this._updateChart();
     });
+    this._unwatchPrint = drawForPrint(this);
+  }
+
+  /** @internal */
+  beginPrint() {
+    const screen = this._canvasSize();
+    if (!this._chart || !screen?.width) return;
+    // The width on paper is not known here. The share of the page the chart has now, of a portrait A4 or Letter page, is close
+    // enough for the text to keep its size; the print style fits what is left.
+    const width = parseFloat(this._readCSSVar('--u-widget-chart-print-width'))
+      || screen.width * Math.min(1, PAPER_WIDTH / document.documentElement.clientWidth);
+    this._printSize = { width: Math.round(width), height: screen.height };
+    this._drawAt(this._printSize);
+  }
+
+  /** @internal */
+  endPrint() {
+    if (!this._printSize) return;
+    this._printSize = undefined;
+    this._drawAt({ width: 'auto', height: 'auto' });
+  }
+
+  private _drawAt(size: { width: number | 'auto'; height: number | 'auto' }) {
+    this._chart?.resize({ ...size, animation: { duration: 0 } });
+    this._updateChart(false);
+    // ECharts paints on the next frame; the page is printed before it.
+    this._chart?.getZr().flush();
   }
 
   render() {
     if (!this.spec) return nothing;
     const label = this.spec.title ?? `${this.spec.widget} chart`;
-    return html`<div class="chart">
-      <div class="chart-container" part="chart" role="img" aria-label=${label}></div>
-      ${this._categories ? this._renderCategories(this._categories, label) : nothing}
+    const strings = localeStringsOf(this.spec);
+    const table = chartTable(this.spec, strings);
+    const offered = table !== null && (this.spec.options as Record<string, unknown> | undefined)?.viewAsTable === true;
+    const asTable = offered && this._asTable;
+    return html`${offered ? html`<button class="toggle" part="table-toggle" type="button" @click=${() => { this._asTable = !asTable; }}>${asTable ? strings.showChart : strings.showTable}</button>` : nothing}<div class="chart">
+      <div class="chart-container" part="chart" role="img" aria-label=${label} aria-description=${this.spec.description || nothing} ?data-hidden=${asTable}></div>
+      ${this._categories && !asTable ? this._renderCategories(this._categories, label) : nothing}
+    </div>
+    ${table ? this._renderTable(table, label, asTable) : nothing}`;
+  }
+
+  private _renderTable({ columns, rows, more }: ChartTable, label: string, shown: boolean) {
+    return html`<div class="values" part="table" ?data-shown=${shown} tabindex=${shown ? 0 : nothing} role=${shown ? 'group' : nothing} aria-label=${shown ? label : nothing}>
+      <table>
+        <caption>${label}</caption>
+        <thead><tr>${columns.map((c) => html`<th scope="col">${c}</th>`)}</tr></thead>
+        <tbody>
+          ${rows.map((row) => html`<tr>${row.map((cell, i) => (i === 0 ? html`<th scope="row">${cell}</th>` : html`<td>${cell}</td>`))}</tr>`)}
+          ${more > 0 ? html`<tr><td colspan=${columns.length}>${formatTemplate(localeStringsOf(this.spec).moreItems, { count: more })}</td></tr>` : nothing}
+        </tbody>
+      </table>
     </div>`;
   }
 
@@ -200,7 +323,7 @@ export class UwChart extends LitElement {
   }
 
   private _bands(categories: ChartCategories): [number, number][] {
-    return categoryBands(this._chart!, categories, categories.axis === 'x' ? this._container!.clientWidth : this._container!.clientHeight);
+    return categoryBands(this._chart!, categories, categories.axis === 'x' ? this._canvasSize()!.width : this._canvasSize()!.height);
   }
 
   protected firstUpdated() {
@@ -210,7 +333,8 @@ export class UwChart extends LitElement {
     if (this._container && typeof ResizeObserver === 'function') {
       this._resizeObserver = new ResizeObserver(() => {
         this._chart?.resize();
-        if (this._layoutOf(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey) this._updateChart();
+        if (this._layoutOf(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey
+          || JSON.stringify(this._layEndLabels()) !== this._endLabelKey) this._updateChart();
         else if (this._categories) this._categories = { ...this._categories, bands: this._bands(this._categories) };
       });
       this._resizeObserver.observe(this._container);
@@ -241,10 +365,24 @@ export class UwChart extends LitElement {
         const at = this._categories?.axis === 'x' ? offsetX : offsetY;
         if (this._categories) this._choose(this._categories.bands.findIndex(([from, size]) => at >= from && at < from + size));
       });
+      this._chart.on('legendselectchanged', (params) => {
+        const { selected } = params as { selected?: Record<string, boolean> };
+        const totals = this._option && stackTotals(this._option, (name) => selected?.[name] !== false);
+        if (totals) this._chart?.setOption({ series: totals });
+      });
       this._updateChart();
     } catch (e) {
       console.warn('[@iyulab/u-widgets] uw-chart: failed to initialize ECharts:', (e as Error).message);
     }
+  }
+
+  /**
+   * The area between the axes, where the values are drawn, in CSS px from the chart's top left corner; `null` before the
+   * first drawing and for a chart without axes (a pie, a radar). What is drawn is a canvas, so a page that asks whether a
+   * chart has room to be read has no other way to see how much of the box its words left.
+   */
+  get plotArea(): { x: number; y: number; width: number; height: number } | null {
+    return this._chart ? plotAreaOf(this._chart) : null;
   }
 
   private _onChartClick(params: Record<string, unknown>) {
@@ -277,29 +415,43 @@ export class UwChart extends LitElement {
     );
   }
 
-  private _updateChart() {
+  private _updateChart(animate = !this._printSize) {
     if (!this._chart || !this.spec) return;
 
     const size = this._canvasSize();
     this._layoutKey = this._layoutOf(size);
     this._themeKey = this._readThemeKey();
-    const option = toEChartsOption(this.spec, size);
-    applyChartTheme(this.spec, option, this._theme, echarts.color);
+    const spec = withToneColors(this.spec, this._theme);
+    const font = `${this._readFontPx('--u-widget-font-size-caption') || 12}px ${this._readCSSVar('--u-widget-font-family') || 'sans-serif'}`;
+    const option = toEChartsOption(spec, size, (text) => measureText(text, font));
+    if (!animate) option.animation = false;
+    applyChartTheme(spec, option, this._theme, echarts.color);
     fitToVersion(option, echarts.version);
+    this._option = option;
 
     this._chart.setOption(option, true);
 
     // Where two labels meet depends on the drawn plot, so they are laid out once it stands.
     this._lineLabels = readLineLabels(option);
-    const places = this._layLineLabels();
-    this._lineLabelKey = JSON.stringify(places);
-    if (applyLineLabels(option, this._lineLabels, places)) this._chart.setOption(option, true);
+    this._axisNames = readAxisNames(option);
+    const lines = this._layLineLabels();
+    this._lineLabelKey = JSON.stringify(lines);
+    if (applyLineLabels(option, this._lineLabels, this._axisNames, lines)) this._chart.setOption(option, true);
+
+    this._endLabels = readEndLabels(spec, option);
+    const ends = this._layEndLabels();
+    this._endLabelKey = JSON.stringify(ends);
+    if (applyEndLabels(this._endLabels, ends)) this._chart.setOption(option, true);
     // After this update: the choices are drawn by the next one.
     queueMicrotask(() => { if (this._chart) this._placeCategories(option); });
   }
 
-  private _layLineLabels(): LineLabelPlace[] {
-    return this._chart ? layLineLabels(this._chart, this._lineLabels, (text, font) => echarts.format.getTextRect(text, font)) : [];
+  private _layLineLabels(): LineLabelLayout {
+    return this._chart ? layLineLabels(this._chart, this._lineLabels, this._axisNames, measureText) : { places: [], nameRow: -1 };
+  }
+
+  private _layEndLabels(): EndLabelPlace[] {
+    return this._chart ? layEndLabels(this._chart, this._endLabels, measureText) : [];
   }
 
   /** What of the canvas's size the option was built for — a waterfall wraps its names to its width. */
@@ -309,6 +461,7 @@ export class UwChart extends LitElement {
 
   private _canvasSize(): ChartSize | undefined {
     if (!this._container) return undefined;
+    if (this._printSize) return this._printSize;
     return { width: this._container.clientWidth, height: this._container.clientHeight };
   }
 
@@ -370,6 +523,8 @@ export class UwChart extends LitElement {
     super.disconnectedCallback();
     this._unwatchTheme?.();
     this._unwatchTheme = null;
+    this._unwatchPrint?.();
+    this._unwatchPrint = null;
     this._resizeObserver?.disconnect();
     this._resizeObserver = null;
     this._chart?.dispose();
@@ -387,3 +542,8 @@ declare global {
     'uw-chart': UwChart;
   }
 }
+
+/** A portrait A4 or Letter page inside its margins, in CSS pixels. */
+const PAPER_WIDTH = 718;
+
+const measureText = (text: string, font: string): number => echarts.format.getTextRect(text, font).width;

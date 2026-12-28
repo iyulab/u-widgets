@@ -8,13 +8,14 @@
 - **A chart's categories can be chosen — `options.selectable`** on bar, line, area and waterfall: a press anywhere in the category's band, or the keyboard (one Tab stop, arrows, Enter). It reports a `select` event and draws the choice picked out; `options.selected` sets it. Until now a chart reported only presses on a mark, and the keyboard had no way in.
 - **`chart.waterfall` draws a statement of profit and loss**: `options.connectors` joins the bars at the running level, `options.showLabel` writes each value over its bar with its sign, `mapping.tone` colours a row, `--u-widget-chart-increase`, `-decrease` and `-total` colour the kinds of step, and `yFormat` and `unit` reach the labels and the tooltip. A name wider than its bar's place wraps instead of being left out.
 - **`options.valueAxis: false`** hides the value axis of a bar, line, area or waterfall chart whose marks carry their values, with room kept for a value at the top.
-- **Plain spreadsheet number-format codes are read without an import** — digits, thousands and `%` (`"#,##0"`, `"#,##0.00"`, `"0.0%"`), in every `format`. They were shown as the plain value unless `@iyulab/u-widgets/components` was imported; that import is still what reads the other codes (sections, colours, literals, currency).
-- **`options.lastValue` on `chart.line` and `chart.area`** — a dot on each line's newest point with its value written over it, in the value format and unit.
-- **`segments`, one word for an instrument's cut scale** — `options.form: "segments"` on `gauge` (an arc of segments) and `bar-list`, and `form: "segments"` on a `meter` (`metric`, `stat-group`, `status-card`). A bar lights whole segments of twenty: any amount lights one, only a full scale lights all.
-- **`options.frame: "glass"`** — a see-through pane that blurs what is under it, for a widget over a drawing or a picture. A reader who asks for less transparency gets the paper whole.
+
+### Changed
+
+- **Bars, meters and gauges go to a new value in a short transition** (`--u-widget-duration-slow`, 300ms) instead of jumping: a `bar-list`'s bars, a card's or a metric's meter and ring, a gauge's arc and its rising levels, as the progress bar already did. Nothing moves at the first draw, and nothing where the reader asked for less motion. The written figure changes at once. A row of a sorted `bar-list` moves from its own last length when it changes places.
 
 ### Fixed
 
+- **The line under a title is in the widget's font.** `description`, and both lines over a `compose`, took the font of the page around the widget — a serif line under a sans title on a page set in serif.
 - **A unit in Hangul, kana or Chinese characters stands on its figure** in charts and table cells — `4,493만`, not `4,493 만`. Other units keep their no-break space.
 - **`compact` groups thousands in every locale** — `5,000만` in Korean, which read `5000만` beside grouped figures. A chart writes no `-0`.
 - **A donut writes its `options.center`.** The label and value for the hole were accepted and never drawn.
@@ -24,9 +25,97 @@
 - **A waterfall that falls below zero is drawn where it belongs.** A change across zero, or below it, was stacked on the wrong side — a loss larger than what was left stood above zero.
 - **`options.colors` on a waterfall is increase, decrease, total.** Its first colour went to the invisible stack the bars stand on, so two colours painted the increases in the second.
 - **A waterfall's tooltip names the bar and its value.** It listed the invisible stack the bars stand on.
+
+## [0.58.0] - 2026-12-28
+
+### Added
+
+- **`date:short` and `date:weekday`** write a date without its year — `12. 28.` and `12. 28. (월)` in Korean, `12/28` and `Mon, 12/28` in US English — wherever a format goes: a column, a value, an axis. `datetime` takes them too, and they combine with a timestamp's unit (`date:ms:short`).
+- **`options.colors` takes a colour per value** — `{ "Done": "#16a34a", "Late": "#dc2626" }` — on every chart whose marks have names: series, `mapping.color` groups, slices, stages, treemap nodes, a bar's categories, a waterfall's `Positive`, `Negative` and `Total`. Values not named take the palette in order. A value may also be a tone (`"Late": "alarm"`), drawn in the theme's colour for it.
+- **`showLabel: "total"` on a stacked `chart.bar`** writes the sum past the end of each stack and nothing on the segments. Turning a series off in the legend counts it out.
+- **`bar-list` `options.layout: "inline"`** puts each row on one line — name, bar, value — with the name column as wide as the longest name. A box narrower than 240px keeps the stacked rows.
+- **`options.viewAsTable`** on every chart: a button that puts a table of the chart's values in its place and back.
+
+### Changed
+
+- **Requires `@formdown/core` and `@formdown/ui` 0.31.2.** It escapes script attributes, button labels and form ids in a form drawn with its text escaped, as the form widget draws. An app that installs that version beside this library now has one copy of it.
+
+### Fixed
+
+- **The names beside a pie stay on the canvas, and read on a dark page.** They took 80px whatever room there was, so near an edge a name was cut off and a long one shortened on a wide chart; a name now takes the room there is. On a dark page they were dark letters doubled by a white edge; they are in the text colour, without an outline.
+- **The bars of a compact `bar-list` can be compared.** Each row set its own columns, so the bar beside a longer value was shorter for the same share. Every bar now starts and ends at the same place, and the label column is no wider than its longest label.
+- **A chart's values can be read without seeing it.** A screen reader had only the chart's title. Beside each chart there is now a table of what it draws — a column per field, a row per row, in the chart's formats, up to 200 rows — that takes no room on the page. It is `::part(table)`.
+- **`description` is drawn under the title of every widget**, small and in the secondary text colour — what the figures cover: a period, a unit, a source. The spec has always taken it, and only `confirm` drew it. It is `::part(description)`, and a chart also carries it as its accessible description. A `header` keeps its own `subtitle`.
+- **A lone reference line's label stays on the canvas.** Near an edge its words ran past the canvas and were cut off; it now stands beside its line there.
+- **A vertical reference line's label is not written over the name of the y axis.** Near the left edge the two met above the plot; the name now stands over the label where they would. `options.echarts.yAxis.nameGap` still decides where it is given.
+
+## [0.57.1] - 2026-12-28
+
+### Fixed
+
+- **`chart.gantt` reads a timestamp of any precision.** A first `start` longer than 30 characters — seven fraction digits and an offset, `2026-12-28T10:09:23.5630036+09:00` — was not taken as a date, and the chart drew its rows with no bars. A table column of such times is now also read as one of times. When no interval of a chart can be drawn, the console says which values it read.
+- **A reference line past the data is drawn on every axis that measures.** A due date before the first bar of a `chart.gantt`, or a limit beyond the points of a `chart.scatter` or of a numeric x axis, was left out; the axis now reaches it. A `min` or `max` in `options.echarts` still wins.
+- **`checkSpec` takes `options.compact` for any widget.** The frame has always read it — it closes the panel's padding — but the check called it unknown on a widget without a compact form of its own.
+
+## [0.57.0] - 2026-12-28
+
+### Added
+
+- **`--u-widget-chart-height` can be set on any ancestor.** Each widget declared it on itself, which hid the value of the page around it, so a page could only set it on the widget. Unset, a chart is 300px tall as before.
+
+### Changed
+
+- **Five colours of the light chart palette are darker, so every one stands 3:1 against a white page:** 2 `#069ce4`, 3 `#06a878`, 4 `#cc8400`, 5 `#dc2626`, 8 `#0a94a8`. Four of them were between 2.15 and 2.77 and thin lines were hard to see; red moved with them to stay apart from the darker amber for readers with a colour vision deficiency. The dark palette and pages that set `--u-widget-chart-color-*` or bridge a house palette are unchanged. To keep the old ones: `#0ea5e9`, `#10b981`, `#f59e0b`, `#ef4444`, `#06b6d4`.
+
+### Fixed
+
+- **A time axis names its months in the widget's locale.** The default ticks of `chart.gantt` and of a `time` axis in `options.echarts` had English month names on every page (`29 · Dec · 3`); a Korean one now reads `29 · 12월 · 3`. `xFormat` and a formatter in `options.echarts` still win.
+- **`showLabel` on a stacked bar writes a value only where its segment has the room.** A segment of zero wrote its `0` over its neighbour's edge, and a narrow one ran past its sides. The tooltip still has every value.
+- **The `lastValue` figures of lines that end close together are laid out apart.** They were written over each other; the upper ones now stand over the points and the lower ones under them, and they are laid out again when the chart is resized.
+- **A printed chart is whole, and reads on white.** It kept the width it had on the screen, so its right part fell off the paper, and a dark one printed pale text. It is redrawn for paper before the page is printed, and every widget prints with the light colours. `--u-widget-chart-print-width` sets the width for another page size.
+- **Long numbers on a value x axis do not run into each other.** Ticks with no room are left out.
+- **A reference line's label beside the plot takes the width of its words.** Twice that was kept free, which on a phone left the plot a few pixels.
+- **The name of an x axis stands under the axis, centred.** It stood beside the axis's end and the plot gave up the name's whole width — on a phone the curve kept a third of the canvas, or a tenth. `options.echarts.xAxis.nameLocation` still decides where it is given.
+- **A chart's tooltip stays on its canvas.** Near an edge it ran past the canvas and was cut off. `options.echarts.tooltip.confine: false` lets it out.
+- **`checkSpec` looks inside `compose`.** A child widget the library does not have, an option it does not take or a value of the wrong type passed as valid; each is now reported by its place (`children[0]: …`). A chart whose `data` is an empty list is a warning.
+- **No widget writes a `style` attribute.** Bar and meter lengths, grid columns, a collapsed child's span and a markdown table's column alignment were written as `style` attributes, which a page with `style-src 'self'` refuses — bars were empty and grids fell to one column. They are set as properties (the alignment by the element's own sheet). The charts' tooltip is the chart engine's own markup and is not covered.
+- **A markdown table column without a colon in its separator starts at the reading side** — the right one in `dir="rtl"`, where its body cells stood at the left. `:---` still means left.
+
+## [0.56.0] - 2026-12-26
+
+### Added
+
+- **`<uw-chart>` says where its values are drawn.** `plotArea` answers the area between the axes in CSS px (`null` for a chart without axes), so a page can tell a chart whose title and labels left it no room.
+
+### Fixed
+
+- **A `status-card` without a `title` draws its state, readings, meter and note.** An empty title left the whole card blank, values and all. `validate` still warns when there is none.
+- **A colour given in `options.echarts` for an axis or the legend is kept.** `axisLabel.color`, `axisLine` and `splitLine` line colours and the legend's `textStyle.color` were replaced by the theme's, so a chart on a ground of its own could not set readable labels.
+
+## [0.55.1] - 2026-12-25
+
+### Fixed
+
+- **The values `showLabel` writes beside a chart's marks are in the text colour, without an outline.** On a dark page they were dark figures doubled by a white edge. A label inside its mark keeps the colour that reads on the mark, and a colour given in `options.echarts` still wins.
+- **A `%` unit after a value already written as a percentage is not written again.** `format: "percent"` with `unit: "%"` read `90% %` on a chart's axis, labels and tooltip, and in every widget that takes both.
+- **A compact `status-card` wraps a reading wider than the card.** The value ran past the card's side and was cut off there.
+
+## [0.55.0] - 2026-12-24
+
+### Added
+
+- **Plain spreadsheet number-format codes are read without an import** — digits, thousands and `%` (`"#,##0"`, `"#,##0.00"`, `"0.0%"`), in every `format`. They were shown as the plain value unless `@iyulab/u-widgets/components` was imported; that import is still what reads the other codes (sections, colours, literals, currency).
+- **`options.lastValue` on `chart.line` and `chart.area`** — a dot on each line's newest point with its value written over it, in the value format and unit.
+- **`segments`, one word for an instrument's cut scale** — `options.form: "segments"` on `gauge` (an arc of segments) and `bar-list`, and `form: "segments"` on a `meter` (`metric`, `stat-group`, `status-card`). A bar lights whole segments of twenty: any amount lights one, only a full scale lights all.
+- **`options.frame: "glass"`** — a see-through pane that blurs what is under it, for a widget over a drawing or a picture. A reader who asks for less transparency gets the paper whole.
+
+### Fixed
+
 - **The tooltip's header over a numeric x axis reads in the widget's locale.** It was the chart engine's own text whatever the locale — `1,050.00` over values written `2,5` on a German page. It is now written as the axis writes its ticks (`xFormat` included), a long fraction cut to four significant digits. An `axisPointer.label.formatter` in `options.echarts` still wins.
 - **A reference line without a `label` writes its value as its axis does**, in the locale: `5,76`, not `5.76`, on a German page.
 - **The labels of vertical reference lines that stand close together are laid out side by side** instead of over each other: the left one ends at its line and the right one starts at its own, and one that still has no room goes a row up. They are laid out again when the chart is resized.
+- **A `gauge` or `progress` with no value draws an empty scale and `—`, not a reading of zero.** A missing, `null`, blank or non-numeric `data.value` put the needle at 0 (or wrote `NaN`), and told a screen reader 0.
+- **Blank text under a number format is `—`, not `0`.** An empty string (a value that has not arrived, an empty cell of a sheet) with a format such as `number:1` was written as a zero, in every widget; it now reads as `null` does.
 - **A `sparkline` keeps the place of a missing value.** A `null` (or anything that is not a number) was dropped and the later values moved up; it now holds its place and breaks the line, and a value alone between two gaps is a dot.
 - **A value axis writes no tick twice.** With fixed digits (`yFormat: "number:0"`, `"#,##0"`) a short axis read 0, 1, 1, 2, 2; its ticks are now no closer than the format can tell apart.
 - **An arc gauge opens at its foot.** The arc was drawn a quarter turn round: the scale began at the lower right and its opening faced right, so a reading's place on the arc did not read as low or high. It now runs from the lower left over the top to the lower right, and takes less height for the same width.

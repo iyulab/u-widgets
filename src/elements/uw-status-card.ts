@@ -2,7 +2,7 @@ import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { formatTemplate, localeStringsOf } from '../core/locale.js';
-import { formatValue } from '../core/format.js';
+import { formatValue, withUnit } from '../core/format.js';
 import { meterStyles, readMeter, renderMeter, type Meter } from '../core/meter.js';
 import { normalizeEmphasis, normalizeTone, toneLabel, toneMark, toneStyles, type Emphasis, type Tone } from '../core/tone.js';
 import { themeStyles } from '../styles/tokens.js';
@@ -15,7 +15,7 @@ interface Reading {
 }
 
 interface Card {
-  title: string;
+  title?: string;
   subtitle?: string;
   tone?: Tone;
   status?: string;
@@ -216,8 +216,10 @@ export class UwStatusCard extends LitElement {
     .card[data-compact] .badge { padding: 0 6px; }
     .card[data-compact] .body { gap: 3px; }
     .card[data-compact] .readings { display: flex; flex-wrap: wrap; gap: 2px 10px; }
-    .card[data-compact] .reading { display: flex; align-items: baseline; flex: none; gap: 4px; }
-    .card[data-compact] .reading dt { overflow: visible; text-overflow: clip; }
+    .card[data-compact] .reading { display: flex; align-items: baseline; flex: 0 1 auto; min-width: 0; max-width: 100%; gap: 4px; }
+    .card[data-compact] .reading dt { flex: none; overflow: visible; text-overflow: clip; }
+    /* A reading wider than the card goes on in a second line — it ran past the card's side and was cut there. */
+    .card[data-compact] .reading dd { min-width: 0; }
 
     /* A small box: tighter, the picture shrinks, the readings stack. */
     @container uw-status-card (max-width: 180px) {
@@ -240,7 +242,7 @@ export class UwStatusCard extends LitElement {
     const status = card.status ?? (card.tone ? toneLabel(card.tone, strings) : undefined);
     const overflow = this.spec?.options?.overflow;
     return html`
-      <div class="card" part="card" role="group" aria-label=${status ? `${card.title}: ${status}` : card.title}
+      <div class="card" part="card" role="group" aria-label=${[card.title, status].filter(Boolean).join(': ') || nothing}
         data-tone=${card.tone ?? nothing} data-emphasis=${card.emphasis ?? nothing}
         ?data-compact=${this.spec?.options?.compact === true}
         data-overflow=${typeof overflow === 'string' && OVERFLOWS.has(overflow) ? overflow : 'clip'}>
@@ -250,7 +252,7 @@ export class UwStatusCard extends LitElement {
             ? html`<div class="picture" part="picture"><img src=${card.image} alt="" /></div>`
             : card.icon ? html`<div class="picture" part="picture" aria-hidden="true">${card.icon}</div>` : nothing}
           <div class="names">
-            <div class="title" part="title" title=${this.spec?.options?.compact === true ? card.title : nothing}>${card.title}</div>
+            ${card.title ? html`<div class="title" part="title" title=${this.spec?.options?.compact === true ? card.title : nothing}>${card.title}</div>` : nothing}
             ${card.subtitle ? html`<div class="subtitle" part="subtitle">${card.subtitle}</div>` : nothing}
           </div>
           </div>
@@ -277,10 +279,9 @@ export class UwStatusCard extends LitElement {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return undefined;
     const d = data as Record<string, unknown>;
     const title = text(d.title);
-    if (!title) return undefined;
     const locale = typeof this.spec?.options?.locale === 'string' ? this.spec.options.locale : undefined;
     const value = (v: unknown, format?: unknown, unit?: unknown) =>
-      `${typeof format === 'string' ? formatValue(v, format, locale) : v == null ? '—' : String(v)}${text(unit) ? ` ${unit}` : ''}`;
+      withUnit(typeof format === 'string' ? formatValue(v, format, locale) : v == null ? '—' : String(v), text(unit), ' ');
     const readings = (Array.isArray(d.readings) ? d.readings : [])
       .filter((r): r is Record<string, unknown> => r != null && typeof r === 'object' && (r as Record<string, unknown>).label != null)
       .map(r => ({
@@ -289,6 +290,8 @@ export class UwStatusCard extends LitElement {
         ...(r.tone != null && { tone: normalizeTone(r.tone, 'uw-status-card') }),
       }));
     const meter = readMeter(d.meter, value, 'uw-status-card');
+    // A card its author gave no name still shows what it knows; with nothing to show there is no card.
+    if (!title && !text(d.status) && d.tone == null && !readings.length && !meter && !text(d.note)) return undefined;
     return {
       title,
       subtitle: text(d.subtitle),

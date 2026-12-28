@@ -220,9 +220,10 @@ describe('uw-content', () => {
       });
       const shadow = await render(el);
       const md = shadow.querySelector('.markdown')!;
-      expect(md.innerHTML).toContain('text-align:left');
-      expect(md.innerHTML).toContain('text-align:center');
-      expect(md.innerHTML).toContain('text-align:right');
+      // The computed alignment is measured in tests/browser/csp-inline-style.browser.test.ts.
+      const aligns = (row: string) => [...md.querySelectorAll(`${row} > *`)].map((c) => c.getAttribute('data-align'));
+      expect(aligns('thead tr')).toEqual(['left', 'center', 'right']);
+      expect(aligns('tbody tr')).toEqual(['left', 'center', 'right']);
     });
 
     it('has part="markdown" attribute', async () => {

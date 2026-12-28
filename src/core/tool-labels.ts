@@ -99,6 +99,7 @@ const EN: ToolLabels = {
     selectable: 'Choose a category',
     selected: 'Chosen category',
     lastValue: 'Last value',
+    viewAsTable: 'Table button',
     xFormat: 'X-axis format',
     yFormat: 'Y-axis format',
     valueAxis: 'Value axis',

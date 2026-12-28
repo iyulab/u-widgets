@@ -721,13 +721,13 @@ export class UwTable extends LitElement {
       }
       const tone = (col.toneField ? normalizeTone(row[col.toneField], 'uw-table') : undefined) ?? normalizeTone(col.tone, 'uw-table');
       const empty = raw == null || raw === '';
-      const text = `${withUnit(formatValue(raw, col.format, localeName), empty ? undefined : col.unit)}`;
+      const text = withUnit(formatValue(raw, col.format, localeName), empty ? undefined : col.unit);
       if (col.cell === 'bar' && !empty && Number.isFinite(Number(raw))) {
         const scale = scales.get(col.field) ?? 0;
         const fraction = scale > 0 ? Math.min(1, Math.max(0, Number(raw) / scale)) : 0;
         return {
           tone,
-          content: html`<span class="cell-bar"><span class="cell-bar-track" aria-hidden="true"><span class="cell-bar-fill" style="width:${(fraction * 100).toFixed(1)}%"></span></span><span class="cell-bar-text">${text}</span></span>`,
+          content: html`<span class="cell-bar"><span class="cell-bar-track" aria-hidden="true"><span class="cell-bar-fill" .style=${`width:${(fraction * 100).toFixed(1)}%`}></span></span><span class="cell-bar-text">${text}</span></span>`,
         };
       }
       return { tone, content: text };

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 
-// The CDN script maps `echarts/core`, `echarts/charts`, `echarts/components` and `echarts/renderers` onto the page's
+// The CDN script maps `echarts/core`, `echarts/charts`, `echarts/components`, `echarts/features` and `echarts/renderers` onto the page's
 // `echarts` global — a full build that has every chart registered already and exports none of them by name. Reading the
 // named charts then gives `undefined`, and handing that to `use` threw while the script loaded ("reading 'install'"),
 // so no chart was drawn.
@@ -14,6 +14,7 @@ vi.mock('echarts/components', () => ({
   GridComponent: undefined, TooltipComponent: undefined, LegendComponent: undefined, RadarComponent: undefined,
   MarkLineComponent: undefined, MarkPointComponent: undefined, VisualMapComponent: undefined, GraphicComponent: undefined,
 }));
+vi.mock('echarts/features', () => ({ LabelLayout: undefined }));
 vi.mock('echarts/renderers', () => ({ CanvasRenderer: undefined }));
 
 describe('uw-chart on a page whose echarts global is a full build', () => {

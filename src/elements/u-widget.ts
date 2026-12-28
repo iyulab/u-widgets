@@ -78,6 +78,7 @@ export class UWidget extends LitElement {
       }
 
       .widget-title,
+      .widget-description,
       .global-actions {
         flex: none;
       }
@@ -117,7 +118,8 @@ export class UWidget extends LitElement {
       }
 
       /* 위 규칙과 특이성이 같고 뒤에 오므로, 제목은 여기서 다시 고정해야 한다. */
-      .card-container > .widget-title {
+      .card-container > .widget-title,
+      .card-container > .widget-description {
         flex: none;
       }
 
@@ -185,6 +187,17 @@ export class UWidget extends LitElement {
         padding: var(--u-widget-title-pad, 0);
         border-radius: var(--u-widget-title-radius, 0);
         margin: 0 0 8px 0;
+      }
+
+      /* ── the line under the title ── */
+      .widget-title[data-described] { margin-bottom: 2px; }
+      .widget-description {
+        font-family: var(--u-widget-font-family);
+        margin: 0 0 8px 0;
+        font-size: var(--u-widget-font-size-caption, 0.75rem);
+        line-height: 1.35;
+        color: var(--u-widget-text-secondary, #5b6777);
+        overflow-wrap: anywhere;
       }
 
       /* ── global action bar ── */
@@ -458,8 +471,11 @@ export class UWidget extends LitElement {
 
     // Render title above widget (skip for types that consume title themselves)
     const titleExcluded = widget === 'header' || widget === 'actions' || widget === 'divider' || widget === 'compose';
-    const titleHtml = !titleExcluded && resolved.title
-      ? html`<div class="widget-title" part="title">${resolved.title}</div>`
+    // A confirm writes its description beside its buttons itself.
+    const described = !titleExcluded && widget !== 'confirm' && !!resolved.description;
+    const headed = described || (!titleExcluded && !!resolved.title);
+    const titleHtml = headed
+      ? html`${resolved.title ? html`<div class="widget-title" part="title" ?data-described=${described}>${resolved.title}</div>` : nothing}${described ? html`<div class="widget-description" part="description">${resolved.description}</div>` : nothing}`
       : nothing;
 
     // Draw the widget in its frame (core/frame.ts) when options.frame names one

@@ -1,6 +1,6 @@
 {
   "name": "@iyulab/u-widgets",
-  "version": "0.54.0",
+  "version": "0.58.0",
   "description": "Declarative, data-driven widget system for visualization and input",
   "type": "module",
   "module": "./dist/u-widgets.js",
@@ -104,8 +104,8 @@
     "url": "git+https://github.com/iyulab/u-widgets.git"
   },
   "dependencies": {
-    "@formdown/core": "0.31.1",
-    "@formdown/ui": "0.31.1",
+    "@formdown/core": "0.31.2",
+    "@formdown/ui": "0.31.2",
     "lit": "^3.3.3"
   },
   "peerDependencies": {

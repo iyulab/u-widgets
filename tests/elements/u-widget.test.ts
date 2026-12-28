@@ -781,3 +781,34 @@ describe('u-widget inside another element\'s shadow root', () => {
     document.documentElement.removeAttribute('data-theme');
   });
 });
+
+describe('u-widget — the line under the title', () => {
+  const draw = async (spec: Record<string, unknown>) => {
+    const el = document.createElement('u-widget') as HTMLElement & { spec: unknown; updateComplete: Promise<unknown> };
+    el.spec = spec;
+    document.body.appendChild(el);
+    await el.updateComplete;
+    return el.shadowRoot!;
+  };
+  const rows = [{ label: 'A', value: 1 }];
+
+  it('draws the description after the title, in the frame when there is one', async () => {
+    const root = await draw({ widget: 'bar-list', title: 'Output', description: 'June, tonnes', data: rows, options: { frame: 'well' } });
+    const title = root.querySelector('[data-frame] > [part="title"]')!;
+    expect(title.nextElementSibling?.getAttribute('part')).toBe('description');
+    expect(title.nextElementSibling?.textContent).toBe('June, tonnes');
+  });
+
+  it('draws it without a title, and on a compose', async () => {
+    expect((await draw({ widget: 'bar-list', description: 'June', data: rows })).querySelector('[part="description"]')?.textContent).toBe('June');
+    const compose = (await draw({ widget: 'compose', title: 'Plant', description: 'June', children: [{ widget: 'bar-list', data: rows }] })).querySelector('uw-compose')!;
+    await (compose as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    expect(compose.shadowRoot!.querySelectorAll('[part="description"]')).toHaveLength(1);
+  });
+
+  it('NEGATIVE: a confirm keeps its own one, and none is drawn when none is given', async () => {
+    const confirm = await draw({ widget: 'confirm', title: 'Delete?', description: 'It is gone for good', actions: [] });
+    expect(confirm.querySelector(':scope > [part="description"]')).toBeNull();
+    expect((await draw({ widget: 'bar-list', title: 'Output', data: rows })).querySelector('[part="description"]')).toBeNull();
+  });
+});

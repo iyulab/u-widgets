@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { checkSpec } from '../../src/core/check-spec.js';
+import { setMediaOrigins } from '../../src/core/media.js';
 import { help } from '../../src/core/catalog.js';
 import { getWidgetOptions } from '../../src/core/widget-meta.js';
 import { specErrorMessage } from '../../src/core/schema.js';
@@ -35,6 +36,8 @@ describe('checkSpec', () => {
     expect(checkSpec({ ...base, options: { frame: 'block' } }).warnings).toEqual([]);
     expect(checkSpec({ ...base, options: { frame: 'none' } }).warnings).toEqual([]);
     expect(checkSpec({ widget: 'chart.line', data: [{ x: 1, y: 2 }], options: { frame: 'double' } }).warnings).toEqual([]);
+    expect(checkSpec({ widget: 'chart.line', data: [{ x: 1, y: 2 }], options: { frame: 'card', compact: true } }).warnings).toEqual([]);
+    expect(checkSpec({ widget: 'chart.line', data: [{ x: 1, y: 2 }], options: { compact: 'yes' } }).warnings).toEqual([expect.stringContaining('options.compact')]);
     expect(checkSpec({ ...base, options: { frame: 'frilly' } }).warnings).toEqual([expect.stringContaining('options.frame "frilly" is not a frame — card, glass, flat, glow')]);
     // other options a widget does not have still warn
     expect(checkSpec({ ...base, options: { frame: 'card', bogus: 1 } }).warnings).toEqual([expect.stringContaining('options.bogus is not an option of header')]);
@@ -112,5 +115,62 @@ describe('checkSpec', () => {
 
   it('answers as validate does when the structure itself is wrong', () => {
     expect(checkSpec({ widget: 'gauge', data: [1] }).issues[0].code).toBe('data-not-object');
+  });
+});
+
+describe('checkSpec — inside a compose', () => {
+  const compose = (...children: object[]) => checkSpec({ widget: 'compose', children });
+  const rows = [{ m: 'Jan', v: 1 }];
+
+  it('an unknown child is an error, named by its place', () => {
+    const checked = compose({ widget: 'metric', data: { value: 1 } }, { widget: 'chart.lin', data: rows });
+    expect(checked.valid).toBe(false);
+    expect(checked.issues).toEqual([{ code: 'widget-unknown', params: { widget: 'chart.lin' }, path: ['children[1]'] }]);
+    expect(checked.warnings.join()).toMatch(/children\[1\]: did you mean .*"chart\.line"/);
+  });
+
+  it('options, keys and types of a child are warnings, two levels down as well', () => {
+    const inner = { widget: 'compose', children: [{ widget: 'chart.bar', data: rows, horizontal: true, options: { nope: 1, legend: 'yes' } }] };
+    const { valid, warnings } = compose(inner);
+    expect(valid).toBe(true);
+    expect(warnings).toHaveLength(3);
+    for (const w of warnings) expect(w).toMatch(/^children\[0\]: children\[0\]: /);
+  });
+
+  it('says nothing about sound children', () => {
+    expect(compose({ widget: 'chart.bar', data: rows, options: { legend: false } }, { widget: 'metric', data: { value: 1 } }).warnings).toEqual([]);
+  });
+
+  it('a media URL a child may not load is named', () => {
+    setMediaOrigins(['https://media.example']);
+    try {
+      expect(compose({ widget: 'image', data: { src: 'https://other.example/a.png', alt: 'a' } }).warnings.join()).toMatch(/^children\[0\]: data\.src is outside/);
+    } finally {
+      setMediaOrigins(null);
+    }
+  });
+
+  it('a chart with an empty list is a warning, unless ECharts\' own option draws it', () => {
+    expect(checkSpec({ widget: 'chart.line', data: [] }).warnings.join()).toMatch(/data is empty/);
+    expect(checkSpec({ widget: 'chart.line', data: [], options: { echarts: { series: [] } } }).warnings).toEqual([]);
+  });
+});
+
+describe('checkSpec — options that take a word or an object besides', () => {
+  const warn = (widget: string, options: Record<string, unknown>) => checkSpec({ widget, data: [{ x: 'a', y: 1 }], options }).warnings;
+
+  it('takes showLabel "total" on bars, and says what it takes otherwise', () => {
+    expect(warn('chart.bar', { showLabel: 'total', stack: true })).toEqual([]);
+    expect(warn('chart.bar', { showLabel: true })).toEqual([]);
+    expect(warn('chart.bar', { showLabel: 'sum' })).toEqual(['options.showLabel should be true, false or "total", not "sum"']);
+    expect(warn('chart.line', { showLabel: 'total' })).toEqual(['options.showLabel should be a boolean, not "total"']);
+    expect(warn('chart.line', { step: 'middle' })).toEqual([]);
+  });
+
+  it('takes colors as a list or by value', () => {
+    expect(warn('chart.bar', { colors: ['#111'] })).toEqual([]);
+    expect(warn('chart.bar', { colors: { Late: '#111' } })).toEqual([]);
+    expect(warn('chart.bar', { colors: { Late: 3 } })[0]).toContain('options.colors should be a list of strings, or an object of strings by value');
+    expect(warn('chart.histogram', { colors: { Late: '#111' } })[0]).toContain('options.colors should be a list of strings');
   });
 });

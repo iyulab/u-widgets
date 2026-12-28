@@ -79,6 +79,7 @@ export const toolLabelsKo: ToolLabels = {
     selectable: '항목 고르기',
     selected: '고른 항목',
     lastValue: '마지막 값 표시',
+    viewAsTable: '표로 보기 단추',
     xFormat: 'X축 서식',
     yFormat: 'Y축 서식',
     valueAxis: '값 축',

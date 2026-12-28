@@ -107,9 +107,9 @@ export function renderMeter(meter: Meter, label?: string, fallbackTone?: Tone, w
             <circle class="meter-ring-fill" cx="18" cy="18" r=${RING_R} pathLength="100"
               stroke-dasharray="${pct.toFixed(1)} 100"></circle>`}</svg>`
         : html`<div class="meter-bar" aria-hidden="true">
-            <div class="meter-track" ?data-segments=${meter.form === 'segments'}><div class="meter-fill" style="width:${pct.toFixed(1)}%"></div></div>
+            <div class="meter-track" ?data-segments=${meter.form === 'segments'}><div class="meter-fill" .style=${`width:${pct.toFixed(1)}%`}></div></div>
             ${meter.targetFraction != null
-              ? html`<div class="meter-target" part="meter-target" style="left:${(meter.targetFraction * 100).toFixed(1)}%" title=${targetText ?? nothing}></div>`
+              ? html`<div class="meter-target" part="meter-target" .style=${`left:${(meter.targetFraction * 100).toFixed(1)}%`} title=${targetText ?? nothing}></div>`
               : nothing}
           </div>`}
       ${writeValue ? html`<span class="meter-text" aria-hidden="true">${meter.text}</span>` : nothing}
@@ -127,7 +127,7 @@ export const meterStyles = css`
     background: color-mix(in srgb, var(--u-widget-text-secondary, #5b6777) 20%, transparent);
     overflow: hidden;
   }
-  .meter-fill { height: 100%; background: var(--tone, var(--u-widget-primary, #4f46e5)); }
+  .meter-fill { height: 100%; background: var(--tone, var(--u-widget-primary, #4f46e5)); transition: width var(--u-widget-duration-slow, 300ms) ease; }
   /* The comparison mark — taller than the bar and in the text colour, so it reads against any tone (Few's bullet graph). */
   .meter-target {
     position: absolute;
@@ -140,7 +140,7 @@ export const meterStyles = css`
   .meter-ring { flex: none; width: 2.25em; height: 2.25em; transform: rotate(-90deg); }
   .meter-ring circle { fill: none; stroke-width: 4; }
   .meter-ring-track { stroke: color-mix(in srgb, var(--u-widget-text-secondary, #5b6777) 20%, transparent); }
-  .meter-ring-fill { stroke: var(--tone, var(--u-widget-primary, #4f46e5)); stroke-linecap: butt; }
+  .meter-ring-fill { stroke: var(--tone, var(--u-widget-primary, #4f46e5)); stroke-linecap: butt; transition: stroke-dasharray var(--u-widget-duration-slow, 300ms) ease; }
   .meter-text {
     flex: none;
     font-family: var(--u-widget-font-numeric);

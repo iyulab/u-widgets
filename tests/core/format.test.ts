@@ -3,6 +3,17 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { formatValue, plainCodeDigits, setNumberCodeReader, withUnit } from '../../src/core/format.js';
 
 describe('formatValue', () => {
+  it('blank text under a number format is no value, not a zero', () => {
+    for (const format of ['number', 'number:1', 'compact', 'currency:KRW', 'percent', 'bytes', '#,##0', '0.0%']) {
+      expect(formatValue('', format, 'en'), format).toBe('—');
+      expect(formatValue('  ', format, 'en'), format).toBe('—');
+      expect(formatValue(0, format, 'en'), format).toMatch(/0/);
+    }
+    // Text formats and no format at all write the text as it is.
+    expect(formatValue('')).toBe('');
+    expect(formatValue('', 'date')).toBe('');
+  });
+
   it('returns em-dash for null/undefined', () => {
     // fc4e03e: null/undefined는 의도적으로 em-dash(—)로 렌더 (format.ts JSDoc 참조)
     expect(formatValue(null)).toBe('—');
@@ -112,6 +123,33 @@ describe('formatValue', () => {
   });
 
   // Many public APIs write times as digits (`202501151430`) or with a space (`2025-01-15 14:30`).
+  describe('short dates', () => {
+    it('writes month and day in the order of the locale', () => {
+      expect(formatValue('2026-12-28', 'date:short', 'ko')).toBe('12. 28.');
+      expect(formatValue('2026-12-28', 'date:short', 'en-US')).toBe('12/28');
+      expect(formatValue('2026-02-03', 'date:short')).toBe('02-03');
+    });
+
+    it('adds the day of the week', () => {
+      expect(formatValue('2026-12-28', 'date:weekday', 'ko')).toBe('12. 28. (월)');
+      expect(formatValue('2026-12-28', 'date:weekday', 'en-US')).toBe('Mon, 12/28');
+      expect(formatValue('2026-12-28', 'date:weekday')).toBe('12-28 (Mon)');
+    });
+
+    it('works on a date with a time and on an epoch timestamp, in either order', () => {
+      const at = new Date(2026, 11, 28, 14, 30).getTime();
+      expect(formatValue('2026-12-28T14:30', 'datetime:short')).toBe('12-28 14:30');
+      expect(formatValue(at, 'date:ms:short')).toBe('12-28');
+      expect(formatValue(at, 'date:short:ms')).toBe('12-28');
+      expect(formatValue(at / 1000, 'datetime:weekday:s')).toBe('12-28 (Mon) 14:30');
+    });
+
+    it('NEGATIVE: what is not a date is left as written', () => {
+      expect(formatValue('next week', 'date:short', 'ko')).toBe('next week');
+      expect(formatValue(20261228, 'date:short')).toBe('20261228');
+    });
+  });
+
   describe('dates as APIs write them', () => {
     it('reads compact digits as a date and time', () => {
       expect(formatValue('202501151430', 'datetime')).toBe('2025-01-15 14:30');
@@ -354,7 +392,7 @@ describe('formatValue — spreadsheet number-format codes', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const { applyNumberFormat } = await import('@iyulab/components/utilities/number-format');
     const codes = ['0', '#', '000', '#,##0', '#,###', '0.', '0.0', '0.00', '#.##', '0.0#', '#,##0.00', '#,##0.###', '0,000.0', '0%', '#%', '0.0%', '#,##0.00%'];
-    const values = [0, -0, 0.5, 1.005, 2.5, -2.5, 0.07, 0.256, 999.995, 1234.5, -1234.5, 1234567.891, -0.00001, 1e21, 1e-9, Infinity, NaN, '1234.5', '', 'n/a', true];
+    const values = [0, -0, 0.5, 1.005, 2.5, -2.5, 0.07, 0.256, 999.995, 1234.5, -1234.5, 1234567.891, -0.00001, 1e21, 1e-9, Infinity, NaN, '1234.5', 'n/a', true];
     for (const locale of ['en', 'de', 'ko', 'es', 'fr', 'en-IN', 'pl', 'de-CH']) {
       for (const code of codes) {
         for (const value of values) {
@@ -447,5 +485,23 @@ describe('units and thousands', () => {
   it('compact groups thousands', () => {
     expect(formatValue(50_000_000, 'compact', 'ko')).toBe('5,000만');
     expect(formatValue(1234, 'compact', 'en')).toBe('1.2K');
+  });
+});
+
+describe('withUnit', () => {
+  it('writes the unit after the text, and nothing for none', () => {
+    expect(withUnit('12', 'kg')).toBe('12\u00a0kg');
+    expect(withUnit('12', 'kg', '')).toBe('12kg');
+    expect(withUnit('12', '%')).toBe('12\u00a0%');
+    expect(withUnit('12', undefined)).toBe('12');
+    expect(withUnit('12', '')).toBe('12');
+  });
+
+  it('adds no second percent sign, wherever the locale puts the first', () => {
+    for (const locale of ['en', 'de', 'tr', 'ar-EG']) {
+      const text = formatValue(73, 'percent', locale);
+      expect(withUnit(text, '%'), locale).toBe(text);
+    }
+    expect(withUnit('73%', '%RH')).toBe('73%\u00a0%RH');
   });
 });

@@ -70,7 +70,7 @@ type Cell = number | null | { value: number; itemStyle: { color: string } };
  * zero — a loss larger than what was left — has no base and two parts, the lower one in a second series of the same name
  * (and so the same colour).
  */
-export function waterfallSeries(steps: WaterfallStep[], connectors: boolean, colors: unknown = []): Record<string, unknown>[] {
+export function waterfallSeries(steps: WaterfallStep[], connectors: boolean, colors: Record<string, string | undefined> = {}): Record<string, unknown>[] {
   const kindOf = (s: WaterfallStep) => (s.total ? 'Total' : s.value >= 0 ? 'Positive' : 'Negative');
   const ends = steps.map((s) => [Math.min(s.from, s.to), Math.max(s.from, s.to)] as const);
   const crosses = ([low, high]: readonly [number, number]) => low < 0 && high > 0;
@@ -86,8 +86,6 @@ export function waterfallSeries(steps: WaterfallStep[], connectors: boolean, col
     emphasis: { itemStyle: { borderColor: 'transparent', color: 'transparent' } },
     data: ends.map(([low, high]) => (low >= 0 ? low : high <= 0 ? high : 0)),
   }];
-  // A spec's own colours, in the order increase, decrease, total — the invisible base takes none of them.
-  const own = (kind: string) => (Array.isArray(colors) ? colors[['Positive', 'Negative', 'Total'].indexOf(kind)] as string | undefined : undefined);
   const kinds = steps.some((s) => s.total) ? ['Positive', 'Negative', 'Total'] : ['Positive', 'Negative'];
   for (const part of ['upper', 'lower'] as const) {
     for (const kind of kinds) {
@@ -103,7 +101,7 @@ export function waterfallSeries(steps: WaterfallStep[], connectors: boolean, col
         type: 'bar',
         stack: 'waterfall',
         // A total is a neutral slate unless told otherwise, apart from the changes.
-        ...((own(kind) || kind === 'Total') && { itemStyle: { color: own(kind) ?? '#607d8b' } }),
+        ...((colors[kind] || kind === 'Total') && { itemStyle: { color: colors[kind] ?? '#607d8b' } }),
         data,
       });
     }

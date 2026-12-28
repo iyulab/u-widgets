@@ -21,6 +21,11 @@ export interface UWidgetLocaleStrings {
   nextPage: string;
   tablePagination: string;
   dataTable: string;
+  /** Head of the column that says how many values a histogram's bin holds, in the table of its values. */
+  count: string;
+  /** The button that shows a chart's values as a table (`options.viewAsTable`), and the one that brings the chart back. */
+  showTable: string;
+  showChart: string;
   /** Appended (visually hidden) to the accessible name of links that open a new tab — citations, markdown links. */
   opensInNewTab: string;
 
@@ -113,6 +118,9 @@ const EN: UWidgetLocaleStrings = {
   nextPage: 'Next page',
   tablePagination: 'Table pagination',
   dataTable: 'Data table',
+  count: 'Count',
+  showTable: 'Show as table',
+  showChart: 'Show chart',
   opensInNewTab: '(opens in a new tab)',
 
   // Validation

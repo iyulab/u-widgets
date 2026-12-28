@@ -25,9 +25,10 @@ import { normalize } from './core/normalize.js';
 import { validate } from './core/schema.js';
 import { categoryBands, chartCategories, readCategories } from './renderers/chart-categories.js';
 import { CHART_MODULES } from './renderers/chart-modules.js';
-import { applyChartTheme } from './renderers/chart-theme.js';
+import { applyChartTheme, withToneColors } from './renderers/chart-theme.js';
 import { fitToVersion, toEChartsOption, type HatchPattern } from './renderers/echarts-adapter.js';
-import { applyLineLabels, layLineLabels, readLineLabels } from './renderers/line-label-layout.js';
+import { applyEndLabels, layEndLabels, readEndLabels } from './renderers/end-label-layout.js';
+import { applyLineLabels, layLineLabels, readAxisNames, readLineLabels } from './renderers/line-label-layout.js';
 import { tokenTable } from './renderers/static-tokens.js';
 import { writeSvg, type SvgNode } from './renderers/svg-writer.js';
 
@@ -63,10 +64,12 @@ export interface StaticChartOptions {
  */
 export function renderToSvgString(spec: UWidgetSpec, options: StaticChartOptions = {}): string {
   const { width = 600, height = 300, theme = 'light' } = options;
-  const drawn = readSpec(spec, options.locale);
   const tokens = tokenTable(theme, options.tokens);
+  const drawn = withToneColors(readSpec(spec, options.locale), tokens);
+  const measure = (text: string, font: string) => echarts.format.getTextRect(text, font).width;
 
-  const option = toEChartsOption(drawn, { width, height });
+  const chartFont = `${tokens.fontPx('--u-widget-font-size-caption') || 12}px ${tokens.token('--u-widget-font-family') || 'sans-serif'}`;
+  const option = toEChartsOption(drawn, { width, height }, (text) => measure(text, chartFont));
   if (!option.series) fail(`there is no "${drawn.widget}", or its data is not in the shape it reads.`);
   applyChartTheme(drawn, option, tokens, echarts.color);
   fitToVersion(option, echarts.version);
@@ -81,10 +84,10 @@ export function renderToSvgString(spec: UWidgetSpec, options: StaticChartOptions
   const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width, height });
   try {
     chart.setOption(option);
-    const labels = readLineLabels(option);
-    if (applyLineLabels(option, labels, layLineLabels(chart, labels, (text, font) => echarts.format.getTextRect(text, font)))) {
-      chart.setOption(option, true);
-    }
+    const [labels, names] = [readLineLabels(option), readAxisNames(option)];
+    if (applyLineLabels(option, labels, names, layLineLabels(chart, labels, names, measure))) chart.setOption(option, true);
+    const ends = readEndLabels(drawn, option);
+    if (applyEndLabels(ends, layEndLabels(chart, ends, measure))) chart.setOption(option, true);
     const title = drawn.title ?? `${drawn.widget} chart`;
     const description = options.description ?? describe(drawn, option);
     return write(chart, title, description, selection(drawn, option, chart, tokens.token('--u-widget-primary'), width, height));

@@ -19,6 +19,42 @@ describe('uw-gauge', () => {
     document.body.innerHTML = '';
   });
 
+  // No reading is not a reading of zero: the scale is drawn, nothing on it, and assistive technology is told no number.
+  describe('without a value', () => {
+    const missing = [undefined, null, '', 'n/a'];
+
+    it.each(['arc', 'segments', 'vertical', 'tank', 'thermometer'])('draws a %s gauge as an empty scale and writes —', async (form) => {
+      for (const value of missing) {
+        const shadow = await render(createElement({ widget: 'gauge', title: 'Cold room', data: { value }, options: { form, unit: '°C', thresholds: [{ to: 10, label: 'Cold' }] } }));
+        const gauge = shadow.querySelector('.gauge-container')!;
+        expect(shadow.querySelector('[part="value"]')!.textContent).toContain('—');
+        expect(shadow.querySelector('.gauge-level')).toBeNull();
+        const fill = shadow.querySelector('.gauge-fill');
+        expect(fill === null || fill.getAttribute('stroke') === 'none').toBe(true);
+        expect(gauge.textContent).not.toContain('Cold');
+        expect(gauge.getAttribute('role')).toBe('img');
+        expect(gauge.hasAttribute('aria-valuenow')).toBe(false);
+        expect(gauge.getAttribute('aria-label')).toBe('Cold room: —°C');
+      }
+    });
+
+    it('draws a progress bar empty, with — and no percentage', async () => {
+      for (const value of missing) {
+        const shadow = await render(createElement({ widget: 'progress', data: { value }, options: { unit: ' GB' } }));
+        const bar = shadow.querySelector('[role="progressbar"]')!;
+        expect(bar.hasAttribute('aria-valuenow')).toBe(false);
+        expect(bar.getAttribute('aria-valuetext')).toBe('— GB');
+        expect(shadow.querySelector('.progress-info')!.textContent!.replace(/\s+/g, ' ').trim()).toBe('— GB');
+      }
+    });
+
+    it('still draws a zero as a reading', async () => {
+      const shadow = await render(createElement({ widget: 'gauge', data: { value: 0 } }));
+      expect(shadow.querySelector('[role="meter"]')!.getAttribute('aria-valuenow')).toBe('0');
+      expect(shadow.querySelector('.gauge-value')!.textContent).toBe('0');
+    });
+  });
+
   describe('gauge widget', () => {
     it('renders gauge container with SVG', async () => {
       const el = createElement({
@@ -469,7 +505,7 @@ describe('uw-gauge — forms, band, marks and tone', () => {
 
   it('takes the scale from the data when the data gives it — in every form, as the progress bar does', async () => {
     const arc = async (options: Record<string, unknown>, data: Record<string, unknown>) =>
-      (await gauge(options, data)).querySelector('.gauge-fill')?.getAttribute('d');
+      (await gauge(options, data)).querySelector('.gauge-fill')?.getAttribute('stroke-dasharray');
     // A capacity the source gives is the arc's end, as if the options had said so.
     expect(await arc({}, { value: 630, max: 1260 })).toBe(await arc({ max: 1260 }, { value: 630 }));
     expect(await arc({}, { value: 630, max: 1260 })).not.toBe(await arc({}, { value: 630 }));

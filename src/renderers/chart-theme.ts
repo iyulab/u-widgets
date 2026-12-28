@@ -1,4 +1,5 @@
 import type { UWidgetSpec } from '../core/types.js';
+import { isTone } from '../core/tone-names.js';
 import { fadeAreas } from './echarts-adapter.js';
 
 /** Where a chart reads the widget's `--u-widget-*` tokens: an element's computed style, or a table when there is no page. */
@@ -18,6 +19,9 @@ export const STEP_COLORS: Record<string, string> = {
   Total: '--u-widget-chart-total',
 };
 
+/** The places of a label beside its mark. */
+const LABEL_SIDES = new Set<unknown>(['top', 'right', 'bottom', 'left']);
+
 /** ECharts' colour functions (`echarts.color`) the theme needs; each gives nothing for a colour it cannot read. */
 export interface ColorTools {
   parse(color: string): number[] | undefined;
@@ -35,6 +39,14 @@ export function themeColors({ token }: ChartTheme): string[] {
   }
   const primary = token('--u-widget-primary');
   return colors.length === 0 && primary ? [primary] : colors;
+}
+
+/** The spec with the tones its `colors` names read from the theme — a picture takes a colour, not a token. */
+export function withToneColors(spec: UWidgetSpec, theme: ChartTheme): UWidgetSpec {
+  const colors = (spec.options as Record<string, unknown> | undefined)?.colors;
+  if (!colors || typeof colors !== 'object' || Array.isArray(colors)) return spec;
+  const read = Object.entries(colors).map(([name, color]) => [name, isTone(color) ? (theme.color ?? theme.token)(`--u-widget-tone-${color}`) : color]);
+  return { ...spec, options: { ...spec.options, colors: Object.fromEntries(read) } };
 }
 
 /** Give a built option the theme's colours and type. What the spec chose itself stands. */
@@ -58,7 +70,7 @@ export function applyChartTheme(
   const withAlpha = (value: string, alpha: number) => (color.modifyAlpha(value, alpha) || undefined);
   applyThemeStyle(option, theme);
   applyPartStyle(option, theme, withAlpha);
-  if (spec.widget === 'chart.waterfall' && !(options?.colors as unknown[] | undefined)?.length) colorSteps(option, theme);
+  if (spec.widget === 'chart.waterfall') colorSteps(option, theme, options?.colors);
   resolveColors(option, theme);
   fadeAreas(option, withAlpha);
 }
@@ -85,7 +97,7 @@ function applyThemeStyle(option: Record<string, unknown>, theme: ChartTheme): vo
     ...(fontFamily && { fontFamily }),
   };
 
-  // Axis styling — deep-merge into existing axis config preserving all existing properties
+  // Axis styling — the theme's colours under what the axis already carries: a colour given in `options.echarts` wins
   const mergeAxisTheme = (axis: unknown): unknown => {
     if (!axis || typeof axis !== 'object') return axis;
     if (Array.isArray(axis)) return axis.map(mergeAxisTheme);
@@ -96,9 +108,9 @@ function applyThemeStyle(option: Record<string, unknown>, theme: ChartTheme): vo
     const existingSplitStyle = existingSplit.lineStyle as Record<string, unknown> ?? {};
     return {
       ...a,
-      axisLabel: { ...(caption ? { fontSize: caption } : {}), ...(a.axisLabel as Record<string, unknown> ?? {}), color: secondaryColor || textColor },
-      axisLine: { ...existingLine, lineStyle: { ...existingLineStyle, color: borderColor || secondaryColor } },
-      splitLine: { ...existingSplit, lineStyle: { ...existingSplitStyle, color: borderColor } },
+      axisLabel: { ...(caption ? { fontSize: caption } : {}), color: secondaryColor || textColor, ...(a.axisLabel as Record<string, unknown> ?? {}) },
+      axisLine: { ...existingLine, lineStyle: { color: borderColor || secondaryColor, ...existingLineStyle } },
+      splitLine: { ...existingSplit, lineStyle: { color: borderColor, ...existingSplitStyle } },
     };
   };
   if (option.xAxis) option.xAxis = mergeAxisTheme(option.xAxis);
@@ -107,7 +119,19 @@ function applyThemeStyle(option: Record<string, unknown>, theme: ChartTheme): vo
   // The last values' words are read as text — in the text colour.
   // Reference lines' labels — in the secondary text colour unless a line gives its own (a data item's label wins).
   const series = Array.isArray(option.series) ? (option.series as Record<string, unknown>[]) : [];
+  // A mark's label beside it stands on the page, not on the mark: in the text colour. ECharts gives a label without a
+  // colour one of its own with a contrasting outline, which on a dark page drew the figures doubled. A label inside its
+  // mark keeps that — there the outline is what sets it off.
+  const beside = <T>(item: T, always = false): T => {
+    const given = (item as { label?: Record<string, unknown> } | null)?.label;
+    return given && given.show !== false && (always || LABEL_SIDES.has(given.position))
+      ? { ...item, label: { color: textColor, textBorderWidth: 0, ...given } }
+      : item;
+  };
   for (const s of series) {
+    const place = (s.label as { position?: unknown } | undefined)?.position;
+    Object.assign(s, beside(s, s.type === 'radar' || (s.type === 'pie' && (place === undefined || place === 'outside' || place === 'outer'))));
+    if (Array.isArray(s.data)) s.data = s.data.map((d) => beside(d));
     const mark = s.markPoint as { label?: Record<string, unknown> } | undefined;
     if (mark?.label) s.markPoint = { ...mark, label: { color: textColor, ...(label ? { fontSize: label } : {}), ...mark.label } };
     const markLine = s.markLine as Record<string, unknown> | undefined;
@@ -118,7 +142,7 @@ function applyThemeStyle(option: Record<string, unknown>, theme: ChartTheme): vo
   // Legend — merge textStyle preserving existing properties
   if (option.legend && typeof option.legend === 'object') {
     const leg = option.legend as Record<string, unknown>;
-    option.legend = { ...leg, textStyle: { ...(label ? { fontSize: label } : {}), ...(leg.textStyle as Record<string, unknown> ?? {}), color: textColor } };
+    option.legend = { ...leg, textStyle: { ...(label ? { fontSize: label } : {}), color: textColor, ...(leg.textStyle as Record<string, unknown> ?? {}) } };
   }
 }
 
@@ -149,9 +173,11 @@ function applyPartStyle(option: Record<string, unknown>, { token }: ChartTheme, 
   }
 }
 
-/** A waterfall's increases, decreases and totals in the colours the page gives them, where it gives any. */
-function colorSteps(option: Record<string, unknown>, theme: ChartTheme): void {
+/** A waterfall's increases, decreases and totals in the colours the page gives them, where it gives any and the spec none. */
+function colorSteps(option: Record<string, unknown>, theme: ChartTheme, own: unknown): void {
+  if (Array.isArray(own) && own.length > 0) return;
   for (const s of option.series as { name?: string; itemStyle?: object }[]) {
+    if ((own as Record<string, unknown> | undefined)?.[s.name ?? '']) continue;
     const name = STEP_COLORS[s.name ?? ''];
     const color = name && (theme.color ?? theme.token)(name);
     if (color) s.itemStyle = { ...s.itemStyle, color };

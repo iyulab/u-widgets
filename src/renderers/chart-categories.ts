@@ -33,7 +33,9 @@ export function readCategories(option: Record<string, unknown>): ChartCategories
   if (!axis) return null;
   const { data = [], axisLabel } = axisOf(`${axis}Axis`)!;
   const write = axisLabel?.formatter;
-  const series = (option.series as { name?: string; data?: unknown[]; label?: unknown }[] | undefined) ?? [];
+  // A series kept out of the tooltip (the totals over a stack) names no value of its own.
+  const series = ((option.series as { name?: string; data?: unknown[]; tooltip?: { show?: boolean } }[] | undefined) ?? [])
+    .filter((s) => s.tooltip?.show !== false);
   const format = (option.tooltip as { valueFormatter?: (value: unknown) => unknown } | undefined)?.valueFormatter ?? String;
   const valueAt = (s: { data?: unknown[] }, i: number) => {
     const item = s.data?.[i];

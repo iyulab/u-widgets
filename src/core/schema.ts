@@ -238,9 +238,9 @@ export function validate(spec: unknown, _depth = 0): ValidationResult {
     }
   }
 
-  // A status card is named by its `title`; without one it draws nothing.
+  // A status card is named by its `title`; without one a reader cannot tell which asset it is.
   if (widget === 'status-card' && obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data) && !('title' in obj.data)) {
-    warnings.push('data has no "title" — the status card draws nothing');
+    warnings.push('data has no "title" — the status card does not say what it is about');
   }
 
   // Validate mapping fields against data

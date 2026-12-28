@@ -4,8 +4,8 @@ import { OPTION_TYPES, WIDGET_OPTIONS, getWidgetOptions } from './widget-meta.js
 import { checkMediaUrl, getMediaOrigins } from './media.js';
 import { FRAMES, isFrame } from './frame.js';
 
-/** The options every widget reads, whatever its own list says: the frame it is drawn in (`u-widget` applies it to any widget). */
-const UNIVERSAL_OPTIONS = new Set(['frame']);
+/** The options every widget reads, whatever its own list says: the frame it is drawn in, and whether that frame is compact (`u-widget` applies both to any widget). */
+const UNIVERSAL_OPTIONS = new Set(['frame', 'compact']);
 
 /** The top-level keys a spec may carry, besides `widget` — anything else is not read by any widget. */
 const SPEC_KEYS = new Set([
@@ -22,21 +22,27 @@ const SPEC_KEYS = new Set([
  *   field a reference line or a series does not have (or of the wrong kind) are warnings, each naming what that place takes — and an option of the widget written at the top level says to
  *   move it into `options`.
  *
+ * The widgets a `compose` holds are held to the same, and named by their place: `children[0]: …`.
+ *
  * `validate` stays the lighter check a renderer runs; this one needs the catalog, so it lives in `./tools`.
  */
 export function checkSpec(spec: unknown): ValidationResult {
   const base = validate(spec);
   if (!base.valid || spec === null || typeof spec !== 'object') return base;
-  const obj = spec as Record<string, unknown>;
+  const found = checkCatalog(spec as Record<string, unknown>, help().map((info) => info.widget));
+  return result([...base.issues, ...found.issues], [...base.warnings, ...found.warnings]);
+}
+
+/** What the catalog has against a spec `validate` found sound — its depth held, so the children are walked without a count. */
+function checkCatalog(obj: Record<string, unknown>, known: readonly string[]): { issues: ValidationIssue[]; warnings: string[] } {
   const widget = obj.widget as string;
-  const known = help().map((info) => info.widget);
-  const warnings = [...base.warnings];
+  const warnings: string[] = [];
 
   if (!known.includes(widget)) {
     const issue: ValidationIssue = { code: 'widget-unknown', params: { widget }, path: [] };
     const near = known.filter((name) => oneEditApart(name, widget) || oneEditApart(name.split('.').pop() ?? name, widget));
     if (near.length) warnings.push(`did you mean ${near.map((n) => `"${n}"`).join(', ')}?`);
-    return result([issue], warnings);
+    return { issues: [issue], warnings };
   }
 
   const optionKeys = new Set(widget in WIDGET_OPTIONS ? getWidgetOptions(widget).map((info) => info.key) : []);
@@ -55,7 +61,9 @@ export function checkSpec(spec: unknown): ValidationResult {
     for (const [key, value] of Object.entries(options as Record<string, unknown>)) {
       const info = allowed.get(key);
       if (!info && UNIVERSAL_OPTIONS.has(key)) {
-        if (!isFrame(value) && value !== 'none') warnings.push(`options.frame ${JSON.stringify(value)} is not a frame — ${[...FRAMES, 'none'].join(', ')}`);
+        const problem = key === 'compact' ? typeProblem(value, 'boolean') : undefined;
+        if (problem) warnings.push(`options.compact ${problem}`);
+        if (key === 'frame' && !isFrame(value) && value !== 'none') warnings.push(`options.frame ${JSON.stringify(value)} is not a frame — ${[...FRAMES, 'none'].join(', ')}`);
         continue;
       }
       if (!info) {
@@ -71,8 +79,18 @@ export function checkSpec(spec: unknown): ValidationResult {
   }
 
   warnings.push(...mediaWarnings(widget, obj.data));
+  // A chart may be drawn wholly through `options.echarts`, its rows left empty.
+  if (widget.startsWith('chart.') && Array.isArray(obj.data) && obj.data.length === 0 && !(options as Record<string, unknown> | undefined)?.echarts) warnings.push(`data is empty — ${widget} draws nothing until it has rows`);
 
-  return result(base.issues, warnings);
+  const issues: ValidationIssue[] = [];
+  if (widget === 'compose') {
+    (obj.children as Record<string, unknown>[]).forEach((child, i) => {
+      const inner = checkCatalog(child, known);
+      issues.push(...inner.issues.map((issue) => ({ ...issue, path: [`children[${i}]`, ...issue.path] })));
+      warnings.push(...inner.warnings.map((w) => `children[${i}]: ${w}`));
+    });
+  }
+  return { issues, warnings };
 }
 
 /**
@@ -143,6 +161,17 @@ function typeProblem(value: unknown, type: string, values?: readonly string[]): 
   if (values) return values.includes(value as string) ? undefined : `should be one of ${values.map((v) => `"${v}"`).join(', ')}, not ${JSON.stringify(value)}`;
   if (type === 'number' || type === 'string' || type === 'boolean') {
     return typeof value === type ? undefined : `should be a ${type}, not ${JSON.stringify(value)}`;
+  }
+  // `boolean | "total"` — a switch that also takes a word.
+  if (/^boolean( \| "[^"]*")+$/.test(type)) {
+    const words = [...type.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+    return typeof value === 'boolean' || words.includes(value as string)
+      ? undefined
+      : `should be true, false or ${words.map((w) => `"${w}"`).join(', ')}, not ${JSON.stringify(value)}`;
+  }
+  if (type === 'string[] | object') {
+    const values = value !== null && typeof value === 'object' ? Object.values(value) : [undefined];
+    return values.every((v) => typeof v === 'string') ? undefined : `should be a list of strings, or an object of strings by value, not ${JSON.stringify(value)}`;
   }
   if (type === 'string[]') {
     return Array.isArray(value) && value.every((v) => typeof v === 'string') ? undefined : `should be a list of strings, not ${JSON.stringify(value)}`;

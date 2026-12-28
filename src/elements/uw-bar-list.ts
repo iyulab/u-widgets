@@ -1,8 +1,9 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { localeStringsOf, formatTemplate } from '../core/locale.js';
-import { formatValue } from '../core/format.js';
+import { formatValue, withUnit } from '../core/format.js';
 import { segmentFraction, segmentStyles } from '../core/meter.js';
 import { normalizeTone, toneStyles, type Tone } from '../core/tone.js';
 import { themeStyles } from '../styles/tokens.js';
@@ -19,6 +20,20 @@ interface Row {
 
 /** More glyphs than this in a row is no longer a count one can read at a glance — the row is drawn as a bar. */
 const MAX_GLYPHS = 60;
+
+/**
+ * A row's key: its label, and which of the rows with that label it is. A row that changes its place in a sorted list keeps its own
+ * bar, so the bar moves from its own last length and not from that of the row that stood there.
+ */
+function rowKeys(rows: readonly Row[]): (row: Row) => string {
+  const seen = new Map<string, number>();
+  const keys = new Map(rows.map((row) => {
+    const nth = seen.get(row.label) ?? 0;
+    seen.set(row.label, nth + 1);
+    return [row, `${nth} ${row.label}`] as const;
+  }));
+  return (row) => keys.get(row)!;
+}
 
 function text(value: unknown): string | undefined {
   return value === undefined || value === null || value === '' ? undefined : String(value);
@@ -39,11 +54,13 @@ function positive(value: unknown): number | undefined {
  * into twenty segments, as an instrument's is, and lights whole ones. `options.maxItems` shows
  * the first rows and says how many more; `options.sort` (`desc` or `asc`) orders the rows by value first, so the first rows
  * are the largest or the smallest — a top three — while the bars still share the scale of all of them.
+ * `options.layout: "inline"` puts a row's name, bar and value on one line.
  */
 @customElement('uw-bar-list')
 export class UwBarList extends LitElement {
   static styles = [themeStyles, toneStyles, segmentStyles, css`
     :host {
+      container: uw-bar-list / inline-size;
       display: flex;
       flex-direction: column;
       font-family: var(--u-widget-font-family);
@@ -78,7 +95,7 @@ export class UwBarList extends LitElement {
       background: color-mix(in srgb, var(--u-widget-text-secondary, #5b6777) 18%, transparent);
       overflow: hidden;
     }
-    .fill { height: 100%; border-radius: inherit; background: var(--tone, var(--u-widget-primary, #4f46e5)); }
+    .fill { height: 100%; border-radius: inherit; background: var(--tone, var(--u-widget-primary, #4f46e5)); transition: width var(--u-widget-duration-slow, 300ms) ease; }
 
     .glyphs {
       line-height: 1.1;
@@ -94,13 +111,19 @@ export class UwBarList extends LitElement {
       line-height: 1.3;
     }
     /* compact: a row is one line — label, bar, value — so a list of a dozen fits a small box. */
-    .rows[data-compact] { gap: 4px; }
+    /* The columns are the list's, not each row's: every bar starts and ends at the same place. */
+    .rows[data-compact] {
+      display: grid;
+      grid-template-columns: fit-content(38%) minmax(0, 1fr) auto;
+      align-content: start;
+      gap: 4px 8px;
+    }
     .rows[data-compact] .row {
       display: grid;
-      grid-template-columns: minmax(3em, 38%) minmax(0, 1fr) auto;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
       align-items: center;
-      column-gap: 8px;
-      row-gap: 0;
+      gap: 0 8px;
     }
     .rows[data-compact] .head { display: contents; }
     .rows[data-compact] .label { grid-column: 1; grid-row: 1; }
@@ -108,8 +131,31 @@ export class UwBarList extends LitElement {
     .rows[data-compact] .glyphs { grid-column: 2; grid-row: 1; }
     .rows[data-compact] .bar { height: 6px; }
     .rows[data-compact] .bar:not([data-segments]) { border-radius: 3px; }
-    .rows[data-compact] .value { grid-column: 3; grid-row: 1; }
+    .rows[data-compact] .value { grid-column: 3; grid-row: 1; text-align: end; }
     .rows[data-compact] .note { grid-column: 1 / -1; }
+    /* inline: name, bar and value on one line. The name column is as wide as the longest name, up to two fifths. In a box too
+       narrow for a bar beside its words the rows stay stacked. */
+    @container uw-bar-list (min-width: 15rem) {
+      .rows[data-inline] {
+        display: grid;
+        grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
+        align-content: start;
+        column-gap: 10px;
+      }
+      .rows[data-inline] .row {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+        align-items: center;
+        gap: 0 10px;
+      }
+      .rows[data-inline] .head { display: contents; }
+      .rows[data-inline] .label { grid-column: 1; grid-row: 1; }
+      .rows[data-inline] .bar,
+      .rows[data-inline] .glyphs { grid-column: 2; grid-row: 1; }
+      .rows[data-inline] .value { grid-column: 3; grid-row: 1; text-align: end; }
+      .rows[data-inline] .note { grid-column: 2 / -1; }
+    }
     .more {
       flex: none;
       margin-top: 6px;
@@ -141,8 +187,8 @@ export class UwBarList extends LitElement {
     const strings = localeStringsOf(this.spec);
 
     return html`
-      <ul class="rows" part="rows" role="list" aria-label=${this.spec?.title ?? nothing} ?data-compact=${options.compact === true}>
-        ${shown.map(r => {
+      <ul class="rows" part="rows" role="list" aria-label=${this.spec?.title ?? nothing} ?data-compact=${options.compact === true} ?data-inline=${options.layout === 'inline'}>
+        ${repeat(shown, rowKeys(shown), r => {
           const max = r.max ?? scale;
           const fraction = max > 0 ? Math.min(1, Math.max(0, r.value / max)) : 0;
           const on = Math.round(Math.max(0, r.value) / per);
@@ -155,7 +201,7 @@ export class UwBarList extends LitElement {
               </div>
               ${asGlyphs
                 ? html`<div class="glyphs" part="glyphs" aria-hidden="true">${glyph.repeat(on)}<span class="rest">${glyph.repeat(all - on)}</span></div>`
-                : html`<div class="bar" part="bar" ?data-segments=${segments} aria-hidden="true"><div class="fill" style="width:${((segments ? segmentFraction(fraction) : fraction) * 100).toFixed(1)}%"></div></div>`}
+                : html`<div class="bar" part="bar" ?data-segments=${segments} aria-hidden="true"><div class="fill" .style=${`width:${((segments ? segmentFraction(fraction) : fraction) * 100).toFixed(1)}%`}></div></div>`}
               ${r.note ? html`<div class="note" part="note">${r.note}</div>` : nothing}
             </li>`;
         })}
@@ -178,7 +224,7 @@ export class UwBarList extends LitElement {
         return [{
           label: String(r.label),
           value,
-          text: `${typeof r.format === 'string' ? formatValue(value, r.format, locale) : String(value)}${text(r.unit) ? ` ${r.unit}` : ''}`,
+          text: withUnit(typeof r.format === 'string' ? formatValue(value, r.format, locale) : String(value), text(r.unit), ' '),
           max: positive(r.max),
           tone: normalizeTone(r.tone, 'uw-bar-list'),
           note: text(r.note),

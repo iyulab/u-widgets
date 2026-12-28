@@ -10,6 +10,7 @@ import {
   VisualMapComponent,
   GraphicComponent,
 } from 'echarts/components';
+import { LabelLayout } from 'echarts/features';
 
 /** Every chart and component a `chart.*` widget draws with; the renderer is the caller's. */
 export const CHART_MODULES = [
@@ -31,4 +32,5 @@ export const CHART_MODULES = [
   MarkPointComponent,
   VisualMapComponent,
   GraphicComponent,
+  LabelLayout,
 ];

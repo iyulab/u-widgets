@@ -122,6 +122,28 @@ describe('uw-chart', () => {
     expect(container?.getAttribute('aria-label')).toBe('chart.line chart');
   });
 
+  it('puts the values beside the picture for a screen reader, and in its place when the reader asks', async () => {
+    const spec = { widget: 'chart.bar', title: 'Output', data: [{ name: 'A', value: 10 }] };
+    const plain = await render(createElement(spec));
+    expect(plain.querySelector('caption')?.textContent).toBe('Output');
+    expect([...plain.querySelectorAll('tbody th, tbody td')].map((c) => c.textContent)).toEqual(['A', '10']);
+    expect(plain.querySelector('button')).toBeNull();
+    expect(plain.querySelector('[part="table"]')?.hasAttribute('data-shown')).toBe(false);
+
+    const el = createElement({ ...spec, options: { viewAsTable: true } });
+    const root = await render(el);
+    const button = root.querySelector('button')!;
+    expect(button.textContent).toBe('Show as table');
+    button.click();
+    await el.updateComplete;
+    expect(root.querySelector('[part="table"]')?.hasAttribute('data-shown')).toBe(true);
+    expect(root.querySelector('.chart-container')?.hasAttribute('data-hidden')).toBe(true);
+    expect(button.textContent).toBe('Show chart');
+    button.click();
+    await el.updateComplete;
+    expect(root.querySelector('.chart-container')?.hasAttribute('data-hidden')).toBe(false);
+  });
+
   it('has role="img" on chart container', async () => {
     const el = createElement({
       widget: 'chart.pie',

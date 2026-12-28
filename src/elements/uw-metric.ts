@@ -2,7 +2,7 @@ import { LitElement, html, svg, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { themeStyles } from '../styles/tokens.js';
-import { formatValue } from '../core/format.js';
+import { formatValue, withUnit } from '../core/format.js';
 import { meterStyles, readMeter, renderMeter, withTarget, type Meter } from '../core/meter.js';
 import { localeStringsOf, formatTemplate } from '../core/locale.js';
 import { normalizeEmphasis, normalizeTone, toneLabel, toneStyles, type Emphasis, type Tone } from '../core/tone.js';
@@ -124,12 +124,14 @@ function toMetricData(
   // (stat-group은 항목별 format이 자연스럽고, 단일 metric은 options.format이 자연스러움)
   const format = (data.format as string | undefined) ?? optionFormat;
   const write = (v: number, f: unknown, unit: unknown) =>
-    `${typeof f === 'string' ? formatValue(v, f, locale) : String(v)}${typeof unit === 'string' && unit !== '' ? ` ${unit}` : ''}`;
+    withUnit(typeof f === 'string' ? formatValue(v, f, locale) : String(v), typeof unit === 'string' ? unit : undefined, ' ');
+  const value = format ? formatValue(rawValue, format, locale) : (rawValue ?? 0);
   return {
-    value: format ? formatValue(rawValue, format, locale) : (rawValue ?? 0),
+    value,
     raw: rawValue,
     label: data.label as string | undefined,
-    unit: data.unit as string | undefined,
+    // Drawn beside the figure in its own size — unless the figure already carries it (`90%` with the unit `%`).
+    unit: withUnit(String(value), data.unit) === String(value) ? undefined : data.unit as string,
     prefix: data.prefix as string | undefined,
     suffix: data.suffix as string | undefined,
     change: data.change as number | undefined,
@@ -140,7 +142,7 @@ function toMetricData(
     changeUnit: typeof data.changeUnit === 'string' ? data.changeUnit : undefined,
     target:
       typeof data.target === 'number' || (typeof data.target === 'string' && data.target !== '')
-        ? `${(data.prefix as string | undefined) ?? ''}${format ? formatValue(data.target, format, locale) : String(data.target)}${typeof data.unit === 'string' && data.unit !== '' ? ` ${data.unit}` : ''}${(data.suffix as string | undefined) ?? ''}`
+        ? `${(data.prefix as string | undefined) ?? ''}${withUnit(format ? formatValue(data.target, format, locale) : String(data.target), data.unit, ' ')}${(data.suffix as string | undefined) ?? ''}`
         : undefined,
     icon: data.icon as string | undefined,
     note: typeof data.note === 'string' && data.note !== '' ? data.note : undefined,

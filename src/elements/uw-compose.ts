@@ -31,10 +31,22 @@ export class UwCompose extends LitElement {
 
     .compose-title {
       flex: none;
+      font-family: var(--u-widget-font-display);
       font-size: 1.125rem;
       font-weight: 600;
       color: var(--u-widget-text, #1a1a2e);
       margin-bottom: 12px;
+    }
+
+    .compose-title[data-described] { margin-bottom: 2px; }
+    .compose-description {
+      flex: none;
+      font-family: var(--u-widget-font-family);
+      margin-bottom: 12px;
+      font-size: var(--u-widget-font-size-label, 0.8125rem);
+      line-height: 1.35;
+      color: var(--u-widget-text-secondary, #5b6777);
+      overflow-wrap: anywhere;
     }
 
     /* 레이아웃 층이 스크롤 주인이다 — 제목은 제자리에 두고 자식들만 넘긴다.
@@ -137,18 +149,21 @@ export class UwCompose extends LitElement {
     const title = this.spec.title;
     const items = children.map((c: UWidgetChildSpec) => this._child(c));
 
+    const { description } = this.spec;
+    const heading = html`${title ? html`<div class="compose-title" part="title" ?data-described=${!!description}>${title}</div>` : nothing}${description ? html`<div class="compose-description" part="description">${description}</div>` : nothing}`;
+
     const roleAttr = title ? 'region' : undefined;
 
     if (layout === 'row') {
-      return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${title ? html`<div class="compose-title" part="title">${title}</div>` : nothing}<div class="layout-row" part="layout">${items}</div></div>`;
+      return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${heading}<div class="layout-row" part="layout">${items}</div></div>`;
     }
 
     if (layout === 'grid') {
       const gridCols = this._gridColumns(columns);
-      return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${title ? html`<div class="compose-title" part="title">${title}</div>` : nothing}<div class="layout-grid" part="layout" style="grid-template-columns: ${gridCols}">${items}</div></div>`;
+      return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${heading}<div class="layout-grid" part="layout" .style=${`grid-template-columns: ${gridCols}`}>${items}</div></div>`;
     }
 
-    return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${title ? html`<div class="compose-title" part="title">${title}</div>` : nothing}<div class="layout-stack" part="layout">${items}</div></div>`;
+    return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${heading}<div class="layout-stack" part="layout">${items}</div></div>`;
   }
 
   /** Compute grid-template-columns from options.widths or fallback to equal columns. */
@@ -182,14 +197,14 @@ export class UwCompose extends LitElement {
     if (child.collapsed) {
       const summary = child.title || 'Details';
       return html`
-        <details class="child-collapsed" part="child" style=${spanStyle || nothing}>
+        <details class="child-collapsed" part="child" .style=${spanStyle}>
           <summary part="collapsed-summary">${summary}</summary>
           <div class="collapsed-content">${widgetHtml}</div>
         </details>
       `;
     }
 
-    return html`<div class="child" style=${spanStyle || nothing} part="child" data-frame=${frame ?? nothing}>${widgetHtml}</div>`;
+    return html`<div class="child" .style=${spanStyle} part="child" data-frame=${frame ?? nothing}>${widgetHtml}</div>`;
   }
 }
 
