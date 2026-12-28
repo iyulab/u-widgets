@@ -36,6 +36,8 @@ describe('checkSpec', () => {
     expect(checkSpec({ ...base, options: { frame: 'block' } }).warnings).toEqual([]);
     expect(checkSpec({ ...base, options: { frame: 'none' } }).warnings).toEqual([]);
     expect(checkSpec({ widget: 'chart.line', data: [{ x: 1, y: 2 }], options: { frame: 'double' } }).warnings).toEqual([]);
+    expect(checkSpec({ widget: 'chart.line', data: [{ x: 1, y: 2 }], options: { frame: 'card', compact: true } }).warnings).toEqual([]);
+    expect(checkSpec({ widget: 'chart.line', data: [{ x: 1, y: 2 }], options: { compact: 'yes' } }).warnings).toEqual([expect.stringContaining('options.compact')]);
     expect(checkSpec({ ...base, options: { frame: 'frilly' } }).warnings).toEqual([expect.stringContaining('options.frame "frilly" is not a frame — card, glass, flat, glow')]);
     // other options a widget does not have still warn
     expect(checkSpec({ ...base, options: { frame: 'card', bogus: 1 } }).warnings).toEqual([expect.stringContaining('options.bogus is not an option of header')]);

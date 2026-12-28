@@ -4,8 +4,8 @@ import { OPTION_TYPES, WIDGET_OPTIONS, getWidgetOptions } from './widget-meta.js
 import { checkMediaUrl, getMediaOrigins } from './media.js';
 import { FRAMES, isFrame } from './frame.js';
 
-/** The options every widget reads, whatever its own list says: the frame it is drawn in (`u-widget` applies it to any widget). */
-const UNIVERSAL_OPTIONS = new Set(['frame']);
+/** The options every widget reads, whatever its own list says: the frame it is drawn in, and whether that frame is compact (`u-widget` applies both to any widget). */
+const UNIVERSAL_OPTIONS = new Set(['frame', 'compact']);
 
 /** The top-level keys a spec may carry, besides `widget` — anything else is not read by any widget. */
 const SPEC_KEYS = new Set([
@@ -61,7 +61,9 @@ function checkCatalog(obj: Record<string, unknown>, known: readonly string[]): {
     for (const [key, value] of Object.entries(options as Record<string, unknown>)) {
       const info = allowed.get(key);
       if (!info && UNIVERSAL_OPTIONS.has(key)) {
-        if (!isFrame(value) && value !== 'none') warnings.push(`options.frame ${JSON.stringify(value)} is not a frame — ${[...FRAMES, 'none'].join(', ')}`);
+        const problem = key === 'compact' ? typeProblem(value, 'boolean') : undefined;
+        if (problem) warnings.push(`options.compact ${problem}`);
+        if (key === 'frame' && !isFrame(value) && value !== 'none') warnings.push(`options.frame ${JSON.stringify(value)} is not a frame — ${[...FRAMES, 'none'].join(', ')}`);
         continue;
       }
       if (!info) {
