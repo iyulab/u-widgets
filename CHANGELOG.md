@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-28
+
 ### Added
 
 - **`--u-widget-chart-height` can be set on any ancestor.** Each widget declared it on itself, which hid the value of the page around it, so a page could only set it on the widget. Unset, a chart is 300px tall as before.
