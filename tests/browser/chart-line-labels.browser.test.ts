@@ -13,13 +13,13 @@ afterEach(() => { document.body.replaceChildren(); });
 
 const frames = async (ms = 60) => { await new Promise((r) => setTimeout(r, ms)); };
 
-async function mount(width: number, referenceLines: object[], echarts?: object): Promise<{ widget: HTMLElement; chart: Chart; root: ShadowRoot }> {
+async function mount(width: number, referenceLines: object[], echarts?: object, data: object[] = Array.from({ length: 51 }, (_, x) => ({ x: x * 30, y: 100 - x * 3.5 }))): Promise<{ widget: HTMLElement; chart: Chart; root: ShadowRoot }> {
   const widget = document.createElement('u-widget') as HTMLElement & { spec: unknown; locale: string; updateComplete: Promise<unknown> };
   widget.style.cssText = `display:block;width:${width}px;height:360px`;
   widget.locale = 'de';
   widget.spec = {
     widget: 'chart.line',
-    data: Array.from({ length: 51 }, (_, x) => ({ x: x * 30, y: 100 - x * 3.5 })),
+    data,
     mapping: { x: 'x', y: 'y' },
     options: { xAxisType: 'value', animate: false, referenceLines, ...(echarts ? { echarts } : {}) },
   };
@@ -127,5 +127,22 @@ describe('a reference line near the left edge', () => {
     const { chart } = await mount(328, [{ axis: 'x', value: 90, label: 'Maximum' }], { yAxis: { name: 'Prozessgröße', nameGap: 40 } });
     expect(box(chart, '120').y - box(chart, 'Prozessgröße').y).toBeGreaterThan(40);
     expect(box(chart, '120').y - box(chart, 'Prozessgröße').y).toBeLessThan(56);
+  });
+
+  // The y axis stands on the zero of a measured x axis, and its name with it.
+  const crossing = Array.from({ length: 15 }, (_, i) => ({ x: i * 5 - 30, y: 2 + i / 5 }));
+
+  it('finds the name over the zero of an x axis that runs through it', async () => {
+    const { chart } = await mount(328, [{ axis: 'x', value: 5, label: 'Aktuell' }], { yAxis: { name: 'Carnot-COP' } }, crossing);
+    const boxes = [box(chart, 'Aktuell'), box(chart, 'Carnot-COP')];
+    expect(overlap(boxes[0], boxes[1]), JSON.stringify(boxes)).toBe(false);
+  });
+
+  it('does not lift that name for a label at the left edge', async () => {
+    const top = async (lines: object[]) => {
+      const { chart } = await mount(600, lines, { yAxis: { name: 'COP' } }, crossing);
+      return box(chart, '4').y - box(chart, 'COP').y;
+    };
+    expect(await top([{ axis: 'x', value: -28, label: 'Aktuell' }])).toBeCloseTo(await top([{ axis: 'x', value: 30, label: 'Aktuell' }]), 0);
   });
 });

@@ -28,6 +28,7 @@ export default defineConfig({
           'echarts/core': ECHARTS,
           'echarts/charts': ECHARTS,
           'echarts/components': ECHARTS,
+          'echarts/features': ECHARTS,
           'echarts/renderers': ECHARTS,
         },
       },

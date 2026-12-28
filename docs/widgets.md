@@ -878,6 +878,8 @@ page — `theme="light"` on a light paper in a dark page — so the tone colours
   spec='{"widget":"metric","title":"Takings","data":{"value":1284},"options":{"frame":"ticket"}}'></u-widget>
 ```
 
+`options.compact: true` closes the panel's padding, whatever the widget in it — give it to every framed widget of a dense page and their titles stand in one line.
+
 In a `compose`, `options.frame` draws every child in that frame. A word that is not a frame draws none and warns once.
 
 ### Dark mode

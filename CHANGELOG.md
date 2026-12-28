@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **A vertical reference line's label is not written over the name of the y axis.** Near the left edge the two met above the plot; the name now stands over the label where they would. `options.echarts.yAxis.nameGap` still decides where it is given.
+
+## [0.57.1] - 2026-12-28
+
+### Fixed
+
+- **`chart.gantt` reads a timestamp of any precision.** A first `start` longer than 30 characters — seven fraction digits and an offset, `2026-12-28T10:09:23.5630036+09:00` — was not taken as a date, and the chart drew its rows with no bars. A table column of such times is now also read as one of times. When no interval of a chart can be drawn, the console says which values it read.
+- **A reference line past the data is drawn on every axis that measures.** A due date before the first bar of a `chart.gantt`, or a limit beyond the points of a `chart.scatter` or of a numeric x axis, was left out; the axis now reaches it. A `min` or `max` in `options.echarts` still wins.
+- **`checkSpec` takes `options.compact` for any widget.** The frame has always read it — it closes the panel's padding — but the check called it unknown on a widget without a compact form of its own.
+
+## [0.57.0] - 2026-12-28
+
 ### Added
 
 - **`--u-widget-chart-height` can be set on any ancestor.** Each widget declared it on itself, which hid the value of the page around it, so a page could only set it on the widget. Unset, a chart is 300px tall as before.
@@ -12,8 +26,10 @@
 
 ### Fixed
 
+- **A time axis names its months in the widget's locale.** The default ticks of `chart.gantt` and of a `time` axis in `options.echarts` had English month names on every page (`29 · Dec · 3`); a Korean one now reads `29 · 12월 · 3`. `xFormat` and a formatter in `options.echarts` still win.
+- **`showLabel` on a stacked bar writes a value only where its segment has the room.** A segment of zero wrote its `0` over its neighbour's edge, and a narrow one ran past its sides. The tooltip still has every value.
+- **The `lastValue` figures of lines that end close together are laid out apart.** They were written over each other; the upper ones now stand over the points and the lower ones under them, and they are laid out again when the chart is resized.
 - **A printed chart is whole, and reads on white.** It kept the width it had on the screen, so its right part fell off the paper, and a dark one printed pale text. It is redrawn for paper before the page is printed, and every widget prints with the light colours. `--u-widget-chart-print-width` sets the width for another page size.
-- **A vertical reference line's label is not written over the name of the y axis.** Near the left edge the two met above the plot; the name now stands over the label where they would. `options.echarts.yAxis.nameGap` still decides where it is given.
 - **Long numbers on a value x axis do not run into each other.** Ticks with no room are left out.
 - **A reference line's label beside the plot takes the width of its words.** Twice that was kept free, which on a phone left the plot a few pixels.
 - **The name of an x axis stands under the axis, centred.** It stood beside the axis's end and the plot gave up the name's whole width — on a phone the curve kept a third of the canvas, or a tenth. `options.echarts.xAxis.nameLocation` still decides where it is given.

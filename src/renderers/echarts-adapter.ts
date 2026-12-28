@@ -1,3 +1,4 @@
+import { END_DOT_SIZE, END_LABEL_DISTANCE } from './end-label-layout.js';
 import type { UWidgetSpec, NormalizedMapping, ReferenceLineOption, ChartSeriesOption, LineStyleKeyword } from '../core/types.js';
 import { escapeHtml } from '../core/escape.js';
 import { formatValue, localIsoString, parseDateText, plainCodeDigits, withUnit } from '../core/format.js';
@@ -173,6 +174,8 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
   }
 
   if (isCartesian) reachReferenceLines(result, options);
+  if (widget === 'chart.scatter') reachMeasuredAxes(result, ['xAxis', 'yAxis']);
+  else if (widget === 'chart.gantt' || (isCartesian && options.xAxisType === 'value')) reachMeasuredAxes(result, ['xAxis']);
 
   // Axis config placed at options top-level (instead of options.echarts) is dropped — warn.
   warnMisplacedAxisOptions(options);
@@ -526,8 +529,43 @@ function reachReferenceLines(result: Record<string, unknown>, options: Record<st
     }))
     .filter((v): v is number => typeof v === 'number');
   const axis = [result[key]].flat()[0] as Record<string, unknown> | undefined;
-  if (!data.length || !axis) return;
-  const hi = Math.max(...lines), lo = Math.min(...lines), max = Math.max(...data), min = Math.min(...data);
+  if (axis) reachAxis(axis, lines, data);
+}
+
+/** The same for the axes that measure besides a cartesian chart's value axis: a gantt's x, a line's over numbers, both of a scatter. */
+function reachMeasuredAxes(result: Record<string, unknown>, keys: readonly ('xAxis' | 'yAxis')[]): void {
+  const series = (result.series as Record<string, unknown>[] | undefined) ?? [];
+  const marks = series.flatMap((s) => ((s.markLine as { data?: Record<string, unknown>[] } | undefined)?.data ?? []));
+  const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  for (const key of keys) {
+    const dim = key === 'xAxis' ? 0 : 1;
+    const axis = [result[key]].flat()[0] as Record<string, unknown> | undefined;
+    if (axis?.type !== 'value' && axis?.type !== 'time') continue;
+    const data = series.flatMap((s) => {
+      // A custom series says which of its values lie on the axis (a gantt's start and end).
+      const dims = [((s.encode as Record<string, number | number[]> | undefined)?.[key[0]!] ?? dim)].flat();
+      return (Array.isArray(s.data) ? s.data : []).flatMap((p) => {
+        const v = (p as { value?: unknown } | null)?.value ?? p;
+        return Array.isArray(v) ? dims.map((d) => v[d]) : [];
+      });
+    }).filter(isNumber);
+    reachAxis(axis, marks.map((m) => m[key]).filter(isNumber), data);
+  }
+}
+
+/** Takes an axis out past the data to the `lines` that lie beyond it. */
+function reachAxis(axis: Record<string, unknown>, lines: readonly number[], data: readonly number[]): void {
+  if (!lines.length || !data.length) return;
+  const least = (values: readonly number[]) => values.reduce((a, b) => Math.min(a, b));
+  const most = (values: readonly number[]) => values.reduce((a, b) => Math.max(a, b));
+  const lo = least(lines), hi = most(lines), min = least(data), max = most(data);
+  if (axis.type === 'time') {
+    // An instant has no round number to end at; the line only stands clear of the plot's edge.
+    const room = (Math.max(hi, max) - Math.min(lo, min)) / 50;
+    if (hi > max) axis.max = hi + room;
+    if (lo < min) axis.min = lo - room;
+    return;
+  }
   if (hi > max) axis.max = roundAway(hi + (hi - Math.min(0, min)) / 50, 1);
   if (lo < min && (axis.scale || lo < 0)) axis.min = roundAway(lo - (Math.max(0, max) - lo) / 50, -1);
 }
@@ -823,7 +861,10 @@ function buildScatter(
   const refLines = options.referenceLines as ReferenceLineOption[] | undefined;
   if (Array.isArray(refLines) && refLines.length > 0) {
     const firstSeries = (result.series as Record<string, unknown>[])[0];
-    firstSeries.markLine = buildMarkLine(refLines);
+    // An x line past the points stands at the plot's right end with its label over it, where a y line's label goes otherwise.
+    const right = Math.max(...refLines.filter((rl) => rl.axis === 'x').map((rl) => Number(rl.value)));
+    const crowded = data.every((row) => Number(row[xField]) < right);
+    firstSeries.markLine = buildMarkLine(refLines, undefined, 'end', () => (crowded ? 'insideStartTop' : 'insideEndTop'));
   }
 
   return result;
@@ -1473,6 +1514,10 @@ function buildGantt(
     bucket.items.push({ row: name, label, ...(texture.hatch || texture.dashed ? { texture } : {}), rawStart: row[startField], rawEnd: row[endField] });
   });
 
+  if (groups.size === 0) {
+    console.warn(`[@iyulab/u-widgets] chart.gantt: no interval is drawn — no row has a number or a date in both "${startField}" and "${endField}" (first row: ${JSON.stringify([records[0]![startField], records[0]![endField]])})`);
+  }
+
   const showLabel = options.showLabel !== false;
   const refLines = options.referenceLines as ReferenceLineOption[] | undefined;
   const seriesItems: GanttItem[][] = [];
@@ -1655,7 +1700,7 @@ function applyTooltipValueFormat(result: Record<string, unknown>, fmt: string, l
 /**
  * Data labels on a bar, line or area chart's series: the value, written in the value axis's format and unit. A bar
  * writes it above (to the right when horizontal, inside when stacked, where a label above would sit on the next
- * segment); a line writes it above its point. A series the spec gave its own `label` keeps it.
+ * segment, and only where the segment has the room); a line writes it above its point. A series the spec gave its own `label` keeps it.
  */
 function applyValueLabels(
   result: Record<string, unknown>,
@@ -1677,9 +1722,19 @@ function applyValueLabels(
         return typeof raw === 'number' ? format(raw) : String(raw ?? '');
       };
     }
-    return { ...s, label };
+    return { ...s, label, ...(position === 'inside' && { labelLayout: keepInside }) };
   });
 }
+
+/** Off the canvas: a layout can move a label or let it give way to another one, but not leave it out. */
+const LEFT_OUT = { x: -9999, y: -9999 };
+
+/** A value is written inside its segment only where it fits — one of zero has no width at all; the tooltip still has it. */
+function keepInside({ rect, labelRect }: { rect: LabelBox; labelRect: LabelBox }): { x?: number; y?: number } {
+  return labelRect.width <= rect.width && labelRect.height <= rect.height ? {} : LEFT_OUT;
+}
+
+interface LabelBox { width: number; height: number }
 
 /** Writes the last values' marks (`markLastValues`) the way the tooltip writes the chart's values. */
 function formatLastValues(result: Record<string, unknown>, fmt: string | undefined, locale?: string, unit?: string): void {
@@ -1723,11 +1778,11 @@ function markLastValues(
     if (along === undefined) return;
     series[i].markPoint = {
       symbol: 'circle',
-      symbolSize: 9,
+      symbolSize: END_DOT_SIZE,
       silent: true,
       data: [{ coord: horizontal ? [height, along] : [along, height], value }],
       // The words end at the point: it stands at the plot's right edge.
-      label: { show: true, position: 'top', align: 'right', distance: 6, fontWeight: 700 },
+      label: { show: true, position: 'top', align: 'right', distance: END_LABEL_DISTANCE, fontWeight: 700 },
     };
   });
 }
@@ -1800,15 +1855,35 @@ function localeNumberFormatter(locale?: string): (value: number) => string {
 }
 
 /**
+ * A time axis's tick by what is new at it, as ECharts chooses it — the year, the month, the day or the time of day — with
+ * the month named in the locale: `29 · 12월 · 3`. The rest is ECharts' own template: figures alone, and no wider, so the
+ * tick where a year begins keeps its room. A tick a step up (the month among days) stays in the axis's `primary` style.
+ */
+function timeTickFormatter(locale?: string): LocaleFormatters['timeFormatter'] {
+  const month = new Intl.DateTimeFormat(locale, { month: 'short' });
+  return (value, _index, tick) => {
+    const at = new Date(value);
+    let text: string;
+    if (at.getMilliseconds()) text = '{HH}:{mm}:{ss} {SSS}';
+    else if (at.getSeconds()) text = '{HH}:{mm}:{ss}';
+    else if (at.getHours() || at.getMinutes()) text = '{HH}:{mm}';
+    else if (at.getDate() > 1) text = '{d}';
+    else text = at.getMonth() > 0 ? month.format(at) : '{yyyy}';
+    return tick?.level ? `{primary|${text}}` : text;
+  };
+}
+
+/**
  * Locale defaults for numbers ECharts would otherwise write itself:
  * - a `value` / `log` axis without a label formatter (xFormat · yFormat · valueAxisFormat set one);
+ * - a `time` axis without one, whose month names ECharts writes in English;
  * - a tooltip without `formatter` / `valueFormatter`, unless a time axis is present (its values are
  *   timestamps that ECharts formats as dates).
  * Runs before the `options.echarts` passthrough and again on the merged option — an axis or a tooltip only the
  * passthrough declares gets the default too. It fills only where no formatter is set, so one the spec sets there still wins.
  */
 function applyLocaleNumberDefaults(result: Record<string, unknown>, locale?: string): void {
-  const { axisFormatter, valueFormatter } = localeFormatters(locale);
+  const { axisFormatter, timeFormatter, valueFormatter } = localeFormatters(locale);
   let hasTimeAxis = false;
 
   for (const key of ['xAxis', 'yAxis'] as const) {
@@ -1816,10 +1891,10 @@ function applyLocaleNumberDefaults(result: Record<string, unknown>, locale?: str
     const withDefault = (a: unknown): unknown => {
       if (!isPlainObject(a)) return a;
       if (a.type === 'time') hasTimeAxis = true;
-      if (a.type !== 'value' && a.type !== 'log') return a;
+      if (a.type !== 'value' && a.type !== 'log' && a.type !== 'time') return a;
       const label = isPlainObject(a.axisLabel) ? a.axisLabel : {};
       if (label.formatter !== undefined) return a;
-      return { ...a, axisLabel: { ...label, formatter: axisFormatter } };
+      return { ...a, axisLabel: { ...label, formatter: a.type === 'time' ? timeFormatter : axisFormatter } };
     };
     if (Array.isArray(axis)) result[key] = axis.map(withDefault);
     else if (axis) result[key] = withDefault(axis);
@@ -1887,6 +1962,7 @@ function labelReferenceValues(result: Record<string, unknown>, locale?: string):
 
 interface LocaleFormatters {
   axisFormatter: (value: number | string) => string;
+  timeFormatter: (value: number, index?: number, tick?: { level?: number }) => string;
   valueFormatter: (value: unknown) => string | string[];
   /** A tick stands at a round value and is written with every digit it has; a point can stand anywhere, and is cut short. */
   pointerFormatter: (point: { value: number | string }) => string;
@@ -1904,6 +1980,7 @@ function localeFormatters(locale?: string): LocaleFormatters {
       typeof v === 'number' ? (Number.isFinite(v) ? format(v) : '-') : v == null || v === '' ? '-' : String(v);
     pair = {
       axisFormatter: (value) => (typeof value === 'number' ? format(value) : String(value)),
+      timeFormatter: timeTickFormatter(locale),
       valueFormatter: (value) => (Array.isArray(value) ? value.map(readable) : readable(value)),
       pointerFormatter: ({ value }) => (typeof value === 'number' ? format(shortNumber(value)) : String(value)),
     };

@@ -33,6 +33,12 @@ describe('isDateLikeString', () => {
     expect(isDateLikeString('abc')).toBe(false);
   });
 
+  it('takes a whole ISO timestamp whatever its precision, and not a long text that starts with a date', () => {
+    expect(isDateLikeString('2026-12-28T10:09:23.5630036+09:00')).toBe(true);
+    expect(isDateLikeString('2026-12-28T10:09:23.123456789+09:00')).toBe(true);
+    expect(isDateLikeString('2026-12-28T10:09:23.5630036 the pump stopped')).toBe(false);
+  });
+
   it('rejects very long strings', () => {
     expect(isDateLikeString('a'.repeat(31))).toBe(false);
   });
