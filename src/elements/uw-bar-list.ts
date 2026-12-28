@@ -96,13 +96,19 @@ export class UwBarList extends LitElement {
       line-height: 1.3;
     }
     /* compact: a row is one line — label, bar, value — so a list of a dozen fits a small box. */
-    .rows[data-compact] { gap: 4px; }
+    /* The columns are the list's, not each row's: every bar starts and ends at the same place. */
+    .rows[data-compact] {
+      display: grid;
+      grid-template-columns: fit-content(38%) minmax(0, 1fr) auto;
+      align-content: start;
+      gap: 4px 8px;
+    }
     .rows[data-compact] .row {
       display: grid;
-      grid-template-columns: minmax(3em, 38%) minmax(0, 1fr) auto;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
       align-items: center;
-      column-gap: 8px;
-      row-gap: 0;
+      gap: 0 8px;
     }
     .rows[data-compact] .head { display: contents; }
     .rows[data-compact] .label { grid-column: 1; grid-row: 1; }
@@ -110,7 +116,7 @@ export class UwBarList extends LitElement {
     .rows[data-compact] .glyphs { grid-column: 2; grid-row: 1; }
     .rows[data-compact] .bar { height: 6px; }
     .rows[data-compact] .bar:not([data-segments]) { border-radius: 3px; }
-    .rows[data-compact] .value { grid-column: 3; grid-row: 1; }
+    .rows[data-compact] .value { grid-column: 3; grid-row: 1; text-align: end; }
     .rows[data-compact] .note { grid-column: 1 / -1; }
     /* inline: name, bar and value on one line. The name column is as wide as the longest name, up to two fifths. In a box too
        narrow for a bar beside its words the rows stay stacked. */
