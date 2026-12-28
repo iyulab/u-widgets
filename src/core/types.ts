@@ -405,7 +405,7 @@ export interface UWidgetSpec {
   id?: string;
   /** Optional display title rendered above the widget. */
   title?: string;
-  /** Optional description text rendered below the title. */
+  /** Optional second line, drawn small under the title — what the values cover: a period, a unit, a source. */
   description?: string;
   /** Inline data — an object (metric/gauge) or array of records (chart/table). */
   data?: Record<string, unknown> | Record<string, unknown>[];

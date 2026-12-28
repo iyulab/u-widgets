@@ -14,7 +14,7 @@ Every u-widget follows a single structure:
   "actions": [ ... ],          // user interactions
   "id": "",                    // unique identifier
   "title": "",                 // optional title
-  "description": ""            // optional description
+  "description": ""            // optional second line, small, under the title: a period, a unit, a source
 }
 ```
 

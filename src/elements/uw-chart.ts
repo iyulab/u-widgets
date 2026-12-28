@@ -165,7 +165,7 @@ export class UwChart extends LitElement {
   render() {
     if (!this.spec) return nothing;
     const label = this.spec.title ?? `${this.spec.widget} chart`;
-    return html`<div class="chart-container" part="chart" role="img" aria-label=${label}></div>`;
+    return html`<div class="chart-container" part="chart" role="img" aria-label=${label} aria-description=${this.spec.description || nothing}></div>`;
   }
 
   protected firstUpdated() {

@@ -9,6 +9,10 @@
 - **`showLabel: "total"` on a stacked `chart.bar`** writes the sum past the end of each stack and nothing on the segments. Turning a series off in the legend counts it out.
 - **`bar-list` `options.layout: "inline"`** puts each row on one line — name, bar, value — with the name column as wide as the longest name. A box narrower than 240px keeps the stacked rows.
 
+### Fixed
+
+- **`description` is drawn under the title of every widget**, small and in the secondary text colour — what the figures cover: a period, a unit, a source. The spec has always taken it, and only `confirm` drew it. It is `::part(description)`, and a chart also carries it as its accessible description. A `header` keeps its own `subtitle`.
+
 ## [0.57.1] - 2026-12-28
 
 ### Fixed
