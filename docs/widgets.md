@@ -120,6 +120,8 @@ commonly answers in, so `data` can be passed as it came:
 | `percent` | `73%` |
 | `percent:1` | `73.5%` |
 | `date` | `2025-01-15` |
+| `date:short` | `1. 15.` (ko), `1/15` (en-US) — month and day, in the locale's order |
+| `date:weekday` | `1. 15. (수)` (ko), `Wed, 1/15` (en-US) — the same with the day of the week |
 | `datetime` | `2025-01-15 14:30` |
 | `time` | `14:30` |
 | `bytes` | `1.2 GB` |
@@ -132,7 +134,7 @@ its parts (`2025-01-15 14:30`, `2025.01.15`), or as compact digits (`20250115`, 
 it writes; a value that is not a valid date is shown as it is.
 
 A number is not read as a date by itself — `20250115` may be a compact date, `12345` is nothing — so epoch timestamps name their unit:
-`date:ms`, `datetime:ms`, `time:ms` for milliseconds and `date:s`, `datetime:s`, `time:s` for seconds since 1970. The moment is written as local wall-clock
+`date:ms`, `datetime:ms`, `time:ms` for milliseconds and `date:s`, `datetime:s`, `time:s` for seconds since 1970 — before or after a length: `date:ms:short`. `short` and `weekday` work on `datetime` too. The moment is written as local wall-clock
 time, as a date string without an offset is. A timestamp on a chart's time axis needs no unit — the axis already knows it is one.
 
 ## Sizing
@@ -289,8 +291,9 @@ scale — `options.max`, else the largest value — unless an item has its own `
 `options.form: "segments"` cuts the bar into twenty and lights whole segments — any amount lights one, only a full scale all.
 `options.form: "pictogram"` draws each value as a row of glyphs instead: `options.glyph` (default `●`), one for each
 `options.glyphValue` (default 1), the rest of the item's scale as faint glyphs; a row that would need more than sixty
-glyphs is drawn as a bar. `options.maxItems` shows that many rows and a line saying how many more; `options.sort` (`"desc"` or `"asc"`) orders the rows by value before that cut, so `maxItems` shows the largest or the smallest ones — a top three — while the bars keep the scale of all the rows. `options.compact: true` puts each row on one
-line — label, bar, value — so a dozen rows fit a small box. Each row is spoken as its label and value.
+glyphs is drawn as a bar. `options.maxItems` shows that many rows and a line saying how many more; `options.sort` (`"desc"` or `"asc"`) orders the rows by value before that cut, so `maxItems` shows the largest or the smallest ones — a top three — while the bars keep the scale of all the rows. `options.layout: "inline"` puts each row on one line — label,
+bar, value — with the label column as wide as the longest label, up to two fifths of the box; in a box narrower than 240px the
+rows stay stacked. `options.compact: true` puts them on one line too, smaller, so a dozen rows fit a small box. Each row is spoken as its label and value.
 
 ```json
 { "widget": "bar-list", "title": "Vaccine stock",
@@ -430,7 +433,8 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 
 | Option | Type | Applies To | Description |
 |---|---|---|---|
-| `stacked` | `boolean` | bar, line, area | Stack series |
+| `stack` | `boolean` | bar, line, area | Stack series |
+| `colors` | `string[] \| object` | all charts but heatmap | A list of colours taken in order, or a colour for each value by name — `{ "Done": "#16a34a", "Late": "#dc2626" }` — so a state keeps its colour whichever values the data holds today and in every chart. A name is a series' field or label (bar, line, area, radar), a group of `mapping.color` (scatter, gantt), a slice, a stage or a node (pie, funnel, treemap), a bar's category (bar), or `Positive`, `Negative` and `Total` (waterfall). Values without one take the palette in order; `series[].color` and `conditionalStyles` win. A histogram and a box plot take a list only |
 | `horizontal` | `boolean` | bar, line, scatter | Swap axes — the categories then run top to bottom in the data's order |
 | `valueAxisZero` | `boolean` | bar, line, area | `false` spans the value axis over the data instead of always reaching zero — for values that move far from zero, such as a control chart around its centre line or a process temperature. Default `true`. Follows the value axis when `horizontal`; reaches every value axis of a chart with two |
 | `smooth` | `boolean` | line, area | Smooth curves. A line of more than sixteen points draws no dot on each (hovering shows the point) unless its `series` entry names a `symbol` |
@@ -439,7 +443,7 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 | `series` | `object[]` | bar, line, area | Per-series settings, in `mapping.y` order: `label` (the name in the legend and tooltip — the field name otherwise, which is often a source's code such as `PM`), `color`, `lineStyle` (`'solid'`, `'dashed'` or `'dotted'` as in `referenceLines`, or an ECharts `lineStyle` object such as `{ "type": "dashed", "width": 2 }`), `symbol`, `type`, `yAxisIndex` |
 | `lastValue` | `boolean` | line, area | A dot on each line's newest point with its value over it, in the value format and unit — where the series is now |
 | `donut` | `boolean` | pie | Donut chart |
-| `showLabel` | `boolean` | bar, line, area, radar, pie, funnel, treemap, heatmap, gantt | Show data labels (bar, line, area, radar: the value, in the value format and unit — off unless `true`; pie, funnel, treemap, heatmap, gantt: on unless `false`) |
+| `showLabel` | `boolean \| "total"` | bar, line, area, radar, pie, funnel, treemap, heatmap, gantt | Show data labels (bar, line, area, radar: the value, in the value format and unit — off unless `true`; pie, funnel, treemap, heatmap, gantt: on unless `false`). `"total"` on a stacked bar writes only the sum past the end of each stack, counted without the series turned off in the legend |
 | `categories` | `string[]` | gantt | Row order top to bottom; listed rows stay on the axis without intervals |
 | `echarts` | `object` | all charts | Raw ECharts option passthrough (recursively deep-merged; `series`, `xAxis` and `yAxis` arrays merge element by element; see below) |
 | `colorRange` | `[string, string]` | heatmap | 색상 범위 `["#e0f2fe","#0c4a6e"]` |

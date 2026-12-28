@@ -79,7 +79,7 @@ export interface UWidgetColumnDefinition {
   /** Display header label. Defaults to the field name. */
   label?: string;
   /** Value format (`formatValue` — e.g. `"number:2"`, `"compact"`, `"currency:EUR"`, `"percent"`; or a spreadsheet code: `"#,##0.00"`, `"0.0%"`, and with `@iyulab/u-widgets/components` imported any other, such as `"#,##0;(#,##0)"`). */
-  format?: 'number' | `number:${number}` | 'compact' | `compact:${string}` | 'currency' | `currency:${string}` | 'percent' | `percent:${number}` | 'date' | 'datetime' | 'time' | `${'date' | 'datetime' | 'time'}:${'ms' | 's'}` | 'bytes' | (string & Record<never, never>);
+  format?: 'number' | `number:${number}` | 'compact' | `compact:${string}` | 'currency' | `currency:${string}` | 'percent' | `percent:${number}` | 'date' | 'datetime' | 'time' | `${'date' | 'datetime' | 'time'}:${'ms' | 's'}` | `${'date' | 'datetime'}:${'short' | 'weekday'}` | 'bytes' | (string & Record<never, never>);
   /** Text alignment within the column. */
   align?: 'left' | 'center' | 'right';
   /** The tone (`core/tone.ts`) this column's cells are drawn in — bold, in the tone's colour. */
@@ -367,7 +367,7 @@ export type LineStyleKeyword = 'solid' | 'dashed' | 'dotted';
 export interface ChartSeriesOption {
   /** Name in the legend and tooltip. Default: the field name. */
   label?: string;
-  /** Series color (CSS color). */
+  /** Series color (CSS color) — over the one `options.colors` gives it by name. */
   color?: string;
   /**
    * A line style keyword, as `referenceLines[].style` takes, or an ECharts `lineStyle` object

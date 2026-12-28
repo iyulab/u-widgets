@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`date:short` and `date:weekday`** write a date without its year — `12. 28.` and `12. 28. (월)` in Korean, `12/28` and `Mon, 12/28` in US English — wherever a format goes: a column, a value, an axis. `datetime` takes them too, and they combine with a timestamp's unit (`date:ms:short`).
+- **`options.colors` takes a colour per value** — `{ "Done": "#16a34a", "Late": "#dc2626" }` — on every chart whose marks have names: series, `mapping.color` groups, slices, stages, treemap nodes, a bar's categories, a waterfall's `Positive`, `Negative` and `Total`. Values not named take the palette in order.
+- **`showLabel: "total"` on a stacked `chart.bar`** writes the sum past the end of each stack and nothing on the segments. Turning a series off in the legend counts it out.
+- **`bar-list` `options.layout: "inline"`** puts each row on one line — name, bar, value — with the name column as wide as the longest name. A box narrower than 240px keeps the stacked rows.
+
 ## [0.57.1] - 2026-12-28
 
 ### Fixed

@@ -162,6 +162,17 @@ function typeProblem(value: unknown, type: string, values?: readonly string[]): 
   if (type === 'number' || type === 'string' || type === 'boolean') {
     return typeof value === type ? undefined : `should be a ${type}, not ${JSON.stringify(value)}`;
   }
+  // `boolean | "total"` — a switch that also takes a word.
+  if (/^boolean( \| "[^"]*")+$/.test(type)) {
+    const words = [...type.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+    return typeof value === 'boolean' || words.includes(value as string)
+      ? undefined
+      : `should be true, false or ${words.map((w) => `"${w}"`).join(', ')}, not ${JSON.stringify(value)}`;
+  }
+  if (type === 'string[] | object') {
+    const values = value !== null && typeof value === 'object' ? Object.values(value) : [undefined];
+    return values.every((v) => typeof v === 'string') ? undefined : `should be a list of strings, or an object of strings by value, not ${JSON.stringify(value)}`;
+  }
   if (type === 'string[]') {
     return Array.isArray(value) && value.every((v) => typeof v === 'string') ? undefined : `should be a list of strings, not ${JSON.stringify(value)}`;
   }

@@ -62,3 +62,33 @@ describe('the arc of a gauge', () => {
     expect(middle.top).toBe(Math.min(...lines.map((l) => l.top)));
   });
 });
+
+describe('a bar list on one line', () => {
+  const data = [{ label: 'A', value: 3 }, { label: 'Warehouse', value: 1200, note: 'since May' }, { label: 'C', value: 40 }];
+  const rects = (w: HTMLElement, part: string) => [...inside(w, 'uw-bar-list').querySelectorAll(`[part="${part}"]`)].map((e) => e.getBoundingClientRect());
+
+  it('puts name, bar and value side by side, the bars starting and ending together', async () => {
+    const w = await draw({ widget: 'bar-list', data, options: { layout: 'inline' } });
+    const [labels, bars, values] = [rects(w, 'label'), rects(w, 'bar'), rects(w, 'value')];
+    bars.forEach((bar, i) => {
+      expect(bar.left).toBeCloseTo(bars[0]!.left, 0);
+      expect(bar.width).toBeCloseTo(bars[0]!.width, 0);
+      expect(bar.width).toBeGreaterThan(120);
+      expect(bar.left).toBeGreaterThan(labels[i]!.right);
+      expect(values[i]!.left).toBeGreaterThan(bar.right);
+      expect(Math.abs((bar.top + bar.bottom) / 2 - (values[i]!.top + values[i]!.bottom) / 2)).toBeLessThan(3);
+    });
+    // The longest name is whole.
+    const longest = inside(w, 'uw-bar-list').querySelectorAll('[part="label"]')[1]!;
+    expect(longest.scrollWidth).toBeLessThanOrEqual(longest.clientWidth);
+  });
+
+  it('cuts a very long name at two fifths, and stays stacked in a narrow box', async () => {
+    const long = await draw({ widget: 'bar-list', data: [{ label: 'Warehouse capacity reserved for returns of the season', value: 3 }], options: { layout: 'inline' } });
+    expect(rects(long, 'label')[0]!.width).toBeLessThanOrEqual(320 * 0.4 + 1);
+    const w = await draw({ widget: 'bar-list', data, options: { layout: 'inline' } });
+    w.style.width = '200px';
+    await new Promise((r) => setTimeout(r, 60));
+    expect(rects(w, 'bar')[0]!.top).toBeGreaterThanOrEqual(rects(w, 'label')[0]!.bottom - 1);
+  });
+});

@@ -1,7 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
-import { toEChartsOption, chartLayoutKey, fadeAreas, type ChartSize } from '../renderers/echarts-adapter.js';
+import { toEChartsOption, chartLayoutKey, fadeAreas, stackTotals, type ChartSize } from '../renderers/echarts-adapter.js';
 import { placeLineLabels, type LineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
 import { placeEndLabels, type EndLabel, type EndLabelPlace } from '../renderers/end-label-layout.js';
 import { themeStyles } from '../styles/tokens.js';
@@ -119,6 +119,8 @@ export class UwChart extends LitElement {
   private _endLabelKey = '';
   /** The theme tokens the current option was built with (see _themeKey) — a page theme change that moves them redraws. */
   private _themeKey = '';
+  /** The option last drawn. */
+  private _option: Record<string, unknown> | undefined;
   private _unwatchTheme: (() => void) | null = null;
   private _unwatchPrint: (() => void) | null = null;
   /** The size drawn for paper, while the page is being printed. */
@@ -198,6 +200,11 @@ export class UwChart extends LitElement {
       this._chart = echarts.init(this._container);
       this._chart.on('click', (params: Record<string, unknown>) => {
         this._onChartClick(params);
+      });
+      this._chart.on('legendselectchanged', (params) => {
+        const { selected } = params as { selected?: Record<string, boolean> };
+        const totals = this._option && stackTotals(this._option, (name) => selected?.[name] !== false);
+        if (totals) this._chart?.setOption({ series: totals });
       });
       this._updateChart();
     } catch (e) {
@@ -288,6 +295,7 @@ export class UwChart extends LitElement {
 
     // Inject text/axis/grid theme from CSS variables
     this._applyThemeStyle(option);
+    this._option = option;
     fadeAreas(option, (color, alpha) => echarts.color.modifyAlpha(color, alpha) as string | undefined);
 
     this._chart.setOption(option, true);

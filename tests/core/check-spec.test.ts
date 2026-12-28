@@ -155,3 +155,22 @@ describe('checkSpec — inside a compose', () => {
     expect(checkSpec({ widget: 'chart.line', data: [], options: { echarts: { series: [] } } }).warnings).toEqual([]);
   });
 });
+
+describe('checkSpec — options that take a word or an object besides', () => {
+  const warn = (widget: string, options: Record<string, unknown>) => checkSpec({ widget, data: [{ x: 'a', y: 1 }], options }).warnings;
+
+  it('takes showLabel "total" on bars, and says what it takes otherwise', () => {
+    expect(warn('chart.bar', { showLabel: 'total', stack: true })).toEqual([]);
+    expect(warn('chart.bar', { showLabel: true })).toEqual([]);
+    expect(warn('chart.bar', { showLabel: 'sum' })).toEqual(['options.showLabel should be true, false or "total", not "sum"']);
+    expect(warn('chart.line', { showLabel: 'total' })).toEqual(['options.showLabel should be a boolean, not "total"']);
+    expect(warn('chart.line', { step: 'middle' })).toEqual([]);
+  });
+
+  it('takes colors as a list or by value', () => {
+    expect(warn('chart.bar', { colors: ['#111'] })).toEqual([]);
+    expect(warn('chart.bar', { colors: { Late: '#111' } })).toEqual([]);
+    expect(warn('chart.bar', { colors: { Late: 3 } })[0]).toContain('options.colors should be a list of strings, or an object of strings by value');
+    expect(warn('chart.histogram', { colors: { Late: '#111' } })[0]).toContain('options.colors should be a list of strings');
+  });
+});
