@@ -31,6 +31,7 @@ export class UwCompose extends LitElement {
 
     .compose-title {
       flex: none;
+      font-family: var(--u-widget-font-display);
       font-size: 1.125rem;
       font-weight: 600;
       color: var(--u-widget-text, #1a1a2e);
@@ -40,6 +41,7 @@ export class UwCompose extends LitElement {
     .compose-title[data-described] { margin-bottom: 2px; }
     .compose-description {
       flex: none;
+      font-family: var(--u-widget-font-family);
       margin-bottom: 12px;
       font-size: var(--u-widget-font-size-label, 0.8125rem);
       line-height: 1.35;

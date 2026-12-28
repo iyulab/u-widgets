@@ -192,6 +192,7 @@ export class UWidget extends LitElement {
       /* ── the line under the title ── */
       .widget-title[data-described] { margin-bottom: 2px; }
       .widget-description {
+        font-family: var(--u-widget-font-family);
         margin: 0 0 8px 0;
         font-size: var(--u-widget-font-size-caption, 0.75rem);
         line-height: 1.35;
