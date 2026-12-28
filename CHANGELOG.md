@@ -10,6 +10,10 @@
 - **`bar-list` `options.layout: "inline"`** puts each row on one line — name, bar, value — with the name column as wide as the longest name. A box narrower than 240px keeps the stacked rows.
 - **`options.viewAsTable`** on every chart: a button that puts a table of the chart's values in its place and back.
 
+### Changed
+
+- **Requires `@formdown/core` and `@formdown/ui` 0.31.2.** It escapes script attributes, button labels and form ids in a form drawn with its text escaped, as the form widget draws. An app that installs that version beside this library now has one copy of it.
+
 ### Fixed
 
 - **The names beside a pie stay on the canvas, and read on a dark page.** They took 80px whatever room there was, so near an edge a name was cut off and a long one shortened on a wide chart; a name now takes the room there is. On a dark page they were dark letters doubled by a white edge; they are in the text colour, without an outline.
