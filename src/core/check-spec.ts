@@ -165,6 +165,10 @@ function typeProblem(value: unknown, type: string, values?: readonly string[]): 
   if (type === 'string[]') {
     return Array.isArray(value) && value.every((v) => typeof v === 'string') ? undefined : `should be a list of strings, not ${JSON.stringify(value)}`;
   }
+  if (type === 'string[] | object') {
+    const words = value !== null && typeof value === 'object' ? Object.values(value) : [value, null];
+    return words.every((v) => typeof v === 'string') ? undefined : `should be a list of strings or an object of them by name, not ${JSON.stringify(value)}`;
+  }
   if (type === 'number | string') {
     return typeof value === 'number' || typeof value === 'string' ? undefined : `should be a number or a string, not ${JSON.stringify(value)}`;
   }

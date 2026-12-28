@@ -289,8 +289,10 @@ scale — `options.max`, else the largest value — unless an item has its own `
 `options.form: "segments"` cuts the bar into twenty and lights whole segments — any amount lights one, only a full scale all.
 `options.form: "pictogram"` draws each value as a row of glyphs instead: `options.glyph` (default `●`), one for each
 `options.glyphValue` (default 1), the rest of the item's scale as faint glyphs; a row that would need more than sixty
-glyphs is drawn as a bar. `options.maxItems` shows that many rows and a line saying how many more; `options.sort` (`"desc"` or `"asc"`) orders the rows by value before that cut, so `maxItems` shows the largest or the smallest ones — a top three — while the bars keep the scale of all the rows. `options.compact: true` puts each row on one
-line — label, bar, value — so a dozen rows fit a small box. Each row is spoken as its label and value.
+glyphs is drawn as a bar. `options.maxItems` shows that many rows and a line saying how many more; `options.sort` (`"desc"` or `"asc"`) orders the rows by value before that cut, so `maxItems` shows the largest or the smallest ones — a top three — while the bars keep the scale of all the rows. `options.layout: "inline"` puts each row on
+one line — label, bar, value — with the label column as wide as the longest label (up to 38% of the list) and every bar from the
+same start to the same end; in a box of 16rem or less the rows are stacked again. `options.compact: true` is the same line with
+thinner bars set closer, at any width, so a dozen rows fit a small box. Each row is spoken as its label and value.
 
 ```json
 { "widget": "bar-list", "title": "Vaccine stock",
@@ -438,11 +440,37 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 | `referenceLines` | `object[]` | bar, line, area, scatter, histogram, gantt | Lines at a value — a limit, a target: `axis` (`'y'` the value axis of an upright chart, `'x'` the category or time axis; on a `horizontal` bar chart the values run along `'x'`), `value`, `label`, `color`, `style` (`'solid'`, `'dashed'`, `'dotted'`). A value-axis line past the data widens the axis to reach it |
 | `series` | `object[]` | bar, line, area | Per-series settings, in `mapping.y` order: `label` (the name in the legend and tooltip — the field name otherwise, which is often a source's code such as `PM`), `color`, `lineStyle` (`'solid'`, `'dashed'` or `'dotted'` as in `referenceLines`, or an ECharts `lineStyle` object such as `{ "type": "dashed", "width": 2 }`), `symbol`, `type`, `yAxisIndex` |
 | `lastValue` | `boolean` | line, area | A dot on each line's newest point with its value over it, in the value format and unit — where the series is now |
+| `colors` | `string[]` or `object` | all but heatmap | A palette taken in order, or a colour by name — see [Colours by name](#colours-by-name) |
+| `table` | `boolean` | all charts | Offers the chart's data as a table — see [The data as a table](#the-data-as-a-table) |
 | `donut` | `boolean` | pie | Donut chart |
 | `showLabel` | `boolean` | bar, line, area, radar, pie, funnel, treemap, heatmap, gantt | Show data labels (bar, line, area, radar: the value, in the value format and unit — off unless `true`; pie, funnel, treemap, heatmap, gantt: on unless `false`) |
 | `categories` | `string[]` | gantt | Row order top to bottom; listed rows stay on the axis without intervals |
 | `echarts` | `object` | all charts | Raw ECharts option passthrough (recursively deep-merged; `series`, `xAxis` and `yAxis` arrays merge element by element; see below) |
 | `colorRange` | `[string, string]` | heatmap | 색상 범위 `["#e0f2fe","#0c4a6e"]` |
+
+### Colours by name
+
+A list in `colors` is a palette: the first series or slice takes the first colour, so a group's colour depends on which others
+the data has. Where a colour means something, give it by name:
+
+```json
+{ "widget": "chart.gantt", "data": [], "mapping": { "y": "machine", "start": "from", "end": "to", "color": "state" },
+  "options": { "colors": { "done": "ok", "working": "#2563eb", "stopped": "alarm" } } }
+```
+
+A value is a colour or a [tone](#tones), read from the theme. The name is the value of `mapping.color` (gantt, scatter), a
+measure (bar, line, area, radar — its `label` in `options.series` when it has one), or the item itself (pie, funnel, treemap, and
+the categories of a bar chart of one measure). A name that is not listed takes the palette's next colour. A `color` in
+`options.series` and a `conditionalStyles` rule that applies are nearer and win.
+
+### The data as a table
+
+A chart is a picture: it is announced by its title, and its exact figures are in the tooltip, one mark at a time.
+`options.table: true` puts a button under it that shows the same data as a table and back, by mouse or keyboard. The table takes
+the picture's box and scrolls inside it, so nothing on the page moves. Its columns are the fields the chart draws, with the
+names of `options.series` and of the axes (`options.echarts.xAxis.name`), the axis formats and the `unit`; a histogram lists
+its bins and a treemap its leaves. `mapping.columns` (`{ field, label?, format?, unit? }`, as in a table) names them instead.
+`::part(table)` and `::part(table-switch)` on `<uw-chart>` style the two.
 
 ### Waterfall totals
 
@@ -484,7 +512,7 @@ the same row.
   to fit). `options.showLabel: false` turns in-bar labels off. The tooltip shows
   `row / label: start → end`.
 - **`mapping.color`** splits intervals into one series per value — each gets a palette color
-  and a legend entry.
+  and a legend entry. `options.colors` by name keeps a group's colour whichever groups the data has.
 - **`options.referenceLines`** on the value axis widen it to reach a line the data does not — a limit or target
   past the data is drawn, at a round axis bound just beyond it.
 - **`options.referenceLines`** with `axis: 'x'` draws a vertical line at a value or date

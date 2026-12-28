@@ -60,6 +60,7 @@ export const toolLabelsKo: ToolLabels = {
     horizontal: '가로 방향',
     donut: '도넛',
     colors: '색상',
+    table: '표로 보기',
     colorRange: '색 범위',
     echarts: 'ECharts 옵션',
     histogram: '히스토그램',

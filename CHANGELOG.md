@@ -2,8 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A chart's colours can be given by name.** `options.colors: { "done": "ok", "stopped": "#dc2626" }` — a colour or a tone — keeps a group's colour whichever groups the data has and in whatever order; a list still goes by order. It names the groups of a gantt or scatter, the measures of a chart with axes or a radar, the items of a pie, funnel or treemap, and the categories of a bar chart of one measure. The type of `colors` in `OPTION_TYPES` is now `string[] | object`.
+- **`options.table: true` offers a chart's data as a table.** A button under the chart switches between the picture and a table in the same box, by keyboard too, with the names, formats and unit the chart draws. `mapping.columns` names the columns instead.
+- **`bar-list` takes `options.layout: "inline"`** — label, bar and value on one line, the label column as wide as the longest label up to a share of the list, stacked again in a narrow box.
+
 ### Fixed
 
+- **The bars of a compact `bar-list` can be compared.** Each row set its own columns, so the bar of a row with a longer value was shorter for the same share. The columns are now the list's: every bar starts and ends at the same place, and the label column is no wider than its longest label.
 - **A vertical reference line's label is not written over the name of the y axis.** Near the left edge the two met above the plot; the name now stands over the label where they would. `options.echarts.yAxis.nameGap` still decides where it is given.
 
 ## [0.57.1] - 2026-12-28

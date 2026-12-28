@@ -1,9 +1,12 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
 import { toEChartsOption, chartLayoutKey, fadeAreas, type ChartSize } from '../renderers/echarts-adapter.js';
 import { highestRowUnder, placeLineLabels, type LineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
 import { placeEndLabels, type EndLabel, type EndLabelPlace } from '../renderers/end-label-layout.js';
+import { chartTable, type ChartTable } from '../renderers/chart-table.js';
+import { localeStringsOf } from '../core/locale.js';
+import { isTone } from '../core/tone.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
 import { drawForPrint } from '../print.js';
@@ -75,6 +78,14 @@ export class UwChart extends LitElement {
         container: uw-chart / inline-size;
       }
 
+      .stage {
+        display: flex;
+        flex-direction: column;
+        flex: 1 1 auto;
+        min-height: 0;
+        position: relative;
+      }
+
       .chart-container {
         width: 100%;
         flex: 1 1 auto;
@@ -88,6 +99,73 @@ export class UwChart extends LitElement {
         }
       }
 
+      /* The table takes the picture's place and its size: the canvas keeps its box, so switching moves nothing on the page. */
+      .chart-container[data-table] {
+        visibility: hidden;
+      }
+
+      .table {
+        position: absolute;
+        inset: 0;
+        overflow: auto;
+        scrollbar-width: thin;
+      }
+
+      table {
+        min-width: 100%;
+        border-collapse: collapse;
+        font-family: var(--u-widget-font-family);
+        font-size: var(--u-widget-font-size-label, 0.8125rem);
+        color: var(--u-widget-text, #1a1a2e);
+      }
+
+      th,
+      td {
+        padding: 4px 8px;
+        text-align: start;
+        border-bottom: 1px solid var(--u-widget-border, #e2e8f0);
+      }
+
+      th {
+        position: sticky;
+        top: 0;
+        background: var(--u-widget-bg, #fff);
+        color: var(--u-widget-text-secondary, #5b6777);
+        font-weight: 600;
+      }
+
+      [data-numeric] {
+        text-align: end;
+        font-family: var(--u-widget-font-numeric);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .switch {
+        flex: none;
+        align-self: flex-end;
+        min-height: 24px;
+        margin-top: 4px;
+        padding: 2px 8px;
+        border: 1px solid var(--u-widget-border, #e2e8f0);
+        border-radius: 4px;
+        background: transparent;
+        color: var(--u-widget-text-secondary, #5b6777);
+        font-family: var(--u-widget-font-family);
+        font-size: var(--u-widget-font-size-caption, 0.75rem);
+        cursor: pointer;
+      }
+
+      .switch:hover {
+        color: var(--u-widget-text, #1a1a2e);
+        background: var(--u-widget-surface, #f1f5f9);
+      }
+
+      .table:focus-visible,
+      .switch:focus-visible {
+        outline: 2px solid var(--u-widget-primary, #4f46e5);
+        outline-offset: -2px;
+      }
+
       /* On paper the canvas is a picture of the size it was last drawn at: fitted into its place whole, in its proportions. */
       @media print {
         .chart-container > :first-child,
@@ -99,12 +177,26 @@ export class UwChart extends LitElement {
         .chart-container canvas {
           object-fit: contain;
         }
+
+        .switch,
+        .chart-container[data-table] {
+          display: none;
+        }
+
+        .table {
+          position: static;
+          overflow: visible;
+        }
       }
     `,
   ];
 
   @property({ type: Object })
   spec: UWidgetSpec | null = null;
+
+  /** Whether the data is shown as a table in place of the picture (`options.table`). */
+  @state()
+  private _asTable = false;
 
   private _chart: echarts.ECharts | null = null;
   private _container: HTMLDivElement | null = null;
@@ -165,7 +257,36 @@ export class UwChart extends LitElement {
   render() {
     if (!this.spec) return nothing;
     const label = this.spec.title ?? `${this.spec.widget} chart`;
-    return html`<div class="chart-container" part="chart" role="img" aria-label=${label}></div>`;
+    const offered = (this.spec.options as Record<string, unknown> | undefined)?.table === true;
+    const table = offered ? chartTable(this.spec) : null;
+    const asTable = this._asTable && table !== null;
+    const strings = localeStringsOf(this.spec);
+    const words = asTable ? strings.showChart : strings.showTable;
+    return html`<div class="stage">
+        <div class="chart-container" part="chart" role="img" aria-label=${label} ?data-table=${asTable}></div>
+        ${asTable ? this._renderTable(table, label) : nothing}
+      </div>${table
+      ? html`<button class="switch" part="table-switch" type="button" aria-label=${this.spec.title ? `${words}: ${this.spec.title}` : nothing}
+          @click=${() => { this._asTable = !asTable; }}>${words}</button>`
+      : nothing}`;
+  }
+
+  /** The table scrolls in the picture's box, so the box takes the focus — the arrow keys then reach the rows below. */
+  private _renderTable({ columns, rows }: ChartTable, label: string) {
+    return html`<div class="table" part="table" tabindex="0" role="region" aria-label=${label}>
+      <table aria-label=${label}>
+        <thead><tr>${columns.map((c) => html`<th scope="col" ?data-numeric=${c.numeric}>${c.label}</th>`)}</tr></thead>
+        <tbody>${rows.map((row) => html`<tr>${row.map((text, i) => html`<td ?data-numeric=${columns[i]!.numeric}><bdi>${text}</bdi></td>`)}</tr>`)}</tbody>
+      </table>
+    </div>`;
+  }
+
+  /** The spec with the tones its `colors` names read from the theme — a canvas takes a colour, not a token. */
+  private _withToneColours(spec: UWidgetSpec): UWidgetSpec {
+    const colors = (spec.options as Record<string, unknown> | undefined)?.colors;
+    if (!colors || typeof colors !== 'object' || Array.isArray(colors)) return spec;
+    const read = Object.entries(colors).map(([name, colour]) => [name, isTone(colour) ? this._readCSSVar(`--u-widget-tone-${colour}`) : colour]);
+    return { ...spec, options: { ...spec.options, colors: Object.fromEntries(read) } };
   }
 
   protected firstUpdated() {
@@ -267,7 +388,7 @@ export class UwChart extends LitElement {
     const size = this._canvasSize();
     this._layoutKey = chartLayoutKey(size);
     this._themeKey = this._readThemeKey();
-    const option = toEChartsOption(this.spec, size, (text) => this._textWidth(text));
+    const option = toEChartsOption(this._withToneColours(this.spec), size, (text) => this._textWidth(text));
     if (!animate) option.animation = false;
 
     // Inject theme colors from CSS custom properties,

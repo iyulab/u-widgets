@@ -21,6 +21,13 @@ export interface UWidgetLocaleStrings {
   nextPage: string;
   tablePagination: string;
   dataTable: string;
+  // Chart as a table
+  showTable: string;
+  showChart: string;
+  tableName: string;
+  tableValue: string;
+  tableRange: string;
+  tableCount: string;
   /** Appended (visually hidden) to the accessible name of links that open a new tab — citations, markdown links. */
   opensInNewTab: string;
 
@@ -113,6 +120,12 @@ const EN: UWidgetLocaleStrings = {
   nextPage: 'Next page',
   tablePagination: 'Table pagination',
   dataTable: 'Data table',
+  showTable: 'Show table',
+  showChart: 'Show chart',
+  tableName: 'Name',
+  tableValue: 'Value',
+  tableRange: 'Range',
+  tableCount: 'Count',
   opensInNewTab: '(opens in a new tab)',
 
   // Validation

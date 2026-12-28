@@ -5,6 +5,7 @@ import { formatValue, localIsoString, parseDateText, plainCodeDigits, withUnit }
 import { normalizeMapping } from '../core/normalize.js';
 import { isDateLikeString } from '../core/utils.js';
 import { infer } from '../core/infer.js';
+import { isTone } from '../core/tone.js';
 
 interface ConditionalStyleRule {
   field: string;
@@ -130,6 +131,8 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
 
   if (Array.isArray(options.colors) && options.colors.length > 0) {
     result.color = options.colors;
+  } else if (options.colors && typeof options.colors === 'object') {
+    colourByName(result, widget, options.colors as Record<string, unknown>, options);
   }
 
   // Apply axis format options — a format string in the grammar every widget uses (`formatValue`). The value axis also
@@ -203,6 +206,35 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
   warnUnregisteredSeriesTypes(result.series);
 
   return result;
+}
+
+/**
+ * `colors` given by name (`{ done: '#16a34a' }`): each series — or in a chart that draws one mark per row (a pie, a funnel, a
+ * treemap, a radar, a bar chart of one measure) each mark — takes the colour of its own name, whatever else the data has. A name
+ * that is not listed keeps the palette's; a tone's name is a colour only once `<uw-chart>` has read it from the theme.
+ */
+function colourByName(result: Record<string, unknown>, widget: string, colours: Record<string, unknown>, options: Record<string, unknown>): void {
+  const of = (name: unknown): string | undefined => {
+    const colour = Object.prototype.hasOwnProperty.call(colours, String(name)) ? colours[String(name)] : undefined;
+    return typeof colour === 'string' && colour !== '' && !isTone(colour) ? colour : undefined;
+  };
+  const paint = (mark: Record<string, unknown>, name: unknown): Record<string, unknown> => {
+    const color = of(name);
+    return color ? { ...mark, itemStyle: { ...(mark.itemStyle as object), color } } : mark;
+  };
+  const series = (result.series ?? []) as Record<string, unknown>[];
+  const overrides = Array.isArray(options.series) ? (options.series as (ChartSeriesOption | undefined)[]) : [];
+  // A colour the `series` option gives its series is nearer than one for the name.
+  result.series = series.map((s, i) => (overrides[i]?.color ? s : paint(s, s.name)));
+  const [only] = result.series as Record<string, unknown>[];
+  if (series.length !== 1 || !Array.isArray(only!.data)) return;
+  if (widget === 'chart.pie' || widget === 'chart.funnel' || widget === 'chart.treemap' || widget === 'chart.radar') {
+    only!.data = only!.data.map((d: Record<string, unknown>) => paint(d, d.name));
+  } else if (widget === 'chart.bar') {
+    const names = ((options.horizontal ? result.yAxis : result.xAxis) as { data?: unknown[] } | undefined)?.data ?? [];
+    // A bar a conditional style coloured keeps that colour.
+    only!.data = only!.data.map((d: unknown, i) => (of(names[i]) && !(d as { itemStyle?: unknown } | null)?.itemStyle ? paint({ value: d }, names[i]) : d));
+  }
 }
 
 /** Room for one line of tick labels between an x axis and its name; ECharts 6 moves the name further off labels that need more. */

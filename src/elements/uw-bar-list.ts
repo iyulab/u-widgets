@@ -39,6 +39,7 @@ function positive(value: unknown): number | undefined {
  * into twenty segments, as an instrument's is, and lights whole ones. `options.maxItems` shows
  * the first rows and says how many more; `options.sort` (`desc` or `asc`) orders the rows by value first, so the first rows
  * are the largest or the smallest — a top three — while the bars still share the scale of all of them.
+ * `options.layout: "inline"` puts the label, the bar and the value of a row on one line.
  */
 @customElement('uw-bar-list')
 export class UwBarList extends LitElement {
@@ -49,6 +50,7 @@ export class UwBarList extends LitElement {
       font-family: var(--u-widget-font-family);
       color: var(--u-widget-text, #1a1a2e);
       font-size: var(--u-widget-font-size, 0.875rem);
+      container: uw-bar-list / inline-size;
     }
 
     .rows {
@@ -93,23 +95,38 @@ export class UwBarList extends LitElement {
       font-size: var(--u-widget-font-size-caption, 0.75rem);
       line-height: 1.3;
     }
-    /* compact: a row is one line — label, bar, value — so a list of a dozen fits a small box. */
-    .rows[data-compact] { gap: 4px; }
-    .rows[data-compact] .row {
+    /* inline: a row is one line — label, bar, value. The columns are the list's, not each row's: the label's as wide as the
+       longest up to a share of the list, the value's as wide as the widest, so every bar starts and ends at the same place. */
+    .rows[data-inline] {
       display: grid;
-      grid-template-columns: minmax(3em, 38%) minmax(0, 1fr) auto;
-      align-items: center;
+      grid-template-columns: fit-content(38%) minmax(0, 1fr) auto;
       column-gap: 8px;
-      row-gap: 0;
+      align-content: start;
     }
-    .rows[data-compact] .head { display: contents; }
-    .rows[data-compact] .label { grid-column: 1; grid-row: 1; }
-    .rows[data-compact] .bar,
-    .rows[data-compact] .glyphs { grid-column: 2; grid-row: 1; }
+    .rows[data-inline] .row {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      align-items: center;
+      gap: 0 8px;
+    }
+    .rows[data-inline] .head { display: contents; }
+    .rows[data-inline] .label { grid-column: 1; grid-row: 1; }
+    .rows[data-inline] .bar,
+    .rows[data-inline] .glyphs { grid-column: 2; grid-row: 1; }
+    .rows[data-inline] .value { grid-column: 3; grid-row: 1; text-align: end; }
+    .rows[data-inline] .note { grid-column: 1 / -1; }
+    /* compact: the lines closer and the bars thinner, so a list of a dozen fits a small box. */
+    .rows[data-compact] { row-gap: 4px; }
     .rows[data-compact] .bar { height: 6px; }
     .rows[data-compact] .bar:not([data-segments]) { border-radius: 3px; }
-    .rows[data-compact] .value { grid-column: 3; grid-row: 1; }
-    .rows[data-compact] .note { grid-column: 1 / -1; }
+    /* A list too narrow for three columns stacks them again — not a compact one, which was asked for its height. */
+    @container uw-bar-list (max-width: 16rem) {
+      .rows[data-inline]:not([data-compact]),
+      .rows[data-inline]:not([data-compact]) .row { display: flex; }
+      .rows[data-inline]:not([data-compact]) .row { align-items: stretch; row-gap: 3px; }
+      .rows[data-inline]:not([data-compact]) .head { display: flex; }
+    }
     .more {
       flex: none;
       margin-top: 6px;
@@ -139,9 +156,11 @@ export class UwBarList extends LitElement {
     const ordered = sign === 0 ? rows : [...rows].sort((a, b) => sign * (a.value - b.value));
     const shown = limit !== undefined && ordered.length > limit ? ordered.slice(0, limit) : ordered;
     const strings = localeStringsOf(this.spec);
+    const compact = options.compact === true;
+    const inline = options.layout === 'inline' || (compact && options.layout !== 'stacked');
 
     return html`
-      <ul class="rows" part="rows" role="list" aria-label=${this.spec?.title ?? nothing} ?data-compact=${options.compact === true}>
+      <ul class="rows" part="rows" role="list" aria-label=${this.spec?.title ?? nothing} ?data-inline=${inline} ?data-compact=${compact}>
         ${shown.map(r => {
           const max = r.max ?? scale;
           const fraction = max > 0 ? Math.min(1, Math.max(0, r.value / max)) : 0;

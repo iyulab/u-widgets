@@ -80,6 +80,7 @@ const EN: ToolLabels = {
     horizontal: 'Horizontal',
     donut: 'Donut',
     colors: 'Colors',
+    table: 'Table view',
     colorRange: 'Color range',
     echarts: 'ECharts option',
     histogram: 'Histogram',

@@ -438,7 +438,7 @@ const EXAMPLES: Record<string, { label: string; spec: UWidgetSpec }[]> = {
   ],
   'chart.pie': [
     {
-      label: 'Donut + custom colors',
+      label: 'Donut — a colour for each state, its data offered as a table',
       spec: {
         widget: 'chart.pie',
         data: [
@@ -446,7 +446,7 @@ const EXAMPLES: Record<string, { label: string; spec: UWidgetSpec }[]> = {
           { category: 'In Progress', count: 18 },
           { category: 'Blocked', count: 5 },
         ],
-        options: { donut: true, colors: ['#22c55e', '#f59e0b', '#ef4444'] },
+        options: { donut: true, colors: { Completed: 'ok', 'In Progress': 'watch', Blocked: 'alarm' }, table: true },
       },
     },
   ],
@@ -709,6 +709,14 @@ const EXAMPLES: Record<string, { label: string; spec: UWidgetSpec }[]> = {
           { label: 'Tetanus', value: 9, max: 30, unit: 'doses', tone: 'warn', note: 'Order placed' },
           { label: 'Hepatitis B', value: 18, max: 20, unit: 'doses' },
         ],
+      },
+    },
+    {
+      label: 'One line per item, the largest first',
+      spec: {
+        widget: 'bar-list',
+        data: [{ label: 'Packing', value: 41 }, { label: 'Welding', value: 72 }, { label: 'Paint', value: 18 }],
+        options: { layout: 'inline', sort: 'desc' },
       },
     },
     {
