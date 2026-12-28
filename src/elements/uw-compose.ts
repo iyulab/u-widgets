@@ -37,6 +37,16 @@ export class UwCompose extends LitElement {
       margin-bottom: 12px;
     }
 
+    .compose-title[data-described] { margin-bottom: 2px; }
+    .compose-description {
+      flex: none;
+      margin-bottom: 12px;
+      font-size: var(--u-widget-font-size-label, 0.8125rem);
+      line-height: 1.35;
+      color: var(--u-widget-text-secondary, #5b6777);
+      overflow-wrap: anywhere;
+    }
+
     /* 레이아웃 층이 스크롤 주인이다 — 제목은 제자리에 두고 자식들만 넘긴다.
        ⚠layout-row 의 자식 flex 는 «가로» 분배라 그대로 둔다. */
     .layout-stack,
@@ -137,18 +147,21 @@ export class UwCompose extends LitElement {
     const title = this.spec.title;
     const items = children.map((c: UWidgetChildSpec) => this._child(c));
 
+    const { description } = this.spec;
+    const heading = html`${title ? html`<div class="compose-title" part="title" ?data-described=${!!description}>${title}</div>` : nothing}${description ? html`<div class="compose-description" part="description">${description}</div>` : nothing}`;
+
     const roleAttr = title ? 'region' : undefined;
 
     if (layout === 'row') {
-      return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${title ? html`<div class="compose-title" part="title">${title}</div>` : nothing}<div class="layout-row" part="layout">${items}</div></div>`;
+      return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${heading}<div class="layout-row" part="layout">${items}</div></div>`;
     }
 
     if (layout === 'grid') {
       const gridCols = this._gridColumns(columns);
-      return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${title ? html`<div class="compose-title" part="title">${title}</div>` : nothing}<div class="layout-grid" part="layout" .style=${`grid-template-columns: ${gridCols}`}>${items}</div></div>`;
+      return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${heading}<div class="layout-grid" part="layout" .style=${`grid-template-columns: ${gridCols}`}>${items}</div></div>`;
     }
 
-    return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${title ? html`<div class="compose-title" part="title">${title}</div>` : nothing}<div class="layout-stack" part="layout">${items}</div></div>`;
+    return html`<div class="compose-container" part="compose" role=${roleAttr ?? nothing} aria-label=${title ?? nothing}>${heading}<div class="layout-stack" part="layout">${items}</div></div>`;
   }
 
   /** Compute grid-template-columns from options.widths or fallback to equal columns. */

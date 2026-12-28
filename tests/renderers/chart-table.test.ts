@@ -1,0 +1,49 @@
+// @vitest-environment node
+import { describe, it, expect } from 'vitest';
+import { chartTable } from '../../src/renderers/chart-table.js';
+import type { UWidgetSpec } from '../../src/core/types.js';
+
+const table = (spec: Record<string, unknown>) => chartTable({ ...spec, options: { locale: 'en-US', ...(spec.options as object) } } as unknown as UWidgetSpec, { count: 'Count' });
+
+describe('the table of a chart', () => {
+  it('has a column per field a cartesian chart draws, in its names, formats and unit', () => {
+    expect(table({
+      widget: 'chart.bar', data: [{ day: 'Mon', a: 1200, b: null, note: 'x' }, { day: 'Tue', a: 3, b: 4 }], mapping: { x: 'day', y: ['a', 'b'] },
+      options: { series: [{ label: 'Good' }], unit: 'kg', yFormat: 'number:1' },
+    })).toEqual({ columns: ['day', 'Good', 'b'], rows: [['Mon', '1,200.0\u00a0kg', '—'], ['Tue', '3.0\u00a0kg', '4.0\u00a0kg']], more: 0 });
+  });
+
+  it('guesses the fields the drawing guesses', () => {
+    expect(table({ widget: 'chart.pie', data: [{ state: 'Late', n: 4 }] })).toMatchObject({ columns: ['state', 'n'], rows: [['Late', '4']] });
+    expect(table({ widget: 'chart.line', data: [{ day: 'Mon', a: 1, b: 2 }], mapping: { y: 'b' } })).toMatchObject({ columns: ['day', 'b'] });
+  });
+
+  it('writes times as the axis does', () => {
+    const rows = table({ widget: 'chart.line', data: [{ t: '2026-10-23T09:00:00', v: 1 }, { t: '2026-10-23T10:00:00', v: 2 }], mapping: { x: 't', y: 'v' } })!.rows;
+    expect(rows.map((r) => r[0])).toEqual(['09:00 AM', '10:00 AM']);
+  });
+
+  it('reads a gantt row first, a heatmap by its two names, and leaves a point its group', () => {
+    expect(table({ widget: 'chart.gantt', data: [{ m: 'A', s: '2026-12-28', e: '2026-12-30', st: 'Done' }], mapping: { y: 'm', start: 's', end: 'e', color: 'st' }, options: { xFormat: 'date:short' } }))
+      .toMatchObject({ columns: ['m', 's', 'e', 'st'], rows: [['A', '12/28', '12/30', 'Done']] });
+    expect(table({ widget: 'chart.heatmap', data: [{ x: 'Mon', y: 'AM', v: 1234 }], mapping: { x: 'x', y: 'y', value: 'v' } })).toMatchObject({ rows: [['Mon', 'AM', '1,234']] });
+    expect(table({ widget: 'chart.scatter', data: [{ a: 1, b: 2, g: 'North' }], mapping: { x: 'a', y: 'b', color: 'g' } })).toMatchObject({ columns: ['a', 'b', 'g'], rows: [['1', '2', 'North']] });
+  });
+
+  it('is the bins of a histogram and the nodes of a treemap', () => {
+    const bins = table({ widget: 'chart.histogram', data: [1, 2, 2, 3], options: { bins: 2 } })!;
+    expect(bins.columns[1]).toBe('Count');
+    expect(bins.rows.map((r) => r[1])).toEqual(['1', '3']);
+    expect(table({ widget: 'chart.treemap', data: [{ name: 'All', children: [{ name: 'A', value: 5 }, { name: 'B', value: 1000 }] }] })!.rows).toEqual([['All / A', '5'], ['All / B', '1,000']]);
+  });
+
+  it('stops at two hundred rows and says how many more', () => {
+    const long = table({ widget: 'chart.line', data: Array.from({ length: 250 }, (_, i) => ({ x: `p${i}`, y: i })) })!;
+    expect([long.rows.length, long.more]).toEqual([200, 50]);
+  });
+
+  it('NEGATIVE: is not there without data', () => {
+    expect(table({ widget: 'chart.bar', data: [] })).toBeNull();
+    expect(table({ widget: 'chart.bar', options: { echarts: { series: [] } } })).toBeNull();
+  });
+});

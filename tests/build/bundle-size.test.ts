@@ -53,7 +53,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('charts bundle is under 17 KB gzip', () => {
+  it('charts bundle is under 19.75 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-charts.js'));
     // includes format.ts for axis label formatting. Re-baselined from 7 KB when the host became a
     // flex column so a constrained host reaches the chart area (0.18.2) — that is real CSS, and it
@@ -92,12 +92,16 @@ describe('bundle size budget', () => {
     // Re-baselined from 14.75 KB for both sets together, the text-coloured labels and the drawing for paper: measured 14.88 KB.
     // Re-baselined from 15 KB for figures that stay out of each other's way: measured 15.93 KB with them (14.88 KB before) — the
     // last values' places and their layout, the check that a value fits its segment, a time axis's ticks in the locale.
-    // Re-baselined from 16.25 KB for the y axis's name kept off a reference line's label: measured 16.77 KB with it — the name's
-    // place read from the option and the drawn plot, and the gap that lifts it over the labels.
-    expect(size).toBeLessThan(17 * 1024);
+    // Re-baselined from 16.25 KB for colours by value on every chart that names its marks, and a stacked bar's totals — their
+    // series, the room on the axis, the legend that counts them again: 17.03 KB measured.
+    // Re-baselined from 17.25 KB for the table of a chart's values — read from the spec for every chart type, its styles and the
+    // button that shows it: 18.66 KB measured.
+    // Re-baselined from 19 KB for the y axis's name kept off a reference line's label (0.76 KB): its place read from the option
+    // and the drawn plot, and the gap that lifts it over the labels.
+    expect(size).toBeLessThan(19.75 * 1024);
   });
 
-  it('tools bundle (with its names chunk) is under 22 KB gzip', () => {
+  it('tools bundle (with its names chunk) is under 23.5 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-tools.js')) + gzipSize(resolve(DIST, toolLabelsChunk()));
     // includes EXAMPLES, WIDGET_OPTIONS, WIDGET_DATA_FIELDS, WIDGET_INFERENCE, OPTION_TYPES.
     // Re-baselined from 13 KB for chart.gantt's catalog entry, template and two examples (0.20.0,
@@ -125,7 +129,9 @@ describe('bundle size budget', () => {
     // and Korean: 22.06 KB measured.
     // Re-baselined from 22.5 KB for `interactive` and `chosen` on the input widgets (form · confirm · actions) — an
     // answered input drawn again — their descriptions and names in English and Korean: 22.54 KB measured.
-    expect(size).toBeLessThan(23 * 1024);
+    // Re-baselined from 23 KB for the bar list's `layout`, `showLabel: "total"` and `colors` by value — their descriptions and
+    // checks: 23.19 KB measured.
+    expect(size).toBeLessThan(23.5 * 1024);
   });
 
   it('math bundle is under 2 KB gzip', () => {

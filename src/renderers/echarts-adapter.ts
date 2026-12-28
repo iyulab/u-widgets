@@ -160,7 +160,10 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
   if (isCartesian && valueFormat) applyTooltipValueFormat(result, valueFormat, locale, unit);
 
   // showLabel: true — each bar, point or area step writes its value, in the value format and unit the tooltip uses.
-  if (isCartesian && options.showLabel === true) applyValueLabels(result, widget, options, valueFormat, locale, unit);
+  if (isCartesian && (options.showLabel === true || (options.showLabel === 'total' && widget === 'chart.bar' && !options.stack))) {
+    applyValueLabels(result, widget, options, valueFormat, locale, unit);
+  }
+  if (widget === 'chart.bar' && options.stack && options.showLabel === 'total') applyStackTotals(result, options, valueFormat, locale, unit);
 
   if (isCartesian && options.lastValue === true) formatLastValues(result, valueFormat, locale, unit);
 
@@ -492,6 +495,19 @@ function warnUnregisteredSeriesTypes(series: unknown): void {
   }
 }
 
+/** The colour `options.colors` gives a value by name (`{ "Late": "#dc2626" }`); a list of colours names none. */
+function namedColor(options: Record<string, unknown>, value: unknown): string | undefined {
+  const { colors } = options;
+  if (!isPlainObject(colors) || value == null) return undefined;
+  const color = Object.prototype.hasOwnProperty.call(colors, String(value)) ? colors[String(value)] : undefined;
+  return typeof color === 'string' && color !== '' ? color : undefined;
+}
+
+function namedStyle(options: Record<string, unknown>, value: unknown): { itemStyle?: { color: string } } {
+  const color = namedColor(options, value);
+  return color ? { itemStyle: { color } } : {};
+}
+
 const LINE_STYLE_KEYWORDS: readonly LineStyleKeyword[] = ['solid', 'dashed', 'dotted'];
 
 /**
@@ -647,6 +663,9 @@ function buildCartesian(
   const condStyles = options.conditionalStyles as ConditionalStyleRule[] | undefined;
 
   const seriesItems = yFields.map((field, i) => {
+    // `options.colors` by value: the series' own colour, or — on bars — each bar's by its category.
+    const seriesColor = seriesOverrides[i]?.color ?? namedColor(options, field) ?? namedColor(options, seriesOverrides[i]?.label);
+    const byCategory = type === 'bar' && seriesColor === undefined;
     const s: Record<string, unknown> = {
       name: field,
       type,
@@ -661,8 +680,10 @@ function buildCartesian(
             return item;
           }
         }
-        return point(row, val);
+        const color = byCategory ? namedColor(options, row[xField]) : undefined;
+        return color ? { value: point(row, val), itemStyle: { color } } : point(row, val);
       }),
+      ...(seriesColor && { itemStyle: { color: seriesColor }, lineStyle: { color: seriesColor } }),
     };
     if (options._area) s.areaStyle = {};
     if (options.smooth) s.smooth = true;
@@ -672,10 +693,6 @@ function buildCartesian(
     // Apply per-series overrides from options.series[i]
     const override = seriesOverrides[i];
     if (override) {
-      if (override.color) {
-        s.itemStyle = { color: override.color };
-        s.lineStyle = { ...(s.lineStyle as Record<string, unknown> ?? {}), color: override.color };
-      }
       const lineStyle = seriesLineStyle(override.lineStyle, i);
       if (lineStyle) s.lineStyle = { ...(s.lineStyle as Record<string, unknown> ?? {}), ...lineStyle };
       if (override.symbol !== undefined) {
@@ -843,7 +860,7 @@ function buildScatter(
     });
     const seriesItems: Record<string, unknown>[] = [];
     for (const [name, points] of groups) {
-      const series: Record<string, unknown> = { name, type: 'scatter', data: points };
+      const series: Record<string, unknown> = { name, type: 'scatter', data: points, ...namedStyle(options, name) };
       if (symbolSizeFn) series.symbolSize = symbolSizeFn;
       seriesItems.push(series);
     }
@@ -885,6 +902,7 @@ function buildPie(
   const pieData = data.map((row) => ({
     name: String(row[labelField] ?? ''),
     value: Number(row[valueField] ?? 0),
+    ...namedStyle(options, row[labelField]),
   }));
 
   const radius = options.donut ? ['40%', '70%'] : '50%';
@@ -948,6 +966,7 @@ function buildRadar(
   const series = yFields.map((field) => ({
     name: field,
     value: data.map((row) => Number(row[field] ?? 0)),
+    ...namedStyle(options, field),
   }));
 
   return {
@@ -1142,6 +1161,7 @@ function buildFunnel(
   const rows = (data as Record<string, unknown>[]).map((row) => ({
     name: String(row[labelField] ?? ''),
     value: Number(row[valueField] ?? 0),
+    ...namedStyle(options, row[labelField]),
   }));
   // A stage far narrower than the widest has no room for its name inside: it is named beside it, on the right, with a
   // leader line — where a narrow stage leaves the funnel's box empty.
@@ -1165,7 +1185,7 @@ function buildFunnel(
 function buildWaterfall(
   data: unknown,
   mapping: NormalizedMapping | undefined,
-  _options: Record<string, unknown>,
+  options: Record<string, unknown>,
 ): Record<string, unknown> {
   if (!Array.isArray(data)) return {};
 
@@ -1228,12 +1248,14 @@ function buildWaterfall(
       name: 'Positive',
       type: 'bar',
       stack: 'waterfall',
+      ...namedStyle(options, 'Positive'),
       data: positiveValues,
     },
     {
       name: 'Negative',
       type: 'bar',
       stack: 'waterfall',
+      ...namedStyle(options, 'Negative'),
       data: negativeValues,
     },
   ];
@@ -1245,7 +1267,7 @@ function buildWaterfall(
       name: 'Total',
       type: 'bar',
       stack: 'waterfall',
-      itemStyle: { color: '#607d8b' }, // neutral slate — visually distinct from increments
+      itemStyle: { color: namedColor(options, 'Total') ?? '#607d8b' }, // neutral slate — visually distinct from increments
       data: totalValues,
     });
   }
@@ -1265,7 +1287,7 @@ function buildTreemap(
   if (!Array.isArray(data)) return {};
 
   // Treemap data uses name/value/children directly — pass through to ECharts
-  const seriesData = (data as Record<string, unknown>[]).map((item) => toTreeNode(item));
+  const seriesData = (data as Record<string, unknown>[]).map((item) => toTreeNode(item, options));
 
   return {
     tooltip: { trigger: 'item' },
@@ -1279,9 +1301,10 @@ function buildTreemap(
   };
 }
 
-function toTreeNode(item: Record<string, unknown>): Record<string, unknown> {
+function toTreeNode(item: Record<string, unknown>, options: Record<string, unknown>): Record<string, unknown> {
   const node: Record<string, unknown> = {
     name: String(item.name ?? ''),
+    ...namedStyle(options, item.name),
   };
   const hasChildren = Array.isArray(item.children);
   // 부모 노드에 value: 0을 명시하면 ECharts가 children 합산 대신 면적 0으로 렌더한다
@@ -1292,7 +1315,7 @@ function toTreeNode(item: Record<string, unknown>): Record<string, unknown> {
     node.value = 0;
   }
   if (hasChildren) {
-    node.children = (item.children as Record<string, unknown>[]).map((child) => toTreeNode(child));
+    node.children = (item.children as Record<string, unknown>[]).map((child) => toTreeNode(child, options));
   }
   return node;
 }
@@ -1565,7 +1588,7 @@ function buildGantt(
         return el;
       },
     };
-    if (colorField != null) s.name = group;
+    if (colorField != null) Object.assign(s, { name: group }, namedStyle(options, group));
     if (seriesIndex === 0 && Array.isArray(refLines) && refLines.length > 0) {
       // The row axis is inverted (first row on top), which also flips a vertical line's ends:
       // 'start' is the top there, while 'end' would sit on the value axis's tick labels.
@@ -1674,7 +1697,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
  * day when every value is on one day, the date when every value is a midnight, both otherwise. The raw strings are
  * what a source sends; as labels they are unreadable. `undefined` when the values are not all such times.
  */
-function timeCategories(values: unknown[], options: Record<string, unknown>): string[] | undefined {
+export function timeCategories(values: unknown[], options: Record<string, unknown>): string[] | undefined {
   // Only a format that is read counts — an axis format written as the old object is not, so the labels stay readable.
   if (formatOption(options.xFormat) || formatOption(options.categoryAxisFormat) || options.horizontal || options.xAxisType) return undefined;
   if (values.length === 0 || !values.every((v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v))) return undefined;
@@ -1724,6 +1747,72 @@ function applyValueLabels(
     }
     return { ...s, label, ...(position === 'inside' && { labelLayout: keepInside }) };
   });
+}
+
+/** The series that write a stack's totals carry this id's prefix; nothing of theirs is drawn but the figure. */
+const TOTAL_ID = 'u-widgets-total';
+
+/**
+ * `showLabel: "total"` on stacked bars: each stack's sum past its end, and nothing on the segments. A stack has no mark of
+ * its own to write on, so a series of zeros is stacked on it for the words — over the values above zero, and under a
+ * stack that is all below it. They are left out of the legend and the tooltip.
+ */
+function applyStackTotals(result: Record<string, unknown>, options: Record<string, unknown>, fmt: string | undefined, locale?: string, unit?: string): void {
+  const series = result.series as Record<string, unknown>[];
+  const format = fmt ? buildAxisFormatter(fmt, locale, false, unit) : (value: number | string) => formatValue(value, 'number', locale);
+  const ends = (['positive', 'negative'] as const).map((stackStrategy) => {
+    const above = stackStrategy === 'positive';
+    return {
+      id: `${TOTAL_ID}-${stackStrategy}`,
+      type: 'bar',
+      stack: series[0]?.stack,
+      stackStrategy,
+      silent: true,
+      animation: false,
+      itemStyle: { color: 'transparent' },
+      tooltip: { show: false },
+      label: {
+        show: true,
+        position: options.horizontal ? (above ? 'right' : 'left') : above ? 'top' : 'bottom',
+        formatter: ({ data }: { data?: { total?: number } }) => (data?.total === undefined ? '' : format(data.total)),
+      },
+      labelLayout: { hideOverlap: true },
+      data: [] as unknown[],
+    };
+  });
+  result.series = [...series, ...ends];
+  const totals = stackTotals(result)!;
+  ends.forEach((end, i) => { end.data = totals[i]!.data; });
+
+  // The figure stands past the bar: the axis keeps room for it.
+  const key = options.horizontal ? 'xAxis' : 'yAxis';
+  const room = options.horizontal ? '12%' : '6%';
+  const reaches = (i: number) => (totals[i]!.data.some((d) => d !== null) ? room : 0);
+  result[key] = { ...(result[key] as object), boundaryGap: [reaches(1), reaches(0)] };
+}
+
+/**
+ * The totals `applyStackTotals` writes, counted again without the series the reader turned off in the legend — as series to
+ * merge into the drawn option by id. `undefined` for a chart that writes none.
+ */
+export function stackTotals(option: Record<string, unknown>, isOn: (seriesName: string) => boolean = () => true): { id: string; data: ({ value: number; total: number } | null)[] }[] | undefined {
+  const series = (option.series as Record<string, unknown>[] | undefined) ?? [];
+  const isEnd = (s: Record<string, unknown>) => String(s.id ?? '').startsWith(TOTAL_ID);
+  const ends = series.filter(isEnd);
+  if (ends.length === 0) return undefined;
+  const counted = series.filter((s) => !isEnd(s) && isOn(String(s.name)));
+  const columns = Math.max(0, ...series.map((s) => (s.data as unknown[]).length));
+  const sums = Array.from({ length: columns }, (_, i) => {
+    const values = counted
+      .map((s) => finite(isPlainObject((s.data as unknown[])[i]) ? ((s.data as { value?: unknown }[])[i]!).value : (s.data as unknown[])[i]))
+      .filter((v): v is number => v !== undefined);
+    if (values.length === 0) return null;
+    return { total: values.reduce((a, b) => a + b, 0), below: values.every((v) => v <= 0) && values.some((v) => v < 0) };
+  });
+  return ends.map((end) => ({
+    id: String(end.id),
+    data: sums.map((sum) => (sum !== null && sum.below === String(end.id).endsWith('negative') ? { value: 0, total: sum.total } : null)),
+  }));
 }
 
 /** Off the canvas: a layout can move a label or let it give way to another one, but not leave it out. */
@@ -1812,7 +1901,7 @@ export function fadeAreas(option: Record<string, unknown>, withAlpha: (color: st
  * An axis format option: a format string (`"number:1"`, `"currency:KRW"`, `"compact"`, `"time"` — `formatValue`'s
  * grammar). Anything else is no format; `validate` names an object written in the shape axes took before.
  */
-function formatOption(value: unknown): string | undefined {
+export function formatOption(value: unknown): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 

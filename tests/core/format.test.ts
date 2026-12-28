@@ -123,6 +123,33 @@ describe('formatValue', () => {
   });
 
   // Many public APIs write times as digits (`202501151430`) or with a space (`2025-01-15 14:30`).
+  describe('short dates', () => {
+    it('writes month and day in the order of the locale', () => {
+      expect(formatValue('2026-12-28', 'date:short', 'ko')).toBe('12. 28.');
+      expect(formatValue('2026-12-28', 'date:short', 'en-US')).toBe('12/28');
+      expect(formatValue('2026-02-03', 'date:short')).toBe('02-03');
+    });
+
+    it('adds the day of the week', () => {
+      expect(formatValue('2026-12-28', 'date:weekday', 'ko')).toBe('12. 28. (월)');
+      expect(formatValue('2026-12-28', 'date:weekday', 'en-US')).toBe('Mon, 12/28');
+      expect(formatValue('2026-12-28', 'date:weekday')).toBe('12-28 (Mon)');
+    });
+
+    it('works on a date with a time and on an epoch timestamp, in either order', () => {
+      const at = new Date(2026, 11, 28, 14, 30).getTime();
+      expect(formatValue('2026-12-28T14:30', 'datetime:short')).toBe('12-28 14:30');
+      expect(formatValue(at, 'date:ms:short')).toBe('12-28');
+      expect(formatValue(at, 'date:short:ms')).toBe('12-28');
+      expect(formatValue(at / 1000, 'datetime:weekday:s')).toBe('12-28 (Mon) 14:30');
+    });
+
+    it('NEGATIVE: what is not a date is left as written', () => {
+      expect(formatValue('next week', 'date:short', 'ko')).toBe('next week');
+      expect(formatValue(20261228, 'date:short')).toBe('20261228');
+    });
+  });
+
   describe('dates as APIs write them', () => {
     it('reads compact digits as a date and time', () => {
       expect(formatValue('202501151430', 'datetime')).toBe('2025-01-15 14:30');

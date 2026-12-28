@@ -39,11 +39,13 @@ function positive(value: unknown): number | undefined {
  * into twenty segments, as an instrument's is, and lights whole ones. `options.maxItems` shows
  * the first rows and says how many more; `options.sort` (`desc` or `asc`) orders the rows by value first, so the first rows
  * are the largest or the smallest — a top three — while the bars still share the scale of all of them.
+ * `options.layout: "inline"` puts a row's name, bar and value on one line.
  */
 @customElement('uw-bar-list')
 export class UwBarList extends LitElement {
   static styles = [themeStyles, toneStyles, segmentStyles, css`
     :host {
+      container: uw-bar-list / inline-size;
       display: flex;
       flex-direction: column;
       font-family: var(--u-widget-font-family);
@@ -110,6 +112,29 @@ export class UwBarList extends LitElement {
     .rows[data-compact] .bar:not([data-segments]) { border-radius: 3px; }
     .rows[data-compact] .value { grid-column: 3; grid-row: 1; }
     .rows[data-compact] .note { grid-column: 1 / -1; }
+    /* inline: name, bar and value on one line. The name column is as wide as the longest name, up to two fifths. In a box too
+       narrow for a bar beside its words the rows stay stacked. */
+    @container uw-bar-list (min-width: 15rem) {
+      .rows[data-inline] {
+        display: grid;
+        grid-template-columns: fit-content(40%) minmax(0, 1fr) auto;
+        align-content: start;
+        column-gap: 10px;
+      }
+      .rows[data-inline] .row {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+        align-items: center;
+        gap: 0 10px;
+      }
+      .rows[data-inline] .head { display: contents; }
+      .rows[data-inline] .label { grid-column: 1; grid-row: 1; }
+      .rows[data-inline] .bar,
+      .rows[data-inline] .glyphs { grid-column: 2; grid-row: 1; }
+      .rows[data-inline] .value { grid-column: 3; grid-row: 1; text-align: end; }
+      .rows[data-inline] .note { grid-column: 2 / -1; }
+    }
     .more {
       flex: none;
       margin-top: 6px;
@@ -141,7 +166,7 @@ export class UwBarList extends LitElement {
     const strings = localeStringsOf(this.spec);
 
     return html`
-      <ul class="rows" part="rows" role="list" aria-label=${this.spec?.title ?? nothing} ?data-compact=${options.compact === true}>
+      <ul class="rows" part="rows" role="list" aria-label=${this.spec?.title ?? nothing} ?data-compact=${options.compact === true} ?data-inline=${options.layout === 'inline'}>
         ${shown.map(r => {
           const max = r.max ?? scale;
           const fraction = max > 0 ? Math.min(1, Math.max(0, r.value / max)) : 0;

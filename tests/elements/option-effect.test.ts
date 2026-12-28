@@ -68,7 +68,7 @@ const PROBES: Record<string, unknown[]> = {
   spacing: ['large'], timeZone: ['America/New_York'],
 };
 const FOR: Record<string, Record<string, unknown[]>> = {
-  'bar-list': { max: [20] },
+  'bar-list': { max: [20], layout: ['inline'] },
   rating: { max: [10] },
   gauge: { form: ['tank'] },
   list: { layout: ['tiles'] },

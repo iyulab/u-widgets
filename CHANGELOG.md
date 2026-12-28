@@ -2,8 +2,18 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`date:short` and `date:weekday`** write a date without its year — `12. 28.` and `12. 28. (월)` in Korean, `12/28` and `Mon, 12/28` in US English — wherever a format goes: a column, a value, an axis. `datetime` takes them too, and they combine with a timestamp's unit (`date:ms:short`).
+- **`options.colors` takes a colour per value** — `{ "Done": "#16a34a", "Late": "#dc2626" }` — on every chart whose marks have names: series, `mapping.color` groups, slices, stages, treemap nodes, a bar's categories, a waterfall's `Positive`, `Negative` and `Total`. Values not named take the palette in order.
+- **`showLabel: "total"` on a stacked `chart.bar`** writes the sum past the end of each stack and nothing on the segments. Turning a series off in the legend counts it out.
+- **`bar-list` `options.layout: "inline"`** puts each row on one line — name, bar, value — with the name column as wide as the longest name. A box narrower than 240px keeps the stacked rows.
+- **`options.viewAsTable`** on every chart: a button that puts a table of the chart's values in its place and back.
+
 ### Fixed
 
+- **A chart's values can be read without seeing it.** A screen reader had only the chart's title. Beside each chart there is now a table of what it draws — a column per field, a row per row, in the chart's formats, up to 200 rows — that takes no room on the page. It is `::part(table)`.
+- **`description` is drawn under the title of every widget**, small and in the secondary text colour — what the figures cover: a period, a unit, a source. The spec has always taken it, and only `confirm` drew it. It is `::part(description)`, and a chart also carries it as its accessible description. A `header` keeps its own `subtitle`.
 - **A vertical reference line's label is not written over the name of the y axis.** Near the left edge the two met above the plot; the name now stands over the label where they would. `options.echarts.yAxis.nameGap` still decides where it is given.
 
 ## [0.57.1] - 2026-12-28

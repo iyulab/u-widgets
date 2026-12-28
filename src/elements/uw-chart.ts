@@ -1,9 +1,11 @@
 import { LitElement, html, css, nothing } from 'lit';
-import { customElement, property } from 'lit/decorators.js';
+import { customElement, property, state } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
-import { toEChartsOption, chartLayoutKey, fadeAreas, type ChartSize } from '../renderers/echarts-adapter.js';
+import { toEChartsOption, chartLayoutKey, fadeAreas, stackTotals, type ChartSize } from '../renderers/echarts-adapter.js';
 import { highestRowUnder, placeLineLabels, type LineLabel, type LineLabelPlace } from '../renderers/line-label-layout.js';
 import { placeEndLabels, type EndLabel, type EndLabelPlace } from '../renderers/end-label-layout.js';
+import { chartTable, type ChartTable } from '../renderers/chart-table.js';
+import { formatTemplate, localeStringsOf } from '../core/locale.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
 import { drawForPrint } from '../print.js';
@@ -73,6 +75,7 @@ export class UwChart extends LitElement {
         display: flex;
         flex-direction: column;
         container: uw-chart / inline-size;
+        position: relative;
       }
 
       .chart-container {
@@ -87,6 +90,52 @@ export class UwChart extends LitElement {
           height: var(--u-widget-chart-height-narrow, 200px);
         }
       }
+
+      /* The chart's values as a table: always there for a screen reader — the canvas says nothing to it — and on the page in the
+         chart's place when the reader asks for it. */
+      .values:not([data-shown]) {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline-start: 0;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .toggle {
+        flex: none;
+        align-self: flex-end;
+        padding: 2px 6px;
+        border: 0;
+        border-radius: 4px;
+        background: none;
+        color: var(--u-widget-text-secondary, #5b6777);
+        font: inherit;
+        font-family: var(--u-widget-font-family);
+        font-size: var(--u-widget-font-size-caption, 0.75rem);
+        line-height: 18px;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+        cursor: pointer;
+      }
+      .toggle:hover { color: var(--u-widget-text, #1a1a2e); }
+      .toggle:focus-visible { outline: 2px solid var(--u-widget-primary, #4f46e5); }
+      .chart-container[data-hidden] { visibility: hidden; }
+      .values[data-shown] {
+        position: absolute;
+        inset: 24px 0 0;
+        overflow: auto;
+        color: var(--u-widget-text, #1a1a2e);
+        font-family: var(--u-widget-font-family);
+        font-size: var(--u-widget-font-size-label, 0.8125rem);
+      }
+      .values[data-shown]:focus-visible { outline: 2px solid var(--u-widget-primary, #4f46e5); outline-offset: -2px; }
+      .values[data-shown] caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      .values table { width: 100%; border-collapse: collapse; color: inherit; font-size: inherit; }
+      .values :is(th, td) { padding: 5px 8px; border-bottom: 1px solid var(--u-widget-border, #e2e8f0); text-align: start; font-weight: inherit; }
+      .values thead th { position: sticky; top: 0; background: var(--u-widget-bg, #fff); color: var(--u-widget-text-secondary, #5b6777); font-weight: 600; }
+      .values :is(th, td):not(:first-child) { text-align: end; font-variant-numeric: tabular-nums; }
 
       /* On paper the canvas is a picture of the size it was last drawn at: fitted into its place whole, in its proportions. */
       @media print {
@@ -106,6 +155,9 @@ export class UwChart extends LitElement {
   @property({ type: Object })
   spec: UWidgetSpec | null = null;
 
+  /** The reader turned the chart into its table (`options.viewAsTable`). */
+  @state() private _asTable = false;
+
   private _chart: echarts.ECharts | null = null;
   private _container: HTMLDivElement | null = null;
   private _resizeObserver: ResizeObserver | null = null;
@@ -121,6 +173,8 @@ export class UwChart extends LitElement {
   private _endLabelKey = '';
   /** The theme tokens the current option was built with (see _themeKey) — a page theme change that moves them redraws. */
   private _themeKey = '';
+  /** The option last drawn. */
+  private _option: Record<string, unknown> | undefined;
   private _unwatchTheme: (() => void) | null = null;
   private _unwatchPrint: (() => void) | null = null;
   /** The size drawn for paper, while the page is being printed. */
@@ -165,7 +219,26 @@ export class UwChart extends LitElement {
   render() {
     if (!this.spec) return nothing;
     const label = this.spec.title ?? `${this.spec.widget} chart`;
-    return html`<div class="chart-container" part="chart" role="img" aria-label=${label}></div>`;
+    const strings = localeStringsOf(this.spec);
+    const table = chartTable(this.spec, strings);
+    const offered = table !== null && (this.spec.options as Record<string, unknown> | undefined)?.viewAsTable === true;
+    const asTable = offered && this._asTable;
+    return html`${offered ? html`<button class="toggle" part="table-toggle" type="button" @click=${() => { this._asTable = !asTable; }}>${asTable ? strings.showChart : strings.showTable}</button>` : nothing}<div
+      class="chart-container" part="chart" role="img" aria-label=${label} aria-description=${this.spec.description || nothing} ?data-hidden=${asTable}></div>
+      ${table ? this._renderTable(table, label, asTable) : nothing}`;
+  }
+
+  private _renderTable({ columns, rows, more }: ChartTable, label: string, shown: boolean) {
+    return html`<div class="values" part="table" ?data-shown=${shown} tabindex=${shown ? 0 : nothing} role=${shown ? 'group' : nothing} aria-label=${shown ? label : nothing}>
+      <table>
+        <caption>${label}</caption>
+        <thead><tr>${columns.map((c) => html`<th scope="col">${c}</th>`)}</tr></thead>
+        <tbody>
+          ${rows.map((row) => html`<tr>${row.map((cell, i) => (i === 0 ? html`<th scope="row">${cell}</th>` : html`<td>${cell}</td>`))}</tr>`)}
+          ${more > 0 ? html`<tr><td colspan=${columns.length}>${formatTemplate(localeStringsOf(this.spec).moreItems, { count: more })}</td></tr>` : nothing}
+        </tbody>
+      </table>
+    </div>`;
   }
 
   protected firstUpdated() {
@@ -200,6 +273,11 @@ export class UwChart extends LitElement {
       this._chart = echarts.init(this._container);
       this._chart.on('click', (params: Record<string, unknown>) => {
         this._onChartClick(params);
+      });
+      this._chart.on('legendselectchanged', (params) => {
+        const { selected } = params as { selected?: Record<string, boolean> };
+        const totals = this._option && stackTotals(this._option, (name) => selected?.[name] !== false);
+        if (totals) this._chart?.setOption({ series: totals });
       });
       this._updateChart();
     } catch (e) {
@@ -290,6 +368,7 @@ export class UwChart extends LitElement {
 
     // Inject text/axis/grid theme from CSS variables
     this._applyThemeStyle(option);
+    this._option = option;
     fadeAreas(option, (color, alpha) => echarts.color.modifyAlpha(color, alpha) as string | undefined);
 
     this._chart.setOption(option, true);

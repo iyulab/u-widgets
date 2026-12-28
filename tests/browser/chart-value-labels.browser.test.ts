@@ -46,3 +46,51 @@ describe('the values written on a chart', () => {
     expect(texts.filter((t) => /%\s*%/.test(t))).toEqual([]);
   });
 });
+
+describe('the total of a stacked bar', () => {
+  type Zr = { getDisplayList(update: boolean): (Drawn & { getBoundingRect(): { x: number; y: number; width: number; height: number }; transform?: number[] })[] };
+  const data = [{ m: 'A', v: 70, w: 20, z: 5 }, { m: 'B', v: 40, w: 0, z: 0 }, { m: 'C', v: -10, w: -30, z: 0 }];
+  async function draw(options: Record<string, unknown>) {
+    const w = document.createElement('u-widget') as HTMLElement & { spec: unknown; updateComplete: Promise<unknown> };
+    w.style.cssText = 'display:block;width:480px;height:300px;--u-widget-text:#112233';
+    w.spec = { widget: 'chart.bar', data, mapping: { x: 'm', y: ['v', 'w', 'z'] }, options: { stack: true, showLabel: 'total', echarts: { animation: false }, ...options } };
+    document.body.appendChild(w);
+    await w.updateComplete;
+    const chart = (w.shadowRoot!.querySelector('uw-chart') as unknown as { _chart: { getZr(): { storage: Zr }; dispatchAction(a: unknown): void; getWidth(): number; getHeight(): number } })._chart;
+    const texts = () => chart.getZr().storage.getDisplayList(true).filter((d) => d.style.text !== undefined).map((d) => {
+      const r = d.getBoundingRect(); const m = d.transform ?? [1, 0, 0, 1, 0, 0];
+      return { text: d.style.text!, fill: d.style.fill, x: r.x + m[4]!, y: r.y + m[5]!, width: r.width, height: r.height };
+    });
+    for (let i = 0; i < 50 && !texts().some((t) => t.text === '95'); i++) await new Promise((r) => setTimeout(r, 40));
+    return { chart, texts };
+  }
+
+  it.each([['upright', {}], ['horizontal', { horizontal: true }]])('is written once, %s, whole on the canvas, in the text colour', async (_, options) => {
+    const { chart, texts } = await draw(options);
+    for (const total of ['95', '-40']) {
+      const found = texts().filter((t) => t.text === total && t.fill === '#112233');
+      expect(found, total).toHaveLength(1);
+      expect(found[0]!.x).toBeGreaterThanOrEqual(0);
+      expect(found[0]!.x + found[0]!.width).toBeLessThanOrEqual(chart.getWidth());
+      expect(found[0]!.y).toBeGreaterThanOrEqual(0);
+    }
+    expect(texts().map((t) => t.text)).not.toContain('70');
+  });
+
+  it('follows the legend', async () => {
+    const { chart, texts } = await draw({});
+    chart.dispatchAction({ type: 'legendToggleSelect', name: 'w' });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(texts().map((t) => t.text)).toContain('75');
+    expect(texts().map((t) => t.text)).not.toContain('95');
+  });
+
+  it('is not a row of the tooltip', async () => {
+    const { chart } = await draw({});
+    chart.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: 0 });
+    await new Promise((r) => setTimeout(r, 200));
+    const tip = [...document.querySelectorAll('uw-chart, u-widget')].map((e) => (e.shadowRoot?.querySelector('uw-chart') ?? e).shadowRoot?.textContent ?? '').join(' ');
+    expect(tip).toContain('70');
+    expect(tip).not.toContain('series');
+  });
+});
