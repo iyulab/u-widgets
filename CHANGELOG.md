@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-28
+
 ### Added
 
 - **`date:short` and `date:weekday`** write a date without its year — `12. 28.` and `12. 28. (월)` in Korean, `12/28` and `Mon, 12/28` in US English — wherever a format goes: a column, a value, an axis. `datetime` takes them too, and they combine with a timestamp's unit (`date:ms:short`).
