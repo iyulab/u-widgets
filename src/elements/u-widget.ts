@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetAction, UWidgetEvent } from '../core/types.js';
+import { safeLinkUrl } from '../core/link.js';
 import { validate, specErrorMessage, type ValidationIssue } from '../core/schema.js';
 import { normalize } from '../core/normalize.js';
 import { infer } from '../core/infer.js';
@@ -558,7 +559,8 @@ export class UWidget extends LitElement {
   /** Dispatch an action event from the global action bar or actions widget. */
   private _dispatchAction(spec: UWidgetSpec, action: UWidgetAction) {
     if (action.action === 'navigate' && action.url) {
-      window.open(action.url, '_blank', 'noopener');
+      const url = safeLinkUrl(action.url);
+      if (url !== undefined) window.open(url, '_blank', 'noopener');
       return;
     }
 

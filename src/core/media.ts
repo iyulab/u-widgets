@@ -55,8 +55,8 @@ export interface MediaCheck {
   blocked: boolean;
 }
 
-/** Whitespace and invisible characters a browser ignores inside a URL's scheme. */
-const INVISIBLE = /[\s\u200B\u200C\u200D\uFEFF\u00AD\u200E\u200F]/g;
+/** Whitespace, control and invisible characters: what a browser drops before it reads a URL's scheme, and more. */
+const INVISIBLE = /[\s\u0000-\u001F\u007F\u200B-\u200F\u2060\uFEFF\u00AD]/g;
 
 /**
  * Decide whether `raw` may be loaded as media. A `javascript:`, `data:` or `vbscript:` URL is always dropped (an

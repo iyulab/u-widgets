@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- **A script address behind a control character is not linked to.** `citation`, `markdown` links and `navigate` actions read a URL's scheme as a browser does and link only to `http:`, `https:`, `mailto:`, `tel:`, `sms:` and relative URLs; `\u0001javascript:…` passed the check as an unknown scheme, became a `javascript:` anchor and was handed on in a citation's `navigate` event, and a `navigate` action was not checked at all. A refused link leaves its text, `checkSpec` says which one, and a link of any other scheme (`ftp:`, an app's own) is now text too.
 - **The line under a title is in the widget's font.** `description`, and both lines over a `compose`, took the font of the page around the widget — a serif line under a sans title on a page set in serif.
 - **A unit in Hangul, kana or Chinese characters stands on its figure** in charts and table cells — `4,493만`, not `4,493 만`. Other units keep their no-break space.
 - **`compact` groups thousands in every locale** — `5,000만` in Korean, which read `5000만` beside grouped figures. A chart writes no `-0`.

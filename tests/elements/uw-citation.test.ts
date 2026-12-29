@@ -169,7 +169,7 @@ describe('uw-citation', () => {
     it('does not link a dangerous URL', () => {
       const el = render({
         widget: 'citation',
-        data: [{ title: 'Bad', url: 'javascript:alert(1)' }],
+        data: [{ title: 'Bad', url: '\u0001javascript:alert(1)' }],
       });
       const item = shadow(el).querySelector('.cite-item');
       expect(item?.tagName).toBe('DIV');
