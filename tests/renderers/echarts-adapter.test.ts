@@ -2088,3 +2088,18 @@ describe('options.echarts series · axes merge element by element (#1380)', () =
     expect(((o.series as ObjArray)[0]).data).toEqual([1]);
   });
 });
+
+describe("a pie's legend", () => {
+  // The legend's words are drawn in the label size, larger than the names beside the slices: measured as those, a long one
+  // was taken for shorter than it stands and the two met.
+  it('is measured in the size it is drawn in', () => {
+    const data = [['Delivered', 40], ['In transit', 25], ['Waiting for parts', 15], ['Late', 12], ['Cancelled by customer', 8]].map(([s, n]) => ({ s, n }));
+    const legendOf = (legendWidth: number) => {
+      const option = toEChartsOption(spec({ widget: 'chart.pie', data, options: { donut: true } }), { width: 480, height: 300 },
+        (text, part) => (part === 'legend' ? text.length * legendWidth : text.length * 4.6));
+      return (option.legend as Obj).show;
+    };
+    expect(legendOf(5.8)).not.toBe(false);
+    expect(legendOf(6.3)).toBe(false);
+  });
+});

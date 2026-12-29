@@ -291,14 +291,14 @@ function partPieAndLegend(result: Record<string, unknown>, options: Record<strin
 
   const { width, height } = size;
   const slices = series.data as { name: string; value: number }[];
-  const wide = (text: string) => textWidth?.(text) ?? roughWidth(text);
+  const wide = (text: string, part?: 'legend') => textWidth?.(text, part) ?? roughWidth(text);
   const compact = legend.itemWidth !== undefined;
   // The legend's rows: ECharts 6 stands them on the foot, 22px apart; the compact layout in the middle, 19px apart.
   const step = compact ? 19 : 22;
   const last = compact ? height / 2 + ((slices.length - 1) * step) / 2 : height - 27;
   const rows = slices.map(({ name }, i) => ({
     y: last - (slices.length - 1 - i) * step,
-    right: (compact ? 4 : 0) + 5 + (legend.itemWidth ?? 25) + 5 + wide(name),
+    right: (compact ? 4 : 0) + 5 + (legend.itemWidth ?? 25) + 5 + wide(name, compact ? undefined : 'legend'),
   }));
   const legendRight = Math.max(0, ...rows.map(({ right }) => right));
 
@@ -424,8 +424,9 @@ export function fitToVersion(option: Record<string, unknown>, version: string): 
   }
 }
 
-/** The width of a text in the chart's own font, in pixels — `undefined` where it cannot be measured. */
-type TextWidth = (text: string) => number | undefined;
+/** The width of a text in the chart's own font, in pixels — `undefined` where it cannot be measured. A legend's words are drawn in
+ *  the label size, larger than the caption size of the rest: they are measured as `legend`. */
+type TextWidth = (text: string, part?: 'legend') => number | undefined;
 
 /** The pixel size of the canvas a chart is drawn into. */
 export interface ChartSize {

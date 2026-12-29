@@ -69,8 +69,10 @@ export function renderToSvgString(spec: UWidgetSpec, options: StaticChartOptions
   const drawn = withToneColors(readSpec(spec, options.locale), tokens);
   const measure = (text: string, font: string) => echarts.format.getTextRect(text, font).width;
 
-  const chartFont = `${tokens.fontPx('--u-widget-font-size-caption') || 12}px ${tokens.token('--u-widget-font-family') || 'sans-serif'}`;
-  const option = toEChartsOption(drawn, { width, height }, (text) => measure(text, chartFont));
+  const family = tokens.token('--u-widget-font-family') || 'sans-serif';
+  const caption = `${tokens.fontPx('--u-widget-font-size-caption') || 12}px ${family}`;
+  const label = `${tokens.fontPx('--u-widget-font-size-label') || 13}px ${family}`;
+  const option = toEChartsOption(drawn, { width, height }, (text, part) => measure(text, part === 'legend' ? label : caption));
   if (!option.series) fail(`there is no "${drawn.widget}", or its data is not in the shape it reads.`);
   applyChartTheme(drawn, option, tokens, echarts.color);
   fitToVersion(option, echarts.version);
