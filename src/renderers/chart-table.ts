@@ -16,6 +16,10 @@ const MAX_ROWS = 200;
 
 /** The channels that place a mark, then those that say how much, then what else tells marks apart — the order the columns are read in. */
 const CHANNELS = ['x', 'axis', 'label', 'y', 'start', 'end', 'value', 'size', 'opacity', 'color'] as const;
+/** What a chart draws with, where it is not `x` and `y`. With all of them mapped there is nothing to guess. */
+const NEEDED: Record<string, readonly string[]> = {
+  'chart.pie': ['label', 'value'], 'chart.funnel': ['label', 'value'], 'chart.radar': ['axis', 'y'], 'chart.heatmap': ['x', 'y', 'value'],
+};
 /** Channels whose field names things; the others hold what is measured. */
 const NAMES: ReadonlySet<string> = new Set(['x', 'axis', 'label', 'start', 'end', 'color']);
 
@@ -59,7 +63,9 @@ export function chartTable(spec: UWidgetSpec, words: { count: string }): ChartTa
   const rows = data.filter((row): row is Record<string, unknown> => row !== null && typeof row === 'object');
   if (rows.length === 0) return null;
   // A channel the mapping leaves out is guessed as the drawing guesses it — a gantt guesses all of them or none.
-  const mapping: Record<string, unknown> = { ...(widget === 'chart.gantt' && spec.mapping ? {} : infer(widget, rows)), ...spec.mapping };
+  const given = spec.mapping as Record<string, unknown> | undefined;
+  const settled = given && (widget === 'chart.gantt' || (NEEDED[widget] ?? ['x', 'y']).every((channel) => given[channel] != null));
+  const mapping: Record<string, unknown> = { ...(settled ? {} : infer(widget, rows)), ...given };
   // A heatmap's and a gantt's y is a category as well.
   const isName = (channel: string) => NAMES.has(channel) || (channel === 'y' && (widget === 'chart.heatmap' || widget === 'chart.gantt'));
   const fields = new Map<string, { head: string; name: boolean }>();
@@ -79,9 +85,12 @@ export function chartTable(spec: UWidgetSpec, words: { count: string }): ChartTa
   const nameFormat = isCartesian ? formatOption(options.categoryAxisFormat) ?? formatOption(options.horizontal ? options.yFormat : options.xFormat) : widget === 'chart.gantt' ? formatOption(options.xFormat) : undefined;
   // A scatter's two axes both measure, each in its own format.
   const scattered = widget === 'chart.scatter' ? { [String(mapping.x)]: formatOption(options.xFormat), [String([mapping.y].flat()[0])]: formatOption(options.yFormat) } : {};
+  // An x axis that measures writes its numbers as numbers; a category is written as it came — 2026 is a year, not 2,026.
+  const measuresX = widget === 'chart.scatter' || (isCartesian && !options.horizontal && options.xAxisType === 'value');
   const write = (value: unknown, field: string, name: boolean, i: number): string => {
     if (value == null || value === '') return '—';
     if (field === xField && times) return times[i]!;
+    if (field === xField && measuresX && !nameFormat && !scattered[field] && Number.isFinite(Number(value))) return formatValue(Number(value), 'number', locale);
     if (scattered[field]) return formatValue(value, scattered[field], locale);
     if (name) return formatValue(value, nameFormat, locale);
     return typeof value === 'number' ? withUnit(formatValue(value, (isCartesian ? measured : undefined) ?? 'number', locale), isCartesian ? options.unit : undefined) : String(value);

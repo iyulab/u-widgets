@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { chartTable } from '../../src/renderers/chart-table.js';
 import type { UWidgetSpec } from '../../src/core/types.js';
 
@@ -19,6 +19,22 @@ describe('the table of a chart', () => {
       .toMatchObject({ columns: ['Machine', 'Hours'], rows: [['1.0', '0.50']] });
     expect(table({ widget: 'chart.bar', data: [{ m: 'A', v: 1, w: 2 }], options: { series: [{ label: 'Good' }], ...names } })).toMatchObject({ columns: ['Hours', 'Good', 'w'] });
     expect(table({ widget: 'chart.scatter', data: [{ a: 1, b: 2 }], options: { xFormat: 'number:1', yFormat: 'number:2', ...names } })).toMatchObject({ columns: ['Hours', 'Machine'], rows: [['1.0', '2.00']] });
+  });
+
+  it('writes an x that is measured in the locale, rounded like y — and a numeric category as it came', () => {
+    const x = (spec: object, options: object = {}) => table({ data: [{ x: 16.666666666666668, y: 1.13 }], mapping: { x: 'x', y: 'y' }, ...spec, options: { locale: 'de', ...options } })!.rows[0]![0];
+    expect(x({ widget: 'chart.line' }, { xAxisType: 'value' })).toBe('16,667');
+    expect(x({ widget: 'chart.area', data: [{ x: '1234.5', y: 1 }] }, { xAxisType: 'value' })).toBe('1.234,5');
+    expect(x({ widget: 'chart.scatter' })).toBe('16,667');
+    expect(x({ widget: 'chart.line' }, { xAxisType: 'value', xFormat: 'number:1' })).toBe('16,7');
+    expect(x({ widget: 'chart.line', data: [{ x: 2026, y: 1 }] })).toBe('2026');
+  });
+
+  it('does not guess what the mapping already says', () => {
+    const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
+    table({ widget: 'chart.line', data: [{ x: 1, y: 2 }], mapping: { x: 'x', y: 'y' }, options: { xAxisType: 'value' } });
+    expect(debug).not.toHaveBeenCalled();
+    debug.mockRestore();
   });
 
   it('guesses the fields the drawing guesses', () => {
