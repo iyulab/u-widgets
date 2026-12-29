@@ -438,8 +438,10 @@ export class UwChart extends LitElement {
     this._layoutKey = this._layoutOf(size);
     this._themeKey = this._readThemeKey();
     const spec = withToneColors(this.spec, this._theme);
-    const font = `${this._readFontPx('--u-widget-font-size-caption') || 12}px ${this._readCSSVar('--u-widget-font-family') || 'sans-serif'}`;
-    const option = toEChartsOption(spec, size, (text) => measureText(text, font));
+    const family = this._readCSSVar('--u-widget-font-family') || 'sans-serif';
+    const caption = `${this._readFontPx('--u-widget-font-size-caption') || 12}px ${family}`;
+    const label = `${this._readFontPx('--u-widget-font-size-label') || 13}px ${family}`;
+    const option = toEChartsOption(spec, size, (text, of) => measureText(text, of === 'label' ? label : caption));
     if (!animate) option.animation = false;
     applyChartTheme(spec, option, this._theme, echarts.color);
     fitToVersion(option, echarts.version);
