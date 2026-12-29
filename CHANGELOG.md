@@ -15,6 +15,7 @@
 
 ### Fixed
 
+- **A script URL is not followed, however it is written.** A `javascript:`, `data:` or `vbscript:` URL behind a control character (`\u0001javascript:…`) passed the check of `citation` and `markdown` links and of the media widgets, while the browser drops that character and reads the scheme; `citation` also reported it in its `navigate` event. An action's `url` was not checked at all: `navigate` opened it, and other actions handed it to the host. All of them now read the scheme as the browser does, and `checkSpec` names such a `url`. A space inside a citation's address is kept, as the browser encodes it.
 - **The line under a title is in the widget's font.** `description`, and both lines over a `compose`, took the font of the page around the widget — a serif line under a sans title on a page set in serif.
 - **A unit in Hangul, kana or Chinese characters stands on its figure** in charts and table cells — `4,493만`, not `4,493 만`. Other units keep their no-break space.
 - **`compact` groups thousands in every locale** — `5,000만` in Korean, which read `5000만` beside grouped figures. A chart writes no `-0`.

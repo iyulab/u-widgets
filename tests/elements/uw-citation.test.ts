@@ -177,6 +177,12 @@ describe('uw-citation', () => {
       expect(shadow(el).querySelector('a')).toBeNull();
     });
 
+    it('does not link a script URL behind a control character', () => {
+      const el = render({ widget: 'citation', data: ['\u0000', '\u0001', '\u0008', '\u001F'].map((c) => ({ title: 'Bad', url: `${c}javascript:alert(1)` })) });
+      expect(shadow(el).querySelectorAll('.cite-item')).toHaveLength(4);
+      expect(shadow(el).querySelector('a')).toBeNull();
+    });
+
     it('reports the navigation when the link is activated', () => {
       const el = render({
         widget: 'citation',

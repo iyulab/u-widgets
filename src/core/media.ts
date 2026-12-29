@@ -10,6 +10,8 @@
  * The default is unrestricted: nothing changes until the host calls {@link setMediaOrigins}.
  */
 
+import { bareUrl, isScriptUrl } from './link.js';
+
 /** The page's own origin, as an entry of the list. */
 export const MEDIA_SELF = 'self';
 
@@ -55,19 +57,16 @@ export interface MediaCheck {
   blocked: boolean;
 }
 
-/** Whitespace and invisible characters a browser ignores inside a URL's scheme. */
-const INVISIBLE = /[\s\u200B\u200C\u200D\uFEFF\u00AD\u200E\u200F]/g;
-
 /**
  * Decide whether `raw` may be loaded as media. A `javascript:`, `data:` or `vbscript:` URL is always dropped (an
  * inline `data:image/…` is let through for the widgets that take one, `inlineImage`); with origins set, a URL whose
  * origin is not in the list is blocked.
  */
 export function checkMediaUrl(raw: string, options: { inlineImage?: boolean } = {}): MediaCheck {
-  const stripped = raw.replace(INVISIBLE, '');
+  const stripped = bareUrl(raw);
   // An inline image makes no request, so no origin applies to it — for the widgets that have always taken one.
   if (options.inlineImage && /^data:image\//i.test(stripped)) return { src: raw, blocked: false };
-  if (!stripped || /^(javascript|data|vbscript):/i.test(stripped)) return { src: '', blocked: false };
+  if (!stripped || isScriptUrl(raw)) return { src: '', blocked: false };
   if (!allowed) return { src: raw, blocked: false };
   return originAllowed(stripped) ? { src: raw, blocked: false } : { src: '', blocked: true };
 }

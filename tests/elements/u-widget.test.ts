@@ -739,6 +739,27 @@ describe('u-widget', () => {
     openSpy.mockRestore();
   });
 
+  it('a script URL is neither opened by navigate nor handed to the host by another action', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const el = createElement({
+      widget: 'metric',
+      data: { value: 42 },
+      actions: [
+        { label: 'Go', action: 'navigate', url: 'javascript:alert(1)' },
+        { label: 'Hidden', action: 'navigate', url: '\u0001javascript:alert(1)' },
+        { label: 'Other', action: 'preview', url: 'javascript:alert(1)' },
+      ],
+    });
+    const received: { action: string; data?: unknown }[] = [];
+    el.addEventListener('u-widget-event', (e) => received.push((e as CustomEvent).detail));
+    const shadow = await render(el);
+    shadow.querySelectorAll<HTMLButtonElement>('.global-actions button').forEach((b) => b.click());
+
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(received.map(({ action, data }) => [action, data])).toEqual([['preview', undefined]]);
+    openSpy.mockRestore();
+  });
+
   it('disabled action button has disabled attribute', async () => {
     const el = createElement({
       widget: 'metric',

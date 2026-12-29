@@ -5,6 +5,7 @@ import type { UWidgetSpec } from '../core/types.js';
 import { themeStyles } from '../styles/tokens.js';
 import { normalizeTone, toneStyles } from '../core/tone.js';
 import { getLocaleStrings } from '../core/locale.js';
+import { safeLink } from '../core/link.js';
 import { checkMediaUrl } from '../core/media.js';
 import { mediaBlocked, mediaBlockedStyles } from '../styles/media-blocked.js';
 
@@ -362,9 +363,9 @@ export class UwContent extends LitElement {
     result = result.replace(
       /\[([^\]]+)\]\(([^)]+)\)/g,
       (_match, text: string, href: string) => {
-        const safe = this.sanitizeUrl(href);
+        const safe = safeLink(href);
         const hint = escapeHtml(this._locale.opensInNewTab);
-        // html-sink: attr url — the href text was escaped above (quotes included) and the protocol is checked by sanitizeUrl
+        // html-sink: attr url — the href text was escaped above (quotes included) and the protocol is checked by safeLink
         return hold(`<a href="${safe}" target="_blank" rel="noopener">${this.inlineFormat(text)}<span class="new-tab-hint">${hint}</span></a>`);
       },
     );
@@ -409,13 +410,6 @@ export class UwContent extends LitElement {
       .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
       .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
       .replace(/\*(.+?)\*/g, '<em>$1</em>');
-  }
-
-  private sanitizeUrl(url: string): string {
-    // Strip all whitespace + zero-width/invisible Unicode characters
-    const stripped = url.replace(/[\s\u200B\u200C\u200D\uFEFF\u00AD\u200E\u200F]/g, '');
-    if (/^(javascript|data|vbscript):/i.test(stripped)) return '';
-    return url;
   }
 
   private get _locale() {

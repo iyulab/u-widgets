@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
+import { safeLink } from '../core/link.js';
 import { themeStyles } from '../styles/tokens.js';
 import { getLocaleStrings, localeStringsOf } from '../core/locale.js';
 
@@ -212,12 +213,7 @@ export class UwCitation extends LitElement {
 
   /** The item's URL when it is safe to link to, otherwise `undefined`. */
   private _safeUrl(item: CitationItem): string | undefined {
-    if (!item.url) return undefined;
-
-    // Sanitize URL — strip invisible chars and block dangerous protocols
-    const safeUrl = item.url.replace(/[\s\u200B-\u200F\uFEFF\u00AD]/g, '');
-    if (!safeUrl || /^(javascript|data|vbscript):/i.test(safeUrl)) return undefined;
-    return safeUrl;
+    return (item.url && safeLink(item.url)) || undefined;
   }
 
   /** Report the navigation — the anchor itself opens the page. */

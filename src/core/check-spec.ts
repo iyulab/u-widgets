@@ -2,6 +2,7 @@ import { help } from './catalog.js';
 import { result, validate, type ValidationIssue, type ValidationResult } from './schema.js';
 import { OPTION_TYPES, WIDGET_OPTIONS, getWidgetOptions } from './widget-meta.js';
 import { checkMediaUrl, getMediaOrigins } from './media.js';
+import { isScriptUrl } from './link.js';
 import { FRAMES, isFrame } from './frame.js';
 
 /** The options every widget reads, whatever its own list says: the frame it is drawn in, and whether that frame is compact (`u-widget` applies both to any widget). */
@@ -78,7 +79,7 @@ function checkCatalog(obj: Record<string, unknown>, known: readonly string[]): {
     }
   }
 
-  warnings.push(...mediaWarnings(widget, obj.data));
+  warnings.push(...mediaWarnings(widget, obj.data), ...linkWarnings(widget, obj));
   // A chart may be drawn wholly through `options.echarts`, its rows left empty.
   if (widget.startsWith('chart.') && Array.isArray(obj.data) && obj.data.length === 0 && !(options as Record<string, unknown> | undefined)?.echarts) warnings.push(`data is empty — ${widget} draws nothing until it has rows`);
 
@@ -117,6 +118,19 @@ function mediaWarnings(widget: string, data: unknown): string[] {
     if (media.blocked) out.push(`${where} is outside the origins media may load from (setMediaOrigins) — it will not be requested`);
   }
   return out;
+}
+
+/** The links a widget will not make because the URL runs or carries content of its own (`javascript:`, `data:`, `vbscript:`). */
+function linkWarnings(widget: string, spec: Record<string, unknown>): string[] {
+  const urls: Array<[string, unknown]> = [];
+  const collect = (where: string, items: unknown) => {
+    if (Array.isArray(items)) items.forEach((item, i) => urls.push([`${where}[${i}].url`, (item as Record<string, unknown> | null)?.url]));
+  };
+  if (widget === 'citation') collect('data', spec.data);
+  collect('actions', spec.actions);
+  return urls
+    .filter(([, url]) => typeof url === 'string' && isScriptUrl(url))
+    .map(([where]) => `${where} is not an address to go to (a javascript:, data: or vbscript: URL) — no link is made of it`);
 }
 
 /** What a list of settings is called where the check names it — the fields each item takes are in `OPTION_TYPES[key].items`. */

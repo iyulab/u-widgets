@@ -7,6 +7,7 @@ import { infer } from '../core/infer.js';
 import { suggestWidget } from '../core/suggest.js';
 import { widgetEntry, type WidgetEntry } from '../core/entries.js';
 import { resolveLocale, onLocaleChange, getLocaleRevision, getLocaleStrings, formatTemplate, splitTemplate } from '../core/locale.js';
+import { safeLink } from '../core/link.js';
 import { themeStyles } from '../styles/tokens.js';
 import { normalizeFrame } from '../core/frame.js';
 import { answeredState, actionButtonState } from '../core/answered.js';
@@ -557,8 +558,9 @@ export class UWidget extends LitElement {
 
   /** Dispatch an action event from the global action bar or actions widget. */
   private _dispatchAction(spec: UWidgetSpec, action: UWidgetAction) {
+    const url = action.url ? safeLink(action.url) : '';
     if (action.action === 'navigate' && action.url) {
-      window.open(action.url, '_blank', 'noopener');
+      if (url) window.open(url, '_blank', 'noopener');
       return;
     }
 
@@ -569,7 +571,7 @@ export class UWidget extends LitElement {
           widget: spec.widget,
           id: spec.id,
           action: action.action,
-          data: action.url ? { url: action.url } : undefined,
+          data: url ? { url } : undefined,
         } satisfies UWidgetEvent,
         bubbles: true,
         composed: true,
