@@ -334,9 +334,8 @@ export class UwCode extends LitElement {
       width: 3ch;
       text-align: end;
       margin-inline-end: 1.5ch;
-      color: var(--u-widget-text-secondary, #94a3b8);
+      color: var(--u-widget-text-secondary, #5b6777);
       user-select: none;
-      opacity: 0.5;
     }
 
     .line-hl {
@@ -347,11 +346,11 @@ export class UwCode extends LitElement {
       padding: 0 12px;
     }
 
-    /* Syntax token colors */
-    .hl-k { color: light-dark(#8b5cf6, #a78bfa); }  /* keyword — purple */
-    .hl-s { color: light-dark(#059669, #34d399); }  /* string — green */
-    .hl-c { color: light-dark(#94a3b8, #64748b); font-style: italic; } /* comment — gray */
-    .hl-n { color: light-dark(#d97706, #fbbf24); }  /* number — amber */
+    /* Syntax token colors — each 4.5:1 or more on the background and on a highlighted line */
+    .hl-k { color: light-dark(#7c3aed, #a78bfa); }  /* keyword — purple */
+    .hl-s { color: light-dark(#047857, #34d399); }  /* string — green */
+    .hl-c { color: light-dark(#5b6777, #94a3b8); font-style: italic; } /* comment — gray */
+    .hl-n { color: light-dark(#92400e, #fbbf24); }  /* number — amber */
 
     @container uw-code (max-width: 20rem) {
       pre { font-size: var(--u-widget-font-size-caption, 0.75rem); padding: 8px; }

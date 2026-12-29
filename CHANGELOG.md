@@ -15,6 +15,8 @@
 
 ### Fixed
 
+- **Text on a tint of its own colour is read on a light page.** The words of a status badge — `status-card`, `header`, a `status` pill, a list's badge, a toned table row — stood at 3.9 to 4.3 to 1 in most tones; they are a little darker now, 4.5 or more (`--tone-ink`). The colours of `code` (keywords, strings, comments, numbers) and its line numbers were 2.6 to 4.2 and are 4.5 or more too, on a highlighted line as well.
+- **The table of a histogram's values names its first column** — by the data's field, or "Range" (`구간`) for plain numbers. The head cell was empty.
 - **A script URL is not followed, however it is written.** A `javascript:`, `data:` or `vbscript:` URL behind a control character (`\u0001javascript:…`) passed the check of `citation` and `markdown` links and of the media widgets, while the browser drops that character and reads the scheme; `citation` also reported it in its `navigate` event. An action's `url` was not checked at all: `navigate` opened it, and other actions handed it to the host. All of them now read the scheme as the browser does, and `checkSpec` names such a `url`. A space inside a citation's address is kept, as the browser encodes it.
 - **The line under a title is in the widget's font.** `description`, and both lines over a `compose`, took the font of the page around the widget — a serif line under a sans title on a page set in serif.
 - **A unit in Hangul, kana or Chinese characters stands on its figure** in charts and table cells — `4,493만`, not `4,493 만`. Other units keep their no-break space.

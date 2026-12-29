@@ -23,6 +23,8 @@ export interface UWidgetLocaleStrings {
   dataTable: string;
   /** Head of the column that says how many values a histogram's bin holds, in the table of its values. */
   count: string;
+  /** Head of the column of a histogram's bins, where the data names no field. */
+  range: string;
   /** What is said for a category's missing value, where a chart's categories are read out. */
   noValue: string;
   /** The button that shows a chart's values as a table (`options.viewAsTable`), and the one that brings the chart back. */
@@ -121,6 +123,7 @@ const EN: UWidgetLocaleStrings = {
   tablePagination: 'Table pagination',
   dataTable: 'Data table',
   count: 'Count',
+  range: 'Range',
   noValue: 'no value',
   showTable: 'Show as table',
   showChart: 'Show chart',

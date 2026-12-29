@@ -143,7 +143,7 @@ export class UwHeader extends LitElement {
       padding: 3px 10px;
       border-radius: 999px;
       background: color-mix(in srgb, var(--tone) 14%, transparent);
-      color: var(--tone);
+      color: var(--tone-ink);
       font-size: var(--u-widget-font-size-label, 0.8125rem);
       font-weight: 600;
       white-space: nowrap;

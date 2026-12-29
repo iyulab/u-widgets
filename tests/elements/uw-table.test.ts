@@ -1031,7 +1031,7 @@ describe('uw-table', () => {
     it('gives a toned row\'s badge the tone as a tinted fill, and leaves the plain badge\'s rule alone', () => {
       const styles = (customElements.get('uw-table') as any).styles;
       const css = (Array.isArray(styles) ? styles : [styles]).map((s: any) => s.cssText ?? '').join(' ');
-      expect(css).toMatch(/\.list-item\[data-tone\] \.list-badge\s*\{[^}]*color-mix\(in srgb, var\(--tone\) 14%[^}]*color:\s*var\(--tone\)/);
+      expect(css).toMatch(/\.list-item\[data-tone\] \.list-badge\s*\{[^}]*color-mix\(in srgb, var\(--tone\) 14%[^}]*color:\s*var\(--tone-ink\)/);
       expect(css).toMatch(/\.list-badge\s*\{[^}]*background:\s*var\(--u-widget-surface, #f1f5f9\)/);
     });
   });

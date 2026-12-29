@@ -69,8 +69,35 @@ const CASES: [string, Record<string, unknown>, string][] = [
   ['면 위 — 뒤집은 alarm', { widget: 'status', data: [{ label: 'a', value: 'x', tone: 'alarm', emphasis: 'invert' }] }, '[data-emphasis="invert"] .status-value'],
 ];
 
+/** 톤을 옅게 깐 바탕 위의 그 톤 글자 — 바탕이 글자색을 닮아 대비가 준다. */
+const TINTED = ['ok', 'info', 'watch', 'warn', 'alarm', 'off', 'idle', 'accent', 'past', 'now', 'next'].flatMap((tone): typeof CASES => [
+  [`상태 카드 배지 ${tone}`, { widget: 'status-card', data: { title: 'a', status: 'x', tone } }, '.badge'],
+  [`머리 상태 ${tone}`, { widget: 'header', data: { text: 'a', status: 'x', tone } }, '.status'],
+  [`알약 ${tone}`, { widget: 'status', data: [{ label: 'a', value: 'x', tone }], options: { face: 'pill' } }, '.status-value'],
+  [`표의 톤 행 표식 ${tone}`, { widget: 'table', data: [{ a: 'x', tone }], mapping: { columns: [{ field: 'a' }], tone: 'tone' } }, '.row-mark'],
+  ...(tone === 'past' ? [] : [[`목록 배지 ${tone}`, { widget: 'list', data: [{ name: 'a', kind: 'b', tone }], mapping: { primary: 'name', badge: 'kind', tone: 'tone' } }, '[data-tone] .list-badge'] as (typeof CASES)[number]]),
+]);
+const CODE: typeof CASES = (['k', 's', 'c', 'n'] as const).map((k) => [
+  `코드 ${k}`,
+  { widget: 'code', data: { content: "const a = 1; // b\nconst c = 'd';", language: 'javascript' }, options: { highlight: [1, 2] } },
+  `.line-hl .hl-${k}`,
+]);
+
+describe.each(['light', 'dark'])('위젯 자신의 테마에서 옅은 바탕 위의 글자 대비 — %s', (theme) => {
+  it.each([...TINTED, ...CODE])('%s', async (_name, spec, selector) => {
+    const w = document.createElement('u-widget') as HTMLElement & { spec: unknown; updateComplete: Promise<unknown> };
+    w.setAttribute('theme', theme);
+    w.spec = spec;
+    document.body.appendChild(w);
+    await w.updateComplete;
+    await expect.poll(() => w.shadowRoot!.querySelector('[nested]')?.shadowRoot?.querySelector(selector)).toBeTruthy();
+    const el = w.shadowRoot!.querySelector('[nested]')!.shadowRoot!.querySelector(selector)!;
+    expect(contrast(el, getComputedStyle(w).getPropertyValue('--u-widget-bg').trim())).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
 describe.each(['light', 'dark'])('components 테마의 글자 대비 — %s', (theme) => {
-  it.each(CASES)('%s', async (_name, spec, selector) => {
+  it.each([...CASES, ...TINTED])('%s', async (_name, spec, selector) => {
     addSheet(light);
     addSheet(dark);
     addSheet(bridge);
