@@ -205,6 +205,10 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
 
   if (result.xAxis && result.yAxis) fitCartesianGrid(result, textWidth);
   if (chartLayoutKey(size)) applyCompactLayout(result, widget, options, size!, textWidth);
+  if (widget === 'chart.pie' && size && size.width > 0 && size.height > 0) {
+    partPieAndLegend(result, options, size, textWidth);
+    centreWithPie(result, size.width);
+  }
 
   // Apply echarts passthrough: recursive deep-merge onto the generated option.
   const passthrough = options.echarts as Record<string, unknown> | undefined;
@@ -266,6 +270,86 @@ function markLineRoom(result: Record<string, unknown>, textWidth?: TextWidth): {
   const wordsAbove = ((result.series as Record<string, unknown>[] | undefined) ?? [])
     .some((s) => s.markPoint !== undefined || (hiddenAxis && (s.label as { show?: boolean } | undefined)?.show === true));
   return { markLineLabel: markLines.length > 0 || wordsAbove ? 14 : 0, besideRight };
+}
+
+/** Between a legend and what stands beside it. */
+const LEGEND_GAP = 8;
+/** A pie smaller than this across is not worth a legend beside it. */
+const PIE_MIN_DIAMETER = 80;
+
+/**
+ * On a narrow canvas a pie's legend, on the left, stood over the names beside the slices or over the pie. Where they would
+ * meet, the slices' own names say what the legend repeats, so it goes; where those names are not drawn or have no room to be
+ * whole, or the spec asks for the legend (`legend: true`), the legend names the slices alone and the pie moves into the room
+ * beside it. Nothing changes where they do not meet, nor where the spec lays out the legend or the series itself.
+ */
+function partPieAndLegend(result: Record<string, unknown>, options: Record<string, unknown>, size: ChartSize, textWidth?: TextWidth): void {
+  const legend = result.legend as { show?: boolean; left?: unknown; itemWidth?: number; itemGap?: number } | undefined;
+  const given = options.echarts as Record<string, unknown> | undefined;
+  const series = (result.series as Record<string, unknown>[] | undefined)?.[0];
+  if (!legend || legend.show === false || !series || given?.legend || given?.series) return;
+
+  const { width, height } = size;
+  const slices = series.data as { name: string; value: number }[];
+  const wide = (text: string) => textWidth?.(text) ?? roughWidth(text);
+  const compact = legend.itemWidth !== undefined;
+  // The legend's rows: ECharts 6 stands them on the foot, 22px apart; the compact layout in the middle, 19px apart.
+  const step = compact ? 19 : 22;
+  const last = compact ? height / 2 + ((slices.length - 1) * step) / 2 : height - 27;
+  const rows = slices.map(({ name }, i) => ({
+    y: last - (slices.length - 1 - i) * step,
+    right: (compact ? 4 : 0) + 5 + (legend.itemWidth ?? 25) + 5 + wide(name),
+  }));
+  const legendRight = Math.max(0, ...rows.map(({ right }) => right));
+
+  const radii = [series.radius].flat() as string[];
+  const reach = (percent: string) => (parseFloat(percent) / 100) * (Math.min(width, height) / 2);
+  const outer = reach(radii[radii.length - 1]!);
+  const cx = (parseFloat((series.center as string[] | undefined)?.[0] ?? '50%') / 100) * width;
+  const cy = height / 2;
+  const named = (series.label as { show?: boolean }).show !== false;
+
+  let meet = rows.some(({ y, right }) => Math.hypot(Math.max(0, cx - right), Math.max(0, Math.abs(y - cy) - 7)) < outer + LEGEND_GAP / 2);
+  let whole = named;
+  if (named) {
+    const total = slices.reduce((sum, { value }) => sum + (value > 0 ? value : 0), 0);
+    let before = 0;
+    for (const { name, value } of slices) {
+      const angle = total > 0 ? (2 * Math.PI * (before + Math.max(0, value) / 2)) / total : 0;
+      before += Math.max(0, value);
+      // The name's end nearest the legend: past the slice's edge by its line (8 + 6) and the gap to the words (4).
+      const reaches = (outer + 8) * Math.abs(Math.sin(angle)) + 10 + wide(name);
+      if (reaches > width / 2 - 2) whole = false;
+      const left = cx - reaches;
+      const at = cy - (outer + 8) * Math.cos(angle);
+      if (Math.sin(angle) < 0 && rows.some(({ y, right }) => left < right + LEGEND_GAP && Math.abs(y - at) < 16)) meet = true;
+    }
+  }
+  if (!meet) return;
+
+  const room = width - legendRight - 2 * LEGEND_GAP;
+  if ((whole && options.legend !== true) || room < PIE_MIN_DIAMETER) {
+    result.legend = { ...legend, show: false };
+    if (!named) result.series = [{ ...series, center: ['50%', '50%'] }];
+    return;
+  }
+  const scale = Math.min(1, room / 2 / outer);
+  result.series = [{
+    ...series,
+    radius: Array.isArray(series.radius) ? radii.map((r) => Math.floor(reach(r) * scale)) : Math.floor(outer * scale),
+    center: [Math.round(legendRight + LEGEND_GAP + room / 2), '50%'],
+    label: { show: false },
+    labelLine: { show: false },
+  }];
+}
+
+/** The words in a donut's hole stand on the canvas, not on the pie: where the pie has moved aside, they go with it. */
+function centreWithPie(result: Record<string, unknown>, width: number): void {
+  const centre = ((result.series as { center?: (string | number)[] }[] | undefined)?.[0]?.center ?? [])[0];
+  if (centre === undefined || centre === '50%' || !Array.isArray(result.graphic)) return;
+  const x = typeof centre === 'number' ? centre : (parseFloat(centre) / 100) * width;
+  // Its texts are centred on their own x, so the group is placed by the pie's centre, not by its edge.
+  result.graphic = (result.graphic as { left?: unknown }[]).map(({ left: _left, ...group }) => ({ ...group, x }));
 }
 
 /** Under this width a name broken into lines is a column of single letters. */

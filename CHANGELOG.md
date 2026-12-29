@@ -6,6 +6,7 @@
 
 - **Text on a tint of its own colour is read on a light page.** The words of a status badge — `status-card`, `header`, a `status` pill, a list's badge, a toned table row — stood at 3.9 to 4.3 to 1 in most tones; they are a little darker now, 4.5 or more (`--tone-ink`). The colours of `code` (keywords, strings, comments, numbers) and its line numbers were 2.6 to 4.2 and are 4.5 or more too, on a highlighted line as well.
 - **The table of a histogram's values names its first column** — by the data's field, or "Range" (`구간`) for plain numbers. The head cell was empty.
+- **A pie's legend no longer stands on the names beside its slices, or on the pie.** On a narrow canvas, where they would meet, the slices' names stay and the legend, which repeats them, goes; where those names would be shortened or are not drawn, or with `legend: true`, the legend stays and the pie moves into the room beside it. The words in a donut's hole move with it. Nothing changes where they do not meet, or where `options.echarts` places the legend or the series.
 
 ## [0.59.0] - 2026-12-29
 

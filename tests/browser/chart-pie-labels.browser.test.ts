@@ -50,3 +50,54 @@ describe('the names beside a pie', () => {
     expect(inside.map((l) => l.fill)).not.toContain('#e2e8f0');
   });
 });
+
+describe('a pie and its legend', () => {
+  type Box = { left: number; right: number; top: number; bottom: number };
+  type Shape = Drawn & { type: string; shape?: { cx: number; cy: number; r: number } };
+  const data = [['Delivered', 40], ['In transit', 25], ['Waiting for parts', 15], ['Late', 12], ['Cancelled by customer', 8]].map(([s, n]) => ({ s, n }));
+
+  async function draw(width: number, height: number, options: Record<string, unknown> = {}) {
+    const w = document.createElement('u-widget') as HTMLElement & { spec: unknown; updateComplete: Promise<unknown> };
+    w.style.cssText = `display:block;width:${width}px;--u-widget-chart-height:${height}px;--u-widget-chart-height-narrow:${height}px`;
+    w.spec = { widget: 'chart.pie', data, options: { animate: false, ...options } };
+    document.body.appendChild(w);
+    await w.updateComplete;
+    const list = () => ((w.shadowRoot!.querySelector('uw-chart') as unknown as Chart | null)?._chart?.getZr().storage.getDisplayList(true) ?? []) as Shape[];
+    await expect.poll(() => list().filter((d) => d.type === 'sector').length).toBe(5);
+    await new Promise((r) => setTimeout(r, 120));
+    const texts = list().filter((d) => d.type === 'tspan' && d.style.text).map((d) => {
+      const box = d.getBoundingRect().clone() as unknown as { x: number; y: number; width: number; height: number; applyTransform(m: unknown): void };
+      if (d.transform) box.applyTransform(d.transform);
+      return { text: d.style.text!, left: box.x, right: box.x + box.width, top: box.y, bottom: box.y + box.height };
+    });
+    return { texts, pie: list().find((d) => d.type === 'sector')!.shape! };
+  }
+  const meet = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+  const onPie = (t: Box, { cx, cy, r }: { cx: number; cy: number; r: number }) =>
+    Math.hypot(Math.max(t.left - cx, 0, cx - t.right), Math.max(t.top - cy, 0, cy - t.bottom)) < r - 1;
+
+  it.each([300, 340, 395, 440, 520, 640].flatMap((width) => [{}, { donut: true }, { showLabel: false }, { donut: true, legend: true }].map((options) => ({ width, options }))))(
+    'do not stand on each other — $width px, $options', async ({ width, options }) => {
+      const { texts, pie } = await draw(width, 300, options);
+      for (const { s } of data) expect(texts.some((t) => t.text === s), String(s)).toBe(true);
+      texts.forEach((t, i) => {
+        expect(onPie(t, pie), `«${t.text}» on the pie`).toBe(false);
+        for (const other of texts.slice(i + 1)) expect(meet(t, other), `«${t.text}» on «${other.text}»`).toBe(false);
+      });
+    });
+
+  it('keep both where there is room, and the legend a spec places itself', async () => {
+    expect((await draw(640, 300)).texts).toHaveLength(10);
+    document.body.replaceChildren();
+    expect((await draw(395, 300, { echarts: { legend: { orient: 'horizontal', top: 0, left: 'center' } } })).texts).toHaveLength(10);
+  });
+
+  it('the words in a donut\'s hole go with it', async () => {
+    const { texts, pie } = await draw(395, 200, { donut: true, center: { label: 'Total', value: '100' } });
+    expect(pie.cx).toBeGreaterThan(200);
+    for (const word of ['Total', '100']) {
+      const at = texts.find((t) => t.text === word)!;
+      expect((at.left + at.right) / 2).toBeCloseTo(pie.cx, 0);
+    }
+  });
+});

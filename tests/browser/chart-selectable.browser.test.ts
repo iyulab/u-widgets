@@ -115,8 +115,7 @@ describe('chart options.selectable', () => {
       expect(written()).toContain(months[at].month);
     }
     widget.style.width = '1200px';
-    await settle();
-    expect(written()).toHaveLength(12);
+    await expect.poll(() => written().length).toBe(12);
   });
 
   it('a category without a value says so', async () => {
