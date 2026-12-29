@@ -210,7 +210,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('shared chunks total is under 14 KB gzip', () => {
+  it('shared chunks total is under 15 KB gzip', () => {
     const files = readdirSync(DIST);
     // The editor names chunk is loaded only by `./tools` and its locales — counted in the tools budget, as the chunk only charts
     // load is in theirs.
@@ -255,6 +255,8 @@ describe('bundle size budget', () => {
     // locale module: 12.48 KB measured locally, 12.52 KB in CI.
     // Re-baselined from 12.75 KB for the tone vocabulary, which the charts now read too: 13.67 KB measured. The tones moved here
     // from the core entry; they were not added.
-    expect(totalGzip).toBeLessThan(14 * 1024);
+    // Re-baselined from 14 KB for the faded edge of a table that scrolls sideways: 14.58 KB measured — tables and the values of a
+    // chart both use it, so it is a chunk they share.
+    expect(totalGzip).toBeLessThan(15 * 1024);
   });
 });
