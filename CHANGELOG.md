@@ -25,6 +25,7 @@
 - **A waterfall that falls below zero is drawn where it belongs.** A change across zero, or below it, was stacked on the wrong side — a loss larger than what was left stood above zero.
 - **`options.colors` on a waterfall is increase, decrease, total.** Its first colour went to the invisible stack the bars stand on, so two colours painted the increases in the second.
 - **A waterfall's tooltip names the bar and its value.** It listed the invisible stack the bars stand on.
+- **A pie's legend no longer stands on the names beside its slices, or on the pie.** On a narrow canvas, where they would meet, the slices' names stay and the legend, which repeats them, goes; where those names would be shortened or are not drawn, or with `legend: true`, the legend stays and the pie moves into the room beside it. The words in a donut's hole move with it. Nothing changes where they do not meet, or where `options.echarts` places the legend or the series.
 - **A chart is not cut in two by the end of a printed page**, and a title stays on the page of what it names. A chart that does not fit in what is left of a page goes to the next one.
 - **The table of a chart's values writes a measured x as it writes y** — in the widget's locale, rounded — on a `chart.scatter`, and on a chart with `xAxisType: "value"`. It was the raw number: `16.666666666666668` in a German page, `16,667` now. `xFormat` still decides where it is given, and a numeric category (a year) is written as it came.
 - **A chart whose `mapping` is complete no longer logs that no fields could be inferred.**
