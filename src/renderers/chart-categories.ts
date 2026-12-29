@@ -1,6 +1,7 @@
 import type { UWidgetSpec } from '../core/types.js';
 import { localeStringsOf } from '../core/locale.js';
 import type { MeasureText } from './drawn-chart.js';
+import { splitsSeries } from './series-split.js';
 
 /** One category of a chart whose categories can be chosen. */
 export interface ChartCategory {
@@ -18,16 +19,19 @@ export interface ChartCategories {
   /** The axis the categories stand on. */
   axis: 'x' | 'y';
   items: ChartCategory[];
+  /** Whether a category's place in the list is its row in the data — not where a chart draws a series per value of a field. */
+  areRows: boolean;
 }
 
 const SELECTABLE = new Set(['chart.bar', 'chart.line', 'chart.area', 'chart.waterfall']);
 
 /**
  * What `options.selectable` lets a reader choose: the categories of the option drawn for `spec`, or `null` where the chart has no
- * category axis (a numeric or time x). A category's place in the list is its row in `spec.data`.
+ * category axis (a numeric or time x).
  */
 export function chartCategories(spec: UWidgetSpec, option: Record<string, unknown>): ChartCategories | null {
-  return SELECTABLE.has(spec.widget) ? readCategories(option, localeStringsOf(spec).noValue) : null;
+  const found = SELECTABLE.has(spec.widget) ? readCategories(option, localeStringsOf(spec).noValue) : null;
+  return found && { ...found, areRows: !splitsSeries(spec) };
 }
 
 /** The categories of a drawn option, each with the words for its values (`noValue` where there is none), or `null` where it has no category axis. */
@@ -49,6 +53,7 @@ export function readCategories(option: Record<string, unknown>, noValue: string)
   const steps = (option as Record<symbol, unknown>)[CATEGORY_TEXT] as string[] | undefined;
   return {
     axis,
+    areRows: true,
     items: data.map((raw, i) => {
       const name = String(raw);
       const shown = typeof write === 'function' ? String(write(raw, i)) : name;

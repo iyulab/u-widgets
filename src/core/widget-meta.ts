@@ -16,7 +16,7 @@ export const MAPPING_DOCS: Readonly<Record<string, string>> = {
   y: 'Y-axis value field(s)',
   label: 'Label field (pie/funnel/gantt)',
   value: 'Value field (pie/funnel/heatmap/histogram)',
-  color: 'Color grouping field (scatter/gantt)',
+  color: 'Field whose values each get a series and a colour (bar/line/area/scatter/gantt)',
 
   texture: 'Texture words per interval — hatch, dashed (gantt)',
   size: 'Size encoding field (scatter bubble)',
@@ -624,9 +624,9 @@ export function getWidgetDataFields(widget: string, locale?: string): DataFieldI
 
 /** Auto-inference hints — tells LLM what can be omitted. */
 export const WIDGET_INFERENCE: Readonly<Record<string, string>> = {
-  'chart.bar': 'mapping omittable. First string → x, number fields → y.',
-  'chart.line': 'mapping omittable. First string → x, numbers → y. Date-like preferred for x.',
-  'chart.area': 'mapping omittable. Same as line — first string → x, numbers → y.',
+  'chart.bar': 'mapping omittable. First string → x, number fields → y. color (long rows): a series per value of that field.',
+  'chart.line': 'mapping omittable. First string → x, numbers → y. Date-like preferred for x. color (long rows): a series per value of that field.',
+  'chart.area': 'mapping omittable. Same as line — first string → x, numbers → y. color (long rows): a series per value of that field.',
   'chart.pie': 'mapping omittable. First string → label, first number → value.',
   'chart.scatter': 'mapping omittable. First two numbers → x, y. color/size optional.',
   'chart.radar': 'mapping omittable. First string → axis, numbers → series values.',

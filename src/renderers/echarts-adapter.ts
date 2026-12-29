@@ -2,12 +2,14 @@ import { END_DOT_SIZE, END_LABEL_DISTANCE } from './end-label-layout.js';
 import type { UWidgetSpec, NormalizedMapping, ReferenceLineOption, ChartSeriesOption, LineStyleKeyword } from '../core/types.js';
 import { escapeHtml } from '../core/escape.js';
 import { formatValue, localIsoString, parseDateText, plainCodeDigits, withUnit } from '../core/format.js';
+import { placeAmong, readTimes, timesFormat } from '../core/times.js';
 import { normalizeMapping } from '../core/normalize.js';
 import { isDateLikeString } from '../core/utils.js';
 import { infer } from '../core/infer.js';
 import { labelSteps, stepText, stepTooltip, waterfallSeries, waterfallSteps, type WaterfallStep } from './waterfall.js';
 import { CATEGORY_TEXT } from './chart-categories.js';
 import { isTone } from '../core/tone.js';
+import { splitSeries } from './series-split.js';
 
 interface ConditionalStyleRule {
   field: string;
@@ -784,6 +786,25 @@ function buildMarkLine(
   };
 }
 
+/**
+ * Reference lines over an axis whose categories are times: a line given a time goes to the category it falls on, or the
+ * nearest one — its value is what the data holds, not the words the axis writes in the reader's locale. One outside the
+ * axis is left out.
+ */
+function linesAtTimes(lines: ReferenceLineOption[], xValues: unknown[], options: Record<string, unknown>): ReferenceLineOption[] {
+  const times = lines.some((rl) => rl.axis === 'x') ? readTimes(xValues) : undefined;
+  if (!times) return lines;
+  const format = formatOption(options.categoryAxisFormat) ?? formatOption(options.xFormat);
+  // A day given to an axis of moments is written as the day it is.
+  const say = (value: number | string) => formatValue(value, format ?? (String(value).length > 10 ? timesFormat(times) : 'date'), options.locale as string | undefined);
+  return lines.flatMap((rl) => {
+    const at = rl.axis === 'x' ? placeAmong(times, rl.value) : undefined;
+    if (at === undefined) return [rl];
+    if (at === null) return [];
+    return [{ ...rl, value: at, label: rl.label || say(rl.value) }];
+  });
+}
+
 function buildCartesian(
   data: unknown,
   mapping: NormalizedMapping | undefined,
@@ -792,13 +813,22 @@ function buildCartesian(
 ): Record<string, unknown> {
   if (!Array.isArray(data)) return {};
 
-  const xField = mapping?.x ?? guessStringField(data);
-  const yFields = mapping?.y ?? [guessNumberField(data)].filter(Boolean) as string[];
+  const color = mapping?.color;
+  // The field that names the series is neither the category nor the value.
+  const guessed = color ? data.slice(0, 1).map((row) => ({ ...row, [color]: undefined })) : data;
+  const xGiven = mapping?.x ?? guessStringField(guessed);
+  const yGiven = mapping?.y ?? [guessNumberField(guessed)].filter(Boolean) as string[];
 
-  if (!xField || yFields.length === 0) return {};
+  if (!xGiven || yGiven.length === 0) return {};
+
+  const split = color ? splitSeries(data, xGiven, yGiven, color) : undefined;
+  const rows: Record<string, unknown>[] = split?.rows ?? data;
+  const xField = split ? 'x' : xGiven;
+  const yFields = split?.fields ?? yGiven;
 
   const horizontal = !!options.horizontal;
-  const categories = timeCategories(data.map((row) => row[xField]), options) ?? data.map((row) => String(row[xField] ?? ''));
+  const xValues = rows.map((row) => row[xField]);
+  const categories = timeCategories(xValues, options) ?? xValues.map((x) => String(x ?? ''));
   // A numeric x axis — points at their x values, not evenly spaced categories: a profile over uneven times.
   const valueX = !horizontal && options.xAxisType === 'value';
   const point = (row: Record<string, unknown>, val: unknown) => {
@@ -810,31 +840,40 @@ function buildCartesian(
   const condStyles = options.conditionalStyles as ConditionalStyleRule[] | undefined;
 
   const seriesItems = yFields.map((field, i) => {
+    const name = split?.names[i] ?? field;
+    // A row that is not there is not a gap, as a row without a value is: groups measured at different times keep their lines.
+    const own = split ? rows.filter((_, at) => split.rowOf(at, i) !== undefined) : rows;
+    const joined = type === 'line' && !options.stack && own.length < rows.length && own.every((row) => row[field] != null);
     // `options.colors` by value: the series' own colour, or — on bars — each bar's by its category.
-    const seriesColor = seriesOverrides[i]?.color ?? namedColor(options, field) ?? namedColor(options, seriesOverrides[i]?.label);
-    const byCategory = type === 'bar' && seriesColor === undefined;
+    const seriesColor = seriesOverrides[i]?.color ?? namedColor(options, name) ?? namedColor(options, seriesOverrides[i]?.label);
+    const byCategory = type === 'bar' && !split && seriesColor === undefined;
     const s: Record<string, unknown> = {
-      name: field,
+      name,
       type,
-      data: data.map((row) => {
+      data: rows.map((row, at) => {
         const val = row[field] ?? null;
-        if (condStyles?.length) {
-          const match = matchConditionalStyle(row, condStyles);
+        // Of a split series, the row of `spec.data` a mark is drawn from: its place in the series does not say it.
+        const rowIndex = split?.rowOf(at, i);
+        const source = split ? (rowIndex === undefined ? undefined : data[rowIndex]) : row;
+        const from = rowIndex === undefined ? undefined : { rowIndex };
+        if (condStyles?.length && source) {
+          const match = matchConditionalStyle(source, condStyles);
           if (match) {
-            const item: Record<string, unknown> = { value: point(row, val), itemStyle: { color: match.color } };
+            const item: Record<string, unknown> = { value: point(row, val), itemStyle: { color: match.color }, ...from };
             if (match.symbol) item.symbol = match.symbol;
             if (match.symbolSize) item.symbolSize = match.symbolSize;
             return item;
           }
         }
         const color = byCategory ? namedColor(options, row[xField]) : undefined;
-        return color ? { value: point(row, val), itemStyle: { color } } : point(row, val);
+        return color || from ? { value: point(row, val), ...(color && { itemStyle: { color } }), ...from } : point(row, val);
       }),
+      ...(joined && { connectNulls: true }),
       ...(seriesColor && { itemStyle: { color: seriesColor }, lineStyle: { color: seriesColor } }),
     };
     if (options._area) s.areaStyle = {};
     if (options.smooth) s.smooth = true;
-    if (type === 'line' && !condStyles?.length && hidesPoints(data, field)) s.showSymbol = false;
+    if (type === 'line' && !condStyles?.length && hidesPoints(joined ? own : rows, field)) s.showSymbol = false;
     if (options.step) s.step = options.step === true ? 'end' : options.step;
 
     // Apply per-series overrides from options.series[i]
@@ -886,7 +925,8 @@ function buildCartesian(
     tooltip: { trigger: 'axis' },
   };
 
-  if (yFields.length > 1) {
+  // A split series is named nowhere else, so its name is written even where there is one.
+  if (yFields.length > 1 || split) {
     const legendNames = seriesItems.map((s) => s.name as string);
     result.legend = { data: legendNames };
   }
@@ -898,10 +938,11 @@ function buildCartesian(
   }
 
   const marksLast = type === 'line' && options.lastValue === true;
-  if (marksLast) markLastValues(seriesItems, data, yFields, { stack: !!options.stack, horizontal, xField: valueX ? xField : undefined });
+  if (marksLast) markLastValues(seriesItems, rows, yFields, { stack: !!options.stack, horizontal, xField: valueX ? xField : undefined });
 
   // Reference lines → ECharts markLine on first series
-  const refLines = options.referenceLines as ReferenceLineOption[] | undefined;
+  const given = options.referenceLines as ReferenceLineOption[] | undefined;
+  const refLines = Array.isArray(given) && !horizontal && !valueX ? linesAtTimes(given, xValues, options) : given;
   if (Array.isArray(refLines) && refLines.length > 0 && seriesItems.length > 0) {
     // A horizontal chart's category axis is inverted (first category on top), as a gantt's rows are — 'start' is
     // the top of a vertical line there, while 'end' would sit on the value axis's tick labels.
@@ -912,8 +953,8 @@ function buildCartesian(
       const reach = (row: unknown) => Math.max(...yFields.map((f) => Number((row as Record<string, unknown>)[f]) || 0));
       const line = Number(value);
       // The right end is the last value's, when it is written there.
-      if (data.length === 0 || (!marksLast && reach(data[data.length - 1]) < line)) return 'insideEndTop';
-      return reach(data[0]) < line ? 'insideStartTop' : 'end';
+      if (rows.length === 0 || (!marksLast && reach(rows[rows.length - 1]) < line)) return 'insideEndTop';
+      return reach(rows[0]) < line ? 'insideStartTop' : 'end';
     });
   }
 
@@ -1817,14 +1858,9 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 export function timeCategories(values: unknown[], options: Record<string, unknown>): string[] | undefined {
   // Only a format that is read counts — an axis format written as the old object is not, so the labels stay readable.
   if (formatOption(options.xFormat) || formatOption(options.categoryAxisFormat) || options.horizontal || options.xAxisType) return undefined;
-  if (values.length === 0 || !values.every((v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v))) return undefined;
-  // Read as the date formats read them: a date alone is local midnight, not UTC.
-  const times = values.map((v) => parseDateText(v as string));
-  if (times.some((t) => t === null)) return undefined;
-  const day = (t: Date) => `${t.getFullYear()}-${t.getMonth()}-${t.getDate()}`;
-  const oneDay = times.every((t) => day(t!) === day(times[0]!));
-  const midnights = times.every((t) => t!.getHours() === 0 && t!.getMinutes() === 0 && t!.getSeconds() === 0);
-  const format = oneDay && !midnights ? 'time' : midnights ? 'date' : 'datetime';
+  const times = readTimes(values);
+  if (!times) return undefined;
+  const format = timesFormat(times);
   const locale = options.locale as string | undefined;
   return values.map((v) => formatValue(v, format, locale));
 }

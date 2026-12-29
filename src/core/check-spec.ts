@@ -4,6 +4,9 @@ import { OPTION_TYPES, WIDGET_OPTIONS, getWidgetOptions } from './widget-meta.js
 import { safeLinkUrl } from './link.js';
 import { checkMediaUrl, getMediaOrigins } from './media.js';
 import { FRAMES, isFrame } from './frame.js';
+import { infer } from './infer.js';
+import { toRows } from './tabular.js';
+import { placeAmong, readTimes } from './times.js';
 
 /** The options every widget reads, whatever its own list says: the frame it is drawn in, and whether that frame is compact (`u-widget` applies both to any widget). */
 const UNIVERSAL_OPTIONS = new Set(['frame', 'compact']);
@@ -80,6 +83,7 @@ function checkCatalog(obj: Record<string, unknown>, known: readonly string[]): {
   }
 
   warnings.push(...mediaWarnings(widget, obj.data), ...linkWarnings(widget, obj));
+  warnings.push(...timeLineWarnings(widget, obj));
   // A chart may be drawn wholly through `options.echarts`, its rows left empty.
   if (widget.startsWith('chart.') && Array.isArray(obj.data) && obj.data.length === 0 && !(options as Record<string, unknown> | undefined)?.echarts && !(options as Record<string, unknown> | undefined)?.empty) warnings.push(`data is empty — ${widget} draws nothing until it has rows`);
 
@@ -134,6 +138,23 @@ function linkWarnings(widget: string, spec: Record<string, unknown>): string[] {
   return urls
     .filter(([, value]) => typeof value === 'string' && value !== '' && safeLinkUrl(value) === undefined)
     .map(([where]) => `${where} is not linked to — a link takes http, https, mailto, tel, sms or a relative URL`);
+}
+
+/** The lines over a time axis (`axis: "x"`) that are not drawn: outside the times of the data, or not written as a time. */
+function timeLineWarnings(widget: string, obj: Record<string, unknown>): string[] {
+  const options = obj.options as { referenceLines?: unknown; horizontal?: unknown; xAxisType?: unknown } | undefined;
+  if (!/^chart\.(bar|line|area)$/.test(widget) || !Array.isArray(options?.referenceLines) || options.horizontal || options.xAxisType === 'value') return [];
+  const data = toRows(widget, obj.data);
+  const x = ((obj.mapping ?? infer(widget, data as Record<string, unknown>[])) as { x?: string } | undefined)?.x;
+  const times = x && Array.isArray(data) ? readTimes(data.map((row) => (row as Record<string, unknown> | null)?.[x])) : undefined;
+  if (!times) return [];
+  return options.referenceLines.flatMap((line, i) => {
+    if (line?.axis !== 'x' || typeof line.value !== 'string') return [];
+    const at = placeAmong(times, line.value);
+    const where = `options.referenceLines[${i}].value ${JSON.stringify(line.value)}`;
+    if (at === null) return [`${where} is outside the times of the data — the line is not drawn`];
+    return at === undefined ? [`${where} is not a time — write it as the data writes "${x}"`] : [];
+  });
 }
 
 /** What a list of settings is called where the check names it — the fields each item takes are in `OPTION_TYPES[key].items`. */
@@ -193,6 +214,9 @@ function typeProblem(value: unknown, type: string, values?: readonly string[]): 
   if (type === 'string[]') {
     return Array.isArray(value) && value.every((v) => typeof v === 'string') ? undefined : `should be a list of strings, not ${JSON.stringify(value)}`;
   }
+  if (type === 'string | true') {
+    return typeof value === 'string' || value === true ? undefined : `should be a string or true, not ${JSON.stringify(value)}`;
+  }
   if (type === 'number | string') {
     return typeof value === 'number' || typeof value === 'string' ? undefined : `should be a number or a string, not ${JSON.stringify(value)}`;
   }
@@ -202,6 +226,3 @@ function typeProblem(value: unknown, type: string, values?: readonly string[]): 
   }
   return undefined;
 }
-  if (type === 'string | true') {
-    return typeof value === 'string' || value === true ? undefined : `should be a string or true, not ${JSON.stringify(value)}`;
-  }

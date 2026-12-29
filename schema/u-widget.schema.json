@@ -219,7 +219,7 @@
         },
         "color": {
           "type": "string",
-          "description": "Color grouping field"
+          "description": "Color grouping field — on a bar, line or area chart, a series per value"
         },
         "texture": {
           "type": "string",

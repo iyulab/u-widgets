@@ -1,6 +1,7 @@
 import type { UWidgetSpec, UWidgetMapping, ChartSeriesOption } from '../core/types.js';
 import { formatValue, withUnit } from '../core/format.js';
 import { infer } from '../core/infer.js';
+import { splitsSeries } from './series-split.js';
 import { formatOption, guessNumberField, timeCategories, toEChartsOption } from './echarts-adapter.js';
 
 /** A chart's values as rows of words. */
@@ -65,7 +66,11 @@ export function chartTable(spec: UWidgetSpec, words: { count: string; range: str
   // A channel the mapping leaves out is guessed as the drawing guesses it — a gantt guesses all of them or none.
   const given = spec.mapping as Record<string, unknown> | undefined;
   const settled = given && (widget === 'chart.gantt' || (NEEDED[widget] ?? ['x', 'y']).every((channel) => given[channel] != null));
-  const mapping: Record<string, unknown> = { ...(settled ? {} : infer(widget, rows)), ...given };
+  const isCartesian = widget === 'chart.bar' || widget === 'chart.line' || widget === 'chart.area';
+  const split = splitsSeries(spec);
+  // The field that names the series is neither the category nor the value.
+  const sample = split ? rows.slice(0, 1).map((row) => ({ ...row, [String(given!.color)]: undefined })) : rows;
+  const mapping: Record<string, unknown> = { ...(settled ? {} : infer(widget, sample)), ...given };
   // A heatmap's and a gantt's y is a category as well.
   const isName = (channel: string) => NAMES.has(channel) || (channel === 'y' && (widget === 'chart.heatmap' || widget === 'chart.gantt'));
   const fields = new Map<string, { head: string; name: boolean }>();
@@ -73,13 +78,12 @@ export function chartTable(spec: UWidgetSpec, words: { count: string; range: str
   for (const channel of widget === 'chart.gantt' ? ['y', ...CHANNELS] : CHANNELS) {
     [mapping[channel]].flat().forEach((field, i, all) => {
       if (typeof field !== 'string' || fields.has(field)) return;
-      const series = channel === 'y' && Array.isArray(options.series) ? (options.series as (ChartSeriesOption | undefined)[])[i] : undefined;
+      const series = channel === 'y' && !split && Array.isArray(options.series) ? (options.series as (ChartSeriesOption | undefined)[])[i] : undefined;
       fields.set(field, { head: series?.label ?? ((channel === 'x' || channel === 'y') && all.length === 1 ? axisName(channel) : undefined) ?? field, name: isName(channel) });
     });
   }
   if (fields.size === 0) return null;
 
-  const isCartesian = widget === 'chart.bar' || widget === 'chart.line' || widget === 'chart.area';
   const valued = isCartesian || widget === 'chart.waterfall';
   const xField = typeof mapping.x === 'string' ? mapping.x : undefined;
   const times = isCartesian && xField !== undefined ? timeCategories(rows.map((row) => row[xField]), options) : undefined;

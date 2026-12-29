@@ -4,10 +4,12 @@
 
 ### Added
 
+- **A bar, line or area chart draws long rows — `mapping.color`** names the field whose values each get a series, so the answer of a query grouped by two fields (`{ month, region, sales }`) is drawn as it came: stacked, coloured by name, in the legend, the tooltip and the table of values. The key was ignored on these charts, and the same category was drawn again for each row.
 - **`options.empty`** on every chart, `table`, `list`, `bar-list` and `status-grid` writes words in place of a list without rows — your own, or `true` for the locale's. A locale can give them as `noRows`.
 
 ### Fixed
 
+- **A reference line over an axis of times stands at its time.** With `axis: 'x'` it was drawn only when `value` was the text the axis shows, which follows the reader's locale; an ISO date or time drew nothing. It stands at that time or the nearest one now, and `checkSpec` names a line outside the times of the data, which is not drawn.
 - **Text on a tint of its own colour is read on a light page.** The words of a status badge — `status-card`, `header`, a `status` pill, a list's badge, a toned table row — stood at 3.9 to 4.3 to 1 in most tones; they are a little darker now, 4.5 or more (`--tone-ink`). The colours of `code` (keywords, strings, comments, numbers) and its line numbers were 2.6 to 4.2 and are 4.5 or more too, on a highlighted line as well.
 - **The table of a histogram's values names its first column** — by the data's field, or "Range" (`구간`) for plain numbers. The head cell was empty.
 - **A pie's legend no longer stands on the names beside its slices, or on the pie.** On a narrow canvas, where they would meet, the slices' names stay and the legend, which repeats them, goes; where those names would be shortened or are not drawn, or with `legend: true`, the legend stays and the pie moves into the room beside it. The words in a donut's hole move with it. Nothing changes where they do not meet, or where `options.echarts` places the legend or the series.

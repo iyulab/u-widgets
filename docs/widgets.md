@@ -26,9 +26,9 @@ Only `widget` is required. Everything else is optional or auto-inferred.
 
 | Widget | Purpose | Required Mapping |
 |---|---|---|
-| `chart.bar` | Bar chart | `x`, `y` |
-| `chart.line` | Line chart | `x`, `y` |
-| `chart.area` | Area chart | `x`, `y` |
+| `chart.bar` | Bar chart | `x`, `y`, `color?` (a series per value) |
+| `chart.line` | Line chart | `x`, `y`, `color?` (a series per value) |
+| `chart.area` | Area chart | `x`, `y`, `color?` (a series per value) |
 | `chart.pie` | Pie / donut chart | `label`, `value` |
 | `chart.scatter` | Scatter plot | `x`, `y` |
 | `chart.radar` | Radar chart | `axis`, `y` (one polygon per field) |
@@ -446,14 +446,14 @@ empty list only — while there is no `data` yet, or when a search in the table 
 | Option | Type | Applies To | Description |
 |---|---|---|---|
 | `stack` | `boolean` | bar, line, area | Stack series |
-| `colors` | `string[] \| object` | all charts but heatmap | A list of colours taken in order, or a colour for each value by name — `{ "Done": "#16a34a", "Late": "#dc2626" }` — so a state keeps its colour whichever values the data holds today and in every chart; a [tone](#tones) (`"Late": "alarm"`) is the theme's colour for it. A name is a series' field or label (bar, line, area, radar), a group of `mapping.color` (scatter, gantt), a slice, a stage or a node (pie, funnel, treemap), a bar's category (bar), or `Positive`, `Negative` and `Total` (waterfall). Values without one take the palette in order; `series[].color` and `conditionalStyles` win. A histogram and a box plot take a list only |
+| `colors` | `string[] \| object` | all charts but heatmap | A list of colours taken in order, or a colour for each value by name — `{ "Done": "#16a34a", "Late": "#dc2626" }` — so a state keeps its colour whichever values the data holds today and in every chart; a [tone](#tones) (`"Late": "alarm"`) is the theme's colour for it. A name is a series' field or label (bar, line, area, radar), a value of `mapping.color` (bar, line, area, scatter, gantt), a slice, a stage or a node (pie, funnel, treemap), a bar's category (bar), or `Positive`, `Negative` and `Total` (waterfall). Values without one take the palette in order; `series[].color` and `conditionalStyles` win. A histogram and a box plot take a list only |
 | `horizontal` | `boolean` | bar, line, scatter | Swap axes — the categories then run top to bottom in the data's order |
 | `valueAxis` | `boolean` | bar, line, area, waterfall | `false` hides the value axis and its lines, for bars that carry their values (`showLabel`) |
 | `valueAxisZero` | `boolean` | bar, line, area | `false` spans the value axis over the data instead of always reaching zero — for values that move far from zero, such as a control chart around its centre line or a process temperature. Default `true`. Follows the value axis when `horizontal`; reaches every value axis of a chart with two |
 | `smooth` | `boolean` | line, area | Smooth curves. A line of more than sixteen points draws no dot on each (hovering shows the point) unless its `series` entry names a `symbol` |
 | `xAxisType` | `'category' \| 'value'` | line, area | `'value'` puts each point at its numeric `x` — a profile over uneven times or distances — instead of evenly spaced categories. The x axis then starts at the data, not at zero. Default `'category'` |
-| `referenceLines` | `object[]` | bar, line, area, scatter, histogram, gantt | Lines at a value — a limit, a target: `axis` (`'y'` the value axis of an upright chart, `'x'` the category or time axis; on a `horizontal` bar chart the values run along `'x'`), `value`, `label`, `color`, `style` (`'solid'`, `'dashed'`, `'dotted'`). A value-axis line past the data widens the axis to reach it |
-| `series` | `object[]` | bar, line, area | Per-series settings, in `mapping.y` order: `label` (the name in the legend and tooltip — the field name otherwise, which is often a source's code such as `PM`), `color`, `lineStyle` (`'solid'`, `'dashed'` or `'dotted'` as in `referenceLines`, or an ECharts `lineStyle` object such as `{ "type": "dashed", "width": 2 }`), `symbol`, `type`, `yAxisIndex` |
+| `referenceLines` | `object[]` | bar, line, area, scatter, histogram, gantt | Lines at a value — a limit, a target: `axis` (`'y'` the value axis of an upright chart, `'x'` the category or time axis; on a `horizontal` bar chart the values run along `'x'`), `value`, `label`, `color`, `style` (`'solid'`, `'dashed'`, `'dotted'`). A value-axis line past the data widens the axis to reach it. Over an axis of times, `value` is a time as the data writes it (`"2026-11-06"`, `"2026-11-06T09:30:00+09:00"`), whatever words the axis writes: the line stands at that time or the nearest one, a day at its first; outside the times of the data it is not drawn, and `checkSpec` says so |
+| `series` | `object[]` | bar, line, area | Per-series settings, in `mapping.y` order (with `mapping.color`, in the order its values first appear): `label` (the name in the legend and tooltip — the field name otherwise, which is often a source's code such as `PM`), `color`, `lineStyle` (`'solid'`, `'dashed'` or `'dotted'` as in `referenceLines`, or an ECharts `lineStyle` object such as `{ "type": "dashed", "width": 2 }`), `symbol`, `type`, `yAxisIndex` |
 | `lastValue` | `boolean` | line, area | A dot on each line's newest point with its value over it, in the value format and unit — where the series is now |
 | `viewAsTable` | `boolean` | all charts | A button over the chart, `Show as table`, that puts the table of its values in the chart's place and back. The table is always there for a screen reader, with or without the button — up to 200 rows, in the chart's formats, headed by the names of `series` and of the axes (`echarts.xAxis.name`) |
 | `empty` | `string \| true` | all charts | Words in place of the chart while `data` is an empty list — see [An empty list](#an-empty-list) |
@@ -528,6 +528,20 @@ row that stands apart. An opening total in a neutral colour, the changes in a li
 }
 ```
 
+### A series per value — long rows
+
+A query grouped by two fields answers one row per pair: `{ month, region, sales }`. `mapping.color` names the field that tells the
+series apart, and the rows are drawn as they came:
+
+```ts
+{ widget: 'chart.bar', data, mapping: { x: 'month', y: 'sales', color: 'region' }, options: { stack: true } }
+```
+
+One series per value, in the order the values first appear, each named in the legend and the tooltip; `colors` by name, `series`, `stack`,
+`lastValue`, `conditionalStyles` and the table of values follow it. Categories keep the order of the data — times and numbers that
+run one way within each series run that way in the whole. A line passes over a category its series has no row for, and stops at one
+whose value is `null`. Several fields in `y` make a series for each pair (`"North sales"`).
+
 ### Choosing a category
 
 With `options.selectable: true` the categories of a bar, line, area or waterfall chart can be chosen — «show me that month». A press
@@ -540,7 +554,7 @@ the category and its values.
   options: { selectable: true, selected: '2026-12' } }
 ```
 
-The choice is a `u-widget-event` of type `select` with `data: { name, value, dataIndex, _index }`; a waterfall has no `value`. The widget draws the
+The choice is a `u-widget-event` of type `select` with `data: { name, value, dataIndex, _index }`; a waterfall has no `value`, and a chart split by `mapping.color` no `_index` — its category is several rows. The widget draws the
 choice picked out and keeps it, and the keyboard's place, by name while the data changes; `options.selected` sets it from outside. A chart with a numeric or time x
 axis has no categories to choose.
 
@@ -712,7 +726,7 @@ identify a row, the payload adds `_index` too:
 | Chart | Why `dataIndex` is not the row |
 |---|---|
 | `chart.gantt` | segments are grouped by `color`, and rows without a finite start/end are skipped |
-| `chart.scatter` with `mapping.color` | one series per group |
+| `chart.scatter`, `chart.bar`, `chart.line`, `chart.area` with `mapping.color` | one series per group |
 
 ```ts
 widget.addEventListener('u-widget-event', (e) => {

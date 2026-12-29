@@ -101,7 +101,7 @@ export interface UWidgetColumnDefinition {
  * Mapping connects data fields to visual channels.
  *
  * Which keys are relevant depends on the widget type:
- * - **chart.bar/line/area:** `x`, `y`
+ * - **chart.bar/line/area:** `x`, `y`, `color` (a series per value)
  * - **chart.pie/funnel:** `label`, `value`
  * - **chart.scatter:** `x`, `y`, `color`, `size`
  * - **chart.radar:** `axis`, `value`
@@ -331,8 +331,8 @@ export interface UWidgetEvent {
    *
    * `select` on `table`/`list`: the row's fields plus `_index`, its index in `spec.data`. On a
    * chart: `name`, `seriesName`, `value` and `dataIndex` (the mark's index within its series), plus
-   * `_index` where a series index does not identify the row — `chart.gantt`, and `chart.scatter`
-   * with a `color` mapping.
+   * `_index` where a series index does not identify the row — `chart.gantt`, and a bar, line,
+   * area or scatter chart with a `color` mapping.
    */
   data?: Record<string, unknown>;
 }

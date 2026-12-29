@@ -53,10 +53,12 @@ function apart(a: Uint8ClampedArray, b: Uint8ClampedArray): number {
 
 const MONTHS = [{ m: 'Jan', a: 12, b: 9 }, { m: 'Feb', a: 19, b: 14 }, { m: 'Mar', a: 8, b: 11 }];
 const chart = (widget: string, data: unknown, mapping: unknown, options: object = {}) => ({ widget, data, mapping, options: { animate: false, ...options } }) as UWidgetSpec;
+const LONG = ['2026-11-05', '2026-11-06', '2026-11-07'].flatMap((day, i) => [{ day, line: 'A', n: 5 + i }, { day, line: 'B', n: 3 }]);
 const SPECS = [
   chart('chart.bar', MONTHS, { x: 'm', y: ['a', 'b'] }, { showLabel: true, unit: 'kg' }),
   chart('chart.line', [{ x: 0, y: 0 }, { x: 0.1, y: 0.6 }, { x: 1, y: 1 }], { x: 'x', y: 'y' }, { xAxisType: 'value', referenceLines: [{ axis: 'x', value: 0.1, label: 'limit 10%' }, { axis: 'x', value: 0.14, label: 'target 14%' }] }),
   chart('chart.area', MONTHS, { x: 'm', y: 'a' }, { lastValue: true }),
+  chart('chart.bar', LONG, { x: 'day', y: 'n', color: 'line' }, { stack: true, showLabel: 'total', referenceLines: [{ axis: 'x', value: '2026-11-06', label: 'Change' }] }),
   chart('chart.pie', MONTHS, { label: 'm', value: 'a' }, { donut: true, center: { label: 'Total', value: '39 kg' } }),
   chart('chart.radar', MONTHS, { axis: 'm', y: ['a', 'b'] }),
   chart('chart.waterfall', MONTHS, { x: 'm', y: 'a' }, { connectors: true, showLabel: true }),

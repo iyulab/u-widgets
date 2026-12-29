@@ -296,7 +296,7 @@ export class UwChart extends LitElement {
     const item = this._categories?.items[index];
     if (!item) return;
     this._selected = this._tabStop = index;
-    this._emitSelect({ name: item.name, ...(item.value !== undefined && { value: item.value }), dataIndex: index, _index: index });
+    this._emitSelect({ name: item.name, ...(item.value !== undefined && { value: item.value }), dataIndex: index, ...(this._categories!.areRows && { _index: index }) });
   }
 
   /** Read the choices from the option just drawn, and where the axis puts them. */

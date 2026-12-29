@@ -79,7 +79,7 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('charts bundle is under 25.5 KB gzip', () => {
+  it('charts bundle is under 26.5 KB gzip', () => {
     // The entry and the chunks only charts load — since `./static` draws them too, most of the code is in such a chunk.
     const size = total(chartFiles('u-widgets-charts.js'));
     // includes format.ts for axis label formatting. Re-baselined from 7 KB when the host became a
@@ -135,7 +135,8 @@ describe('bundle size budget', () => {
     // Re-baselined from 18.5 and 19.75 KB: both lines of growth above in one bundle, 24.02 KB measured.
     // Re-baselined from 24.5 KB for a pie and its legend kept apart on a narrow canvas — the legend's rows and the slices' names
     // measured against each other, the pie moved beside the legend: 25.19 KB measured.
-    expect(size).toBeLessThan(25.5 * 1024);
+    // Re-baselined from 25.5 KB for a series per value of a field (`mapping.color`) and reference lines at a time: 26.08 KB measured.
+    expect(size).toBeLessThan(26.5 * 1024);
   });
 
   it('tools bundle (with its names chunk) is under 24.5 KB gzip', () => {
@@ -173,12 +174,13 @@ describe('bundle size budget', () => {
     expect(size).toBeLessThan(24.5 * 1024);
   });
 
-  it('static bundle is under 22.5 KB gzip and brings no element with it', () => {
+  it('static bundle is under 23 KB gzip and brings no element with it', () => {
     // The adapter, the theme and the layout it shares with the chart element, and its own writer: 17.04 KB measured.
     // Re-baselined from 17.5 KB: 17.65 KB measured — the static drawing takes the waterfall's step colours and wrapped names too.
     // Re-baselined from 18 KB for the labels kept off each other and off an axis name, colours by value and a stack's totals: 21.13 KB measured.
     // Re-baselined from 21.5 KB for the same pie layout as the chart element's: 22.06 KB measured.
-    expect(total(chartFiles('u-widgets-static.js'))).toBeLessThan(22.5 * 1024);
+    // Re-baselined from 22.5 KB for the same split series and time lines as the chart element's: 22.88 KB measured.
+    expect(total(chartFiles('u-widgets-static.js'))).toBeLessThan(23 * 1024);
     for (const f of loadedBy('u-widgets-static.js')) expect(readFileSync(resolve(DIST, f), 'utf-8'), f).not.toMatch(/(?:from|import)\s*"lit|customElements/);
   });
 
