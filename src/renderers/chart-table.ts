@@ -1,7 +1,7 @@
 import type { UWidgetSpec, UWidgetMapping, ChartSeriesOption } from '../core/types.js';
 import { formatValue, withUnit } from '../core/format.js';
 import { infer } from '../core/infer.js';
-import { formatOption, timeCategories, toEChartsOption } from './echarts-adapter.js';
+import { formatOption, guessNumberField, timeCategories, toEChartsOption } from './echarts-adapter.js';
 
 /** A chart's values as rows of words. */
 export interface ChartTable {
@@ -28,7 +28,7 @@ const NAMES: ReadonlySet<string> = new Set(['x', 'axis', 'label', 'start', 'end'
  * chart's formats. A histogram's rows are its bins and a treemap's its nodes, named by their path. `null` when there is
  * nothing to read — no data, or a chart drawn wholly through `options.echarts`.
  */
-export function chartTable(spec: UWidgetSpec, words: { count: string }): ChartTable | null {
+export function chartTable(spec: UWidgetSpec, words: { count: string; range: string }): ChartTable | null {
   const { widget } = spec;
   const data = Array.isArray(spec.data) ? (spec.data as unknown[]) : [];
   const options = spec.options ?? {};
@@ -43,7 +43,7 @@ export function chartTable(spec: UWidgetSpec, words: { count: string }): ChartTa
   if (widget === 'chart.histogram') {
     const { xAxis, series } = toEChartsOption(spec) as { xAxis?: { data: string[] }; series?: { data: number[] }[] };
     if (!xAxis || !series) return null;
-    const field = axisName('x') ?? (spec.mapping as UWidgetMapping | undefined)?.value ?? '';
+    const field = axisName('x') ?? (spec.mapping as UWidgetMapping | undefined)?.value ?? guessNumberField(data as Record<string, unknown>[]) ?? words.range;
     return table([field, axisName('y') ?? words.count], xAxis.data.map((bin, i) => [bin, formatValue(series[0]!.data[i], measured ?? 'number', locale)]));
   }
 

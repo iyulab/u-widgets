@@ -93,6 +93,7 @@ export class UwStatus extends LitElement {
     .status-list[data-face='pill'] .status-item[data-tone]:not([data-emphasis]) {
       background: color-mix(in srgb, var(--tone) 14%, transparent);
     }
+    .status-list[data-face='pill'] .status-item[data-tone]:not([data-emphasis]) :is(.status-icon, .status-value) { color: var(--tone-ink); }
     .status-list[data-face='pill'] .status-item[data-emphasis='invert'] { background: var(--tone, var(--u-widget-text)); }
     .status-list[data-face='pill'] .status-item[data-emphasis='hatch'] { background-color: transparent; }
 

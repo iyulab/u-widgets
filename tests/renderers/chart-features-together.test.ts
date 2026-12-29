@@ -27,7 +27,7 @@ describe('chart options that meet', () => {
   });
 
   it("a waterfall's table writes its values as the chart does", () => {
-    const table = chartTable({ ...steps, options: { yFormat: 'number:1', unit: 'kg' } }, { count: 'Count' });
+    const table = chartTable({ ...steps, options: { yFormat: 'number:1', unit: 'kg' } }, { count: 'Count', range: 'Range' });
     expect(table?.rows).toEqual([['Revenue', '900.0\u00a0kg'], ['Costs', '-400.0\u00a0kg']]);
   });
 

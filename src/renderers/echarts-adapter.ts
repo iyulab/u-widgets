@@ -1204,7 +1204,7 @@ function guessStringField(data: Record<string, unknown>[]): string | undefined {
   return Object.keys(first).find((k) => typeof first[k] === 'string');
 }
 
-function guessNumberField(data: Record<string, unknown>[]): string | undefined {
+export function guessNumberField(data: Record<string, unknown>[]): string | undefined {
   if (data.length === 0) return undefined;
   const first = data[0];
   return Object.keys(first).find((k) => typeof first[k] === 'number');

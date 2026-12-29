@@ -52,7 +52,8 @@ export function normalizeEmphasis(value: unknown, widget: string): Emphasis | un
 
 /**
  * The tone rules every state-coloured widget shares. An element carrying `data-tone` gets `--tone` (its colour) and
- * `--tone-on` (text on a fill of it); `data-emphasis` adds the second channel. A widget colours its parts with
+ * `--tone-ink` (text in that colour on a tint of it — on the plain background `--tone` itself is read well enough);
+ * `data-emphasis` adds the second channel. A widget colours its parts with
  * `var(--tone)` rather than naming a tone itself.
  */
 export const toneStyles = css`
@@ -67,6 +68,8 @@ export const toneStyles = css`
   [data-tone='past'] { --tone: var(--u-widget-tone-past); }
   [data-tone='now'] { --tone: var(--u-widget-tone-now); }
   [data-tone='next'] { --tone: var(--u-widget-tone-next); }
+  /* On a 14% tint of itself a tone loses about a sixth of its contrast: most fell to 3.9–4.3 on a light page. */
+  [data-tone] { --tone-ink: color-mix(in srgb, var(--tone) 80%, var(--u-widget-text)); }
 
   /* Inverted, the item is a fill of its tone and everything in it that is drawn in the tone takes the text colour. */
   [data-emphasis='invert'] {
@@ -76,6 +79,7 @@ export const toneStyles = css`
   /* Doubled attribute: this must outrank a widget's own colour for a part (.status-label { color }), which comes later. */
   [data-emphasis='invert'][data-emphasis] * {
     --tone: currentColor;
+    --tone-ink: currentColor;
     color: inherit;
   }
   [data-emphasis='hatch'] {

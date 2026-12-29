@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { chartTable } from '../../src/renderers/chart-table.js';
 import type { UWidgetSpec } from '../../src/core/types.js';
 
-const table = (spec: Record<string, unknown>) => chartTable({ ...spec, options: { locale: 'en-US', ...(spec.options as object) } } as unknown as UWidgetSpec, { count: 'Count' });
+const table = (spec: Record<string, unknown>) => chartTable({ ...spec, options: { locale: 'en-US', ...(spec.options as object) } } as unknown as UWidgetSpec, { count: 'Count', range: 'Range' });
 
 describe('the table of a chart', () => {
   it('has a column per field a cartesian chart draws, in its names, formats and unit', () => {
@@ -56,7 +56,8 @@ describe('the table of a chart', () => {
 
   it('is the bins of a histogram and the nodes of a treemap', () => {
     const bins = table({ widget: 'chart.histogram', data: [1, 2, 2, 3], options: { bins: 2 } })!;
-    expect(bins.columns[1]).toBe('Count');
+    expect(bins.columns).toEqual(['Range', 'Count']);
+    expect(table({ widget: 'chart.histogram', data: [{ weight: 1 }, { weight: 2 }] })!.columns).toEqual(['weight', 'Count']);
     expect(bins.rows.map((r) => r[1])).toEqual(['1', '3']);
     expect(table({ widget: 'chart.treemap', data: [{ name: 'All', children: [{ name: 'A', value: 5 }, { name: 'B', value: 1000 }] }] })!.rows).toEqual([['All / A', '5'], ['All / B', '1,000']]);
   });

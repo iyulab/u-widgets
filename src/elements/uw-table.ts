@@ -146,7 +146,8 @@ export class UwTable extends LitElement {
     tbody tr[data-tone]:not([data-tone='past']):not([data-tone='next']) td { background: color-mix(in srgb, var(--tone) 9%, transparent); }
     tbody tr[data-tone='past'] td { opacity: 0.6; }
     tbody tr[data-tone='now'] td { font-weight: 700; }
-    .row-mark { color: var(--tone); margin-inline-end: 6px; }
+    .row-mark { color: var(--tone-ink); margin-inline-end: 6px; }
+    tbody tr[data-tone] td[data-tone] { color: var(--tone-ink); }
     thead.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
     /* A row's emphasis, a second channel besides the tone (as the status card draws it): inverted — the tone as the row's ground — hatched,
        its mark blinking (steady for a reader who asks for less motion), or struck through. */
@@ -289,6 +290,7 @@ export class UwTable extends LitElement {
       background: color-mix(in srgb, var(--tone) 10%, transparent);
     }
     .list-item[data-tone='now'] .list-primary { font-weight: 700; }
+    .list-item[data-tone='now'] :is(.list-mark, .list-primary, .list-cell[data-tone]) { color: var(--tone-ink); }
 
     .list-time {
       flex: none;
@@ -379,7 +381,7 @@ export class UwTable extends LitElement {
     /* A row that names a tone gives its badge the tone: a tinted fill and the tone's own colour (as the status card's badge). */
     .list-item[data-tone] .list-badge {
       background: color-mix(in srgb, var(--tone) 14%, transparent);
-      color: var(--tone);
+      color: var(--tone-ink);
       font-weight: 600;
     }
 

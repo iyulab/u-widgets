@@ -138,7 +138,7 @@ export class UwStatusCard extends LitElement {
       padding: 2px 8px;
       border-radius: 999px;
       background: color-mix(in srgb, var(--tone, var(--u-widget-text-secondary)) 14%, transparent);
-      color: var(--tone, var(--u-widget-text-secondary));
+      color: var(--tone-ink, var(--u-widget-text-secondary));
       font-size: var(--u-widget-font-size-caption, 0.75rem);
       font-weight: 600;
       white-space: nowrap;

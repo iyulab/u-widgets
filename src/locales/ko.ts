@@ -19,6 +19,7 @@ export const ko: UWidgetLocaleStrings = {
   tablePagination: '표 페이지 이동',
   dataTable: '데이터 표',
   count: '개수',
+  range: '구간',
   noValue: '값 없음',
   showTable: '표로 보기',
   showChart: '차트로 보기',
