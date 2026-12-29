@@ -35,6 +35,6 @@ describe('chart options that meet', () => {
     const option = toEChartsOption({
       widget: 'chart.bar', data: [{ x: 'A', a: 1, b: 2 }], mapping: { x: 'x', y: ['a', 'b'] }, options: { stack: true, showLabel: 'total' },
     });
-    expect(readCategories(option)?.items[0].text).toBe('A, a 1, b 2');
+    expect(readCategories(option, 'no value')?.items[0].text).toBe('A, a 1, b 2');
   });
 });

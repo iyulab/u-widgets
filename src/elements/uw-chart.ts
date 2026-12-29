@@ -7,7 +7,7 @@ import { applyLineLabels, layLineLabels, readAxisNames, readLineLabels, type Axi
 import { applyEndLabels, layEndLabels, readEndLabels, type DrawnEndLabel, type EndLabelPlace } from '../renderers/end-label-layout.js';
 import { plotAreaOf } from '../renderers/drawn-chart.js';
 import { chartTable, type ChartTable } from '../renderers/chart-table.js';
-import { categoryBands, chartCategories, type ChartCategories } from '../renderers/chart-categories.js';
+import { categoryBands, chartCategories, chosenNameSpacing, type ChartCategories } from '../renderers/chart-categories.js';
 import { formatTemplate, localeStringsOf } from '../core/locale.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
@@ -195,6 +195,8 @@ export class UwChart extends LitElement {
   /** The categories a reader can choose, and the pixels each one covers along its axis (`options.selectable`). */
   @state() private _categories: (ChartCategories & { bands: [from: number, size: number][] }) | null = null;
   @state() private _selected = -1;
+  /** The names of the categories are spaced from the chosen one (see chosenNameSpacing). */
+  private _spaced = false;
   /** The category in the tab order. */
   @state() private _tabStop = 0;
 
@@ -321,6 +323,15 @@ export class UwChart extends LitElement {
     if (focused) this._focusTabStop();
   }
 
+  private _spaceNames() {
+    if (!this._chart || !this._categories || !this._option) return;
+    const { axis, bands } = this._categories;
+    const spacing = chosenNameSpacing(this._option, this._categories, this._selected, bands[0]?.[1] ?? 0, measureText);
+    if (!spacing && !this._spaced) return;
+    this._spaced = spacing !== null;
+    this._chart.setOption(spacing ?? { [`${axis}Axis`]: { axisLabel: { interval: 'auto' } } });
+  }
+
   private _focusTabStop() {
     void this.updateComplete.then(() => this.shadowRoot?.querySelectorAll<HTMLElement>('.category')[this._tabStop]?.focus());
   }
@@ -347,6 +358,8 @@ export class UwChart extends LitElement {
   protected updated(changed: Map<string, unknown>) {
     if (changed.has('spec') && this._container) {
       this._updateChart();
+    } else if (changed.has('_categories') || changed.has('_selected')) {
+      this._spaceNames();
     }
   }
 
@@ -431,6 +444,7 @@ export class UwChart extends LitElement {
     applyChartTheme(spec, option, this._theme, echarts.color);
     fitToVersion(option, echarts.version);
     this._option = option;
+    this._spaced = false;
 
     this._chart.setOption(option, true);
 

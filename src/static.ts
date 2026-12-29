@@ -23,9 +23,10 @@ import { infer } from './core/infer.js';
 import { formatTemplate, getLocaleStrings, resolveLocale } from './core/locale.js';
 import { normalize } from './core/normalize.js';
 import { validate } from './core/schema.js';
-import { categoryBands, chartCategories, readCategories } from './renderers/chart-categories.js';
+import { categoryBands, chartCategories, chosenNameSpacing, readCategories } from './renderers/chart-categories.js';
 import { CHART_MODULES } from './renderers/chart-modules.js';
 import { applyChartTheme, withToneColors } from './renderers/chart-theme.js';
+import type { MeasureText } from './renderers/drawn-chart.js';
 import { fitToVersion, toEChartsOption, type HatchPattern } from './renderers/echarts-adapter.js';
 import { applyEndLabels, layEndLabels, readEndLabels } from './renderers/end-label-layout.js';
 import { applyLineLabels, layLineLabels, readAxisNames, readLineLabels } from './renderers/line-label-layout.js';
@@ -90,7 +91,7 @@ export function renderToSvgString(spec: UWidgetSpec, options: StaticChartOptions
     if (applyEndLabels(ends, layEndLabels(chart, ends, measure))) chart.setOption(option, true);
     const title = drawn.title ?? `${drawn.widget} chart`;
     const description = options.description ?? describe(drawn, option);
-    return write(chart, title, description, selection(drawn, option, chart, tokens.token('--u-widget-primary'), width, height));
+    return write(chart, title, description, selection(drawn, option, chart, tokens.token('--u-widget-primary'), width, height, measure));
   } finally {
     chart.dispose();
   }
@@ -142,13 +143,15 @@ function withSvgPatterns(renderItem: RenderItem): RenderItem {
 }
 
 /** `options.selected`, drawn as `<u-widget>` marks the chosen category. */
-function selection(spec: UWidgetSpec, option: Record<string, unknown>, chart: echarts.ECharts, color: string, width: number, height: number): SvgNode | null {
+function selection(spec: UWidgetSpec, option: Record<string, unknown>, chart: echarts.ECharts, color: string, width: number, height: number, measure: MeasureText): SvgNode | null {
   const { selectable, selected } = (spec.options ?? {}) as { selectable?: unknown; selected?: unknown };
   const categories = selectable === true && selected !== undefined ? chartCategories(spec, option) : null;
   const at = categories?.items.findIndex(({ name }) => name === String(selected)) ?? -1;
   if (at < 0) return null;
   const across = categories!.axis === 'x';
   const [from, size] = categoryBands(chart, categories!, across ? width : height)[at];
+  const spacing = chosenNameSpacing(option, categories!, at, size, measure);
+  if (spacing) chart.setOption(spacing);
   const box = across ? [from, 0, size, height] : [0, from, width, size];
   const [x, y, w, h] = [box[0] + 0.5, box[1] + 0.5, box[2] - 1, box[3] - 1].map((n) => Math.round(n * 100) / 100);
   return { tag: 'rect', attrs: { x, y, width: w, height: h, rx: 4, fill: color, 'fill-opacity': 0.12, stroke: color } };
@@ -160,7 +163,7 @@ const MAX_DESCRIBED = 50;
 /** The chart's values in words: each category with its values, or the mapped fields row by row. */
 function describe(spec: UWidgetSpec, option: Record<string, unknown>): string {
   const locale = spec.options?.locale as string | undefined;
-  const categories = spec.widget === 'chart.histogram' ? readCategories(option) : chartCategories(spec, option);
+  const categories = spec.widget === 'chart.histogram' ? readCategories(option, getLocaleStrings(locale).noValue) : chartCategories(spec, option);
   let head = '';
   let rows: string[];
   if (categories) {

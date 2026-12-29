@@ -96,6 +96,35 @@ describe('chart options.selectable', () => {
     check();
   });
 
+  it('on a narrow chart the chosen category keeps its name, whichever it is', async () => {
+    const months = Array.from({ length: 12 }, (_, i) => ({ month: `2026-${String(i + 1).padStart(2, '0')}`, sales: 100 + i }));
+    await mount({ ...bars({ selected: '2026-10' }), data: months }, 330);
+    type Drawn = { _chart: { getZr(): { flush(): void; storage: { getDisplayList(update?: boolean): { type: string; style: { text?: string } }[] } } } };
+    const written = () => {
+      const zr = (widget.shadowRoot!.querySelector('uw-chart') as unknown as Drawn)._chart.getZr();
+      zr.flush();
+      return zr.storage.getDisplayList(true).filter((s) => s.type === 'tspan' && /^2026-/.test(s.style.text ?? '')).map((s) => s.style.text);
+    };
+    expect(written()).toContain('2026-10');
+    expect(written().length).toBeLessThan(12);
+    for (const at of [10, 5, 0]) {
+      options()[at].focus();
+      await userEvent.keyboard('{Enter}');
+      await settle(60);
+      expect(chosen()).toBe(at);
+      expect(written()).toContain(months[at].month);
+    }
+    widget.style.width = '1200px';
+    await settle();
+    expect(written()).toHaveLength(12);
+  });
+
+  it('a category without a value says so', async () => {
+    await mount({ ...bars({ locale: 'ko' }), data: [{ month: '11월', sales: null, cost: null }, { month: '12월', sales: 3, cost: 0 }], mapping: { x: 'month', y: ['sales', 'cost'] } });
+    const words = (await import('../../src/locales/ko.js')).ko.noValue;
+    expect(names()).toEqual([`11월, sales ${words}, cost ${words}`, '12월, sales 3, cost 0']);
+  });
+
   it('a horizontal chart is walked top to bottom', async () => {
     await mount(bars({ horizontal: true }));
     const tops = options().map((o) => o.getBoundingClientRect().top);

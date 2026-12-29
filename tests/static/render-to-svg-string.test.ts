@@ -113,6 +113,18 @@ describe('renderToSvgString', () => {
     expect(renderToSvgString(bar({ selectable: true, selected: 'Dec' }))).not.toMatch(mark);
   });
 
+  it('writes the chosen category\'s name where not every name has room', () => {
+    const data = Array.from({ length: 24 }, (_, i) => ({ m: `Month ${i + 1}.`, a: i + 1 }));
+    const named = (selected: string) => {
+      const svg = renderToSvgString({ widget: 'chart.bar', data, mapping: { x: 'm', y: 'a' }, options: { selectable: true, selected } } as UWidgetSpec, { width: 400 });
+      return [...svg.replace(/<(title|desc)[\s\S]*?<\/\1>/g, '').matchAll(/>(Month \d+\.)</g)].map((m) => m[1]);
+    };
+    for (const month of ['Month 1.', 'Month 11.', 'Month 24.']) {
+      expect(named(month)).toContain(month);
+      expect(named(month).length).toBeLessThan(24);
+    }
+  });
+
   it('draws with the page\'s own tokens', () => {
     const tokens: StaticChartOptions['tokens'] = {
       '--u-widget-chart-color-1': 'var(--u-widget-primary)', '--u-widget-primary': '#0b7a55', '--u-widget-font-family': '"Noto Sans KR", serif', '--u-widget-font-size-caption': '1rem',
