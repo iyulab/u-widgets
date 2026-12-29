@@ -80,9 +80,10 @@ export function chartTable(spec: UWidgetSpec, words: { count: string }): ChartTa
   if (fields.size === 0) return null;
 
   const isCartesian = widget === 'chart.bar' || widget === 'chart.line' || widget === 'chart.area';
+  const valued = isCartesian || widget === 'chart.waterfall';
   const xField = typeof mapping.x === 'string' ? mapping.x : undefined;
   const times = isCartesian && xField !== undefined ? timeCategories(rows.map((row) => row[xField]), options) : undefined;
-  const nameFormat = isCartesian ? formatOption(options.categoryAxisFormat) ?? formatOption(options.horizontal ? options.yFormat : options.xFormat) : widget === 'chart.gantt' ? formatOption(options.xFormat) : undefined;
+  const nameFormat = valued ? formatOption(options.categoryAxisFormat) ?? formatOption(options.horizontal ? options.yFormat : options.xFormat) : widget === 'chart.gantt' ? formatOption(options.xFormat) : undefined;
   // A scatter's two axes both measure, each in its own format.
   const scattered = widget === 'chart.scatter' ? { [String(mapping.x)]: formatOption(options.xFormat), [String([mapping.y].flat()[0])]: formatOption(options.yFormat) } : {};
   // An x axis that measures writes its numbers as numbers; a category is written as it came — 2026 is a year, not 2,026.
@@ -93,7 +94,7 @@ export function chartTable(spec: UWidgetSpec, words: { count: string }): ChartTa
     if (field === xField && measuresX && !nameFormat && !scattered[field] && Number.isFinite(Number(value))) return formatValue(Number(value), 'number', locale);
     if (scattered[field]) return formatValue(value, scattered[field], locale);
     if (name) return formatValue(value, nameFormat, locale);
-    return typeof value === 'number' ? withUnit(formatValue(value, (isCartesian ? measured : undefined) ?? 'number', locale), isCartesian ? options.unit : undefined) : String(value);
+    return typeof value === 'number' ? withUnit(formatValue(value, (valued ? measured : undefined) ?? 'number', locale), valued ? options.unit : undefined) : String(value);
   };
   return {
     columns: [...fields.values()].map((f) => f.head),

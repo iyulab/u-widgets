@@ -110,11 +110,12 @@ const ZERO_DECIMAL_CURRENCIES = new Set([
 
 /**
  * A value's text with its unit after it. A text that already carries a percent sign (a `percent` format, a `0.0%` code)
- * is not given a second one by the unit `%`: a field may name its unit and its format both.
+ * is not given a second one by the unit `%`: a field may name its unit and its format both. Between the two is a no-break space, and
+ * nothing before a unit written in Hangul, kana or Chinese characters, which stands on the figure («4,493만», «12명»).
  */
-export function withUnit(text: string, unit: unknown, gap = '\u00a0'): string {
+export function withUnit(text: string, unit: unknown, gap?: string): string {
   if (unit == null || unit === '' || (unit === '%' && /[%٪]/.test(text))) return text;
-  return `${text}${gap}${String(unit)}`;
+  return `${text}${gap ?? (/^[\p{Script=Hangul}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(String(unit)) ? '' : '\u00a0')}${String(unit)}`;
 }
 
 /**
@@ -233,6 +234,8 @@ function formatCompact(value: unknown, param: string | undefined, locale?: strin
   const options: Intl.NumberFormatOptions = {
     notation: 'compact',
     compactDisplay: 'short',
+    // Compact notation groups only from five digits by default: a Korean «5000만» beside a «5,000».
+    useGrouping: 'always',
     maximumFractionDigits: currency ? 1 : (digits(param) ?? 1),
     ...(currency && { style: 'currency', currency }),
   };

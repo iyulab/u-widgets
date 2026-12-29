@@ -475,6 +475,19 @@ describe('formatValue — spreadsheet number-format codes', () => {
   });
 });
 
+describe('units and thousands', () => {
+  it('a unit in Hangul, kana or Chinese characters stands on its figure, any other after a no-break space', () => {
+    expect(['만', '명', '個', 'ヶ月'].map((u) => withUnit('4,493', u))).toEqual(['4,493만', '4,493명', '4,493個', '4,493ヶ月']);
+    expect(['kg', '%', '°C'].map((u) => withUnit('4,493', u))).toEqual(['4,493\u00a0kg', '4,493\u00a0%', '4,493\u00a0°C']);
+    expect(withUnit('7', undefined)).toBe('7');
+  });
+
+  it('compact groups thousands', () => {
+    expect(formatValue(50_000_000, 'compact', 'ko')).toBe('5,000만');
+    expect(formatValue(1234, 'compact', 'en')).toBe('1.2K');
+  });
+});
+
 describe('withUnit', () => {
   it('writes the unit after the text, and nothing for none', () => {
     expect(withUnit('12', 'kg')).toBe('12\u00a0kg');

@@ -1,3 +1,5 @@
+import { pixelOf, plotAreaOf, type DrawnChart, type MeasureText } from './drawn-chart.js';
+
 /** A label over a vertical reference line: where the line stands and how wide its words are, in pixels. */
 export interface LineLabel {
   x: number;
@@ -78,4 +80,112 @@ export function highestRowUnder(names: LineLabel[], labels: LineLabel[], places:
       return from < t + GAP && f < to + GAP;
     });
   }).map(({ row }) => row));
+}
+
+/** A vertical reference line's label as the option carries it. */
+export interface DrawnLineLabel {
+  item: Record<string, unknown>;
+  text: string;
+  font: string;
+}
+
+/** How far ECharts sets a mark line's label from its end. */
+const LINE_LABEL_DISTANCE = 5;
+
+/** The labels over the vertical reference lines of a built option. */
+export function readLineLabels(option: Record<string, unknown>): DrawnLineLabel[] {
+  const base = option.textStyle as { fontSize?: number; fontFamily?: string } | undefined;
+  const series = Array.isArray(option.series) ? (option.series as Record<string, unknown>[]) : [];
+  return series.flatMap((s) => {
+    const markLine = s.markLine as { data?: unknown[]; label?: Record<string, unknown> } | undefined;
+    return (Array.isArray(markLine?.data) ? markLine.data : []).flatMap((entry) => {
+      const item = entry as Record<string, unknown>;
+      if (!item || Array.isArray(entry) || item.xAxis === undefined) return [];
+      const label = { ...markLine!.label, ...(item.label as Record<string, unknown> | undefined) };
+      // Words only ECharts knows (a date it writes itself, a passthrough's function), or a place the spec chose.
+      if (typeof label.formatter !== 'string' || label.show === false || (label.position !== 'end' && label.position !== 'start')) return [];
+      const font = `${label.fontSize ?? base?.fontSize ?? 12}px ${label.fontFamily ?? base?.fontFamily ?? 'sans-serif'}`;
+      return [{ item, text: label.formatter, font }];
+    });
+  });
+}
+
+/** A y axis's name over the plot: its place in the option, its words, and the side of the plot it is centred on. */
+export interface AxisName {
+  index: number;
+  text: string;
+  font: string;
+  right: boolean;
+  /** Whether it follows the x axis's zero into the plot. */
+  onZero: boolean;
+}
+
+/** The y axis names drawn over the plot. A spec that sets the gap or turns the name has placed it itself. */
+export function readAxisNames(option: Record<string, unknown>): AxisName[] {
+  const base = option.textStyle as { fontSize?: number; fontFamily?: string } | undefined;
+  return [option.yAxis].flat().flatMap((entry, index) => {
+    const axis = entry as Record<string, unknown> | undefined;
+    if (!axis?.name || axis.show === false || axis.inverse || axis.nameGap !== undefined || axis.nameRotate !== undefined) return [];
+    if (axis.nameLocation !== undefined && axis.nameLocation !== 'end') return [];
+    const style = axis.nameTextStyle as { fontSize?: number; fontFamily?: string } | undefined;
+    const font = `${style?.fontSize ?? base?.fontSize ?? 12}px ${style?.fontFamily ?? base?.fontFamily ?? 'sans-serif'}`;
+    return [{
+      index, text: String(axis.name), font,
+      right: axis.position === undefined ? index % 2 === 1 : axis.position === 'right',
+      onZero: index === 0 && (axis.axisLine as { onZero?: boolean } | undefined)?.onZero !== false,
+    }];
+  });
+}
+
+/** Where a measured x axis has its zero — the y axis stands there, with its name over it, not at the plot's edge. */
+function xZero(chart: DrawnChart): number {
+  const [axis] = [(chart.getOption() as { xAxis?: unknown }).xAxis].flat() as { type?: string }[];
+  return axis?.type === 'value' ? Number(pixelOf(chart, { xAxisIndex: 0 }, 0)) : NaN;
+}
+
+/** Where each label goes, and the highest row of labels that meets an axis name (-1: none does). */
+export interface LineLabelLayout {
+  places: LineLabelPlace[];
+  nameRow: number;
+}
+
+/** Lay the labels out over the plot `chart` has drawn. */
+export function layLineLabels(chart: DrawnChart, labels: DrawnLineLabel[], names: AxisName[], measure: MeasureText): LineLabelLayout {
+  const none = { places: [], nameRow: -1 };
+  if (labels.length === 0) return none;
+  const drawn: LineLabel[] = labels.map(({ item, text, font }) => ({ x: Number(pixelOf(chart, { xAxisIndex: 0 }, item.xAxis)), width: measure(text, font) }));
+  if (drawn.some((l) => !Number.isFinite(l.x))) return none;
+  const places = placeLineLabels(drawn, chart.getWidth());
+  const plot = names.length > 0 ? plotAreaOf(chart) : null;
+  const over = plot ? names.map(({ text, font, right, onZero }) => {
+    const zero = onZero ? xZero(chart) : NaN;
+    const x = zero > plot.x && zero < plot.x + plot.width ? zero : plot.x + (right ? plot.width : 0);
+    return { x, width: measure(text, font) };
+  }) : [];
+  return { places, nameRow: highestRowUnder(over, drawn, places) };
+}
+
+/** Write the places into the option, with room above the plot for the rows used. Whether it changed anything. */
+export function applyLineLabels(option: Record<string, unknown>, labels: DrawnLineLabel[], names: AxisName[], { places, nameRow }: LineLabelLayout): boolean {
+  if (nameRow < 0 && !places.some((p) => p.align !== 'center' || p.row > 0)) return false;
+  const rowHeight = (font: string) => Math.ceil(parseFloat(font) * 1.3);
+  labels.forEach(({ item, font }, i) => {
+    const { align, row } = places[i];
+    item.label = {
+      ...(item.label as object),
+      ...(align !== 'center' && { align, padding: align === 'right' ? [0, 3, 0, 0] : [0, 0, 0, 3] }),
+      ...(row > 0 && { distance: LINE_LABEL_DISTANCE + row * rowHeight(font) }),
+    };
+  });
+  const height = Math.max(...labels.map((l) => rowHeight(l.font)));
+  if (nameRow >= 0) {
+    const lifted = new Set(names.map((n) => n.index));
+    const lift = (axis: unknown, index: number) => (lifted.has(index) ? { ...(axis as object), nameGap: LINE_LABEL_DISTANCE + (nameRow + 1) * height } : axis);
+    option.yAxis = Array.isArray(option.yAxis) ? option.yAxis.map(lift) : lift(option.yAxis, 0);
+  }
+  // The plot keeps clear of an axis name by itself, so the rows under a lifted one have their room already.
+  const rows = Math.max(...places.map((p) => p.row)) - Math.max(nameRow, 0);
+  const grid = option.grid as { top?: unknown } | undefined;
+  if (rows > 0 && typeof grid?.top === 'number') option.grid = { ...grid, top: grid.top + rows * height };
+  return true;
 }

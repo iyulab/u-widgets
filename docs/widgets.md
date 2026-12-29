@@ -35,7 +35,7 @@ Only `widget` is required. Everything else is optional or auto-inferred.
 | `chart.heatmap` | 히트맵 | `x`, `y`, `value` |
 | `chart.box` | 박스플롯 | `x`, `y` (five fields: min, q1, median, q3, max) |
 | `chart.funnel` | 깔때기 차트 | `label`, `value` |
-| `chart.waterfall` | 폭포 차트 | `x`, `y`, `total?` |
+| `chart.waterfall` | 폭포 차트 | `x`, `y`, `total?`, `tone?` |
 | `chart.treemap` | 트리맵 | — (uses `name`, `value`, `children` in the data) |
 | `chart.histogram` | Histogram (auto-binning) | `value` (or a flat `number[]`) |
 | `chart.gantt` | Gantt / interval chart | `y`, `start`, `end`, `label?`, `color?` (bars of a group share a colour), `texture?` (words per interval: `hatch` — diagonal lines, `dashed` — a dashed outline, no fill; both together are lines inside a dashed outline) |
@@ -436,6 +436,7 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 | `stack` | `boolean` | bar, line, area | Stack series |
 | `colors` | `string[] \| object` | all charts but heatmap | A list of colours taken in order, or a colour for each value by name — `{ "Done": "#16a34a", "Late": "#dc2626" }` — so a state keeps its colour whichever values the data holds today and in every chart; a [tone](#tones) (`"Late": "alarm"`) is the theme's colour for it. A name is a series' field or label (bar, line, area, radar), a group of `mapping.color` (scatter, gantt), a slice, a stage or a node (pie, funnel, treemap), a bar's category (bar), or `Positive`, `Negative` and `Total` (waterfall). Values without one take the palette in order; `series[].color` and `conditionalStyles` win. A histogram and a box plot take a list only |
 | `horizontal` | `boolean` | bar, line, scatter | Swap axes — the categories then run top to bottom in the data's order |
+| `valueAxis` | `boolean` | bar, line, area, waterfall | `false` hides the value axis and its lines, for bars that carry their values (`showLabel`) |
 | `valueAxisZero` | `boolean` | bar, line, area | `false` spans the value axis over the data instead of always reaching zero — for values that move far from zero, such as a control chart around its centre line or a process temperature. Default `true`. Follows the value axis when `horizontal`; reaches every value axis of a chart with two |
 | `smooth` | `boolean` | line, area | Smooth curves. A line of more than sixteen points draws no dot on each (hovering shows the point) unless its `series` entry names a `symbol` |
 | `xAxisType` | `'category' \| 'value'` | line, area | `'value'` puts each point at its numeric `x` — a profile over uneven times or distances — instead of evenly spaced categories. The x axis then starts at the data, not at zero. Default `'category'` |
@@ -444,10 +445,36 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 | `lastValue` | `boolean` | line, area | A dot on each line's newest point with its value over it, in the value format and unit — where the series is now |
 | `viewAsTable` | `boolean` | all charts | A button over the chart, `Show as table`, that puts the table of its values in the chart's place and back. The table is always there for a screen reader, with or without the button — up to 200 rows, in the chart's formats, headed by the names of `series` and of the axes (`echarts.xAxis.name`) |
 | `donut` | `boolean` | pie | Donut chart |
-| `showLabel` | `boolean \| "total"` | bar, line, area, radar, pie, funnel, treemap, heatmap, gantt | Show data labels (bar, line, area, radar: the value, in the value format and unit — off unless `true`; pie, funnel, treemap, heatmap, gantt: on unless `false`). `"total"` on a stacked bar writes only the sum past the end of each stack, counted without the series turned off in the legend |
+| `center` | `{ label?, value? }` | pie (`donut`) | Words and a value written in the hole |
+| `showLabel` | `boolean \| "total"` | bar, line, area, waterfall, radar, pie, funnel, treemap, heatmap, gantt | Show data labels (bar, line, area, waterfall, radar: the value, in the value format and unit; a waterfall signs its changes — off unless `true`; pie, funnel, treemap, heatmap, gantt: on unless `false`). `"total"` on a stacked bar writes only the sum past the end of each stack, counted without the series turned off in the legend |
+| `connectors` | `boolean` | waterfall | Lines from each bar to the next at the running level |
+| `selectable` | `boolean` | bar, line, area, waterfall | A reader can choose a category, by pointer or keyboard — see «Choosing a category» |
+| `selected` | `string` | bar, line, area, waterfall | The chosen category by name, drawn picked out (with `selectable`) |
 | `categories` | `string[]` | gantt | Row order top to bottom; listed rows stay on the axis without intervals |
 | `echarts` | `object` | all charts | Raw ECharts option passthrough (recursively deep-merged; `series`, `xAxis` and `yAxis` arrays merge element by element; see below) |
 | `colorRange` | `[string, string]` | heatmap | 색상 범위 `["#e0f2fe","#0c4a6e"]` |
+
+### Drawing a chart without a browser
+
+`renderToSvgString(spec, options?)` from `@iyulab/u-widgets/static` draws any `chart.*` spec to an SVG string, in Node or anywhere
+else. The spec is read as `<u-widget>` reads it — a missing `mapping` is inferred — and a spec that is not valid, is not a chart
+this library has or has nothing to draw throws: no rows, or no value in any row for a field in `mapping` that the picture stands on. The build
+stops there instead of publishing an empty picture.
+
+| Option | Default | |
+|---|---|---|
+| `width` · `height` | `600` · `300` | The size in px; a small one gets the compact layout. The SVG has a `viewBox`, so CSS can scale it |
+| `theme` | `'light'` | `'light'` or `'dark'`. The background is transparent: set the picture on a page of that kind |
+| `tokens` | — | `--u-widget-*` tokens over the theme's: `{ '--u-widget-chart-color-1': '#0b7a55', '--u-widget-font-family': 'Inter, sans-serif' }` |
+| `locale` | `options.locale` of the spec, else the default locale | How numbers and words are written |
+| `description` | the chart's values, up to fifty rows | The text alternative (`<desc>`); `''` for none |
+
+- The picture is `role="img"`, named by the spec's `title`. The title itself is not drawn; the page writes it.
+- It holds no script, no `<style>` and no `style` attribute, and every value in it is escaped. Set it in the page or save it as a file.
+- The same spec gives the same string, so a rebuild changes no file. Ids start with a name made of the content, so several pictures can stand on one page.
+- `options.selected` with `selectable` is drawn as the chosen category. Nothing in the picture can be pressed, and there is no tooltip.
+- Without a browser the width of words is an estimate. Where it matters (a font much wider than most), give ECharts a measure of your
+  own first: `echarts.setPlatformAPI({ measureText })`.
 
 ### Waterfall totals
 
@@ -470,6 +497,39 @@ waterfall (unchanged default).
   mapping: { x: 'step', y: 'amount', total: 'isTotal' },
 }
 ```
+
+`mapping.tone` names a field with a tone word per row (`ok`, `info`, `watch`, `warn`, `alarm`, …), the colour of that bar — an
+opening total apart from the result, say. `options.connectors: true` joins the bars at the running level and `options.showLabel:
+true` writes each value over its bar, a change with its sign — `options.valueAxis: false` then hides the axis. A step's name wider than its
+place goes on to a second line. A change larger than what was left crosses zero and is drawn across it.
+
+`options.colors` gives a chart its own, in the order increase, decrease, total. A page colours the steps with `--u-widget-chart-increase`, `--u-widget-chart-decrease` and `--u-widget-chart-total`; `mapping.tone` is for the
+row that stands apart. An opening total in a neutral colour, the changes in a light step of the accent and the result in the accent itself
+(`tone: "accent"` on its row):
+
+```css
+:root {
+  --u-widget-chart-total: #94a3b8;
+  --u-widget-chart-increase: color-mix(in srgb, var(--u-widget-primary) 45%, white);
+  --u-widget-chart-decrease: color-mix(in srgb, var(--u-widget-primary) 45%, white);
+}
+```
+
+### Choosing a category
+
+With `options.selectable: true` the categories of a bar, line, area or waterfall chart can be chosen — «show me that month». A press
+anywhere in a category's band chooses it, not only on its bar. For the keyboard the chart is one Tab stop: the arrows move, Home and
+End go to the ends, Enter or Space chooses. Assistive technology gets a list box named by the spec's `title`, its options named by
+the category and its values.
+
+```ts
+{ widget: 'chart.bar', title: 'Sales by month', data, mapping: { x: 'month', y: 'sales' },
+  options: { selectable: true, selected: '2026-12' } }
+```
+
+The choice is a `u-widget-event` of type `select` with `data: { name, value, dataIndex, _index }`; a waterfall has no `value`. The widget draws the
+choice picked out and keeps it, and the keyboard's place, by name while the data changes; `options.selected` sets it from outside. A chart with a numeric or time x
+axis has no categories to choose.
 
 ### Gantt / interval charts
 

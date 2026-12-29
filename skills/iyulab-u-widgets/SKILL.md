@@ -42,6 +42,7 @@ auto-inferred from the data shape when omitted — see
 |--------|---------|------------------|
 | `u-widgets` | Everything below except `chart.*` and `math` | — |
 | `u-widgets/charts` | `chart.*` types (`uw-chart`) | `echarts` |
+| `u-widgets/static` | `renderToSvgString(spec, { width, height, theme })` — a `chart.*` spec to an SVG string with no DOM (static site, print, server) | `echarts` |
 | `u-widgets/math` | `math` type (`uw-math`) | `katex` |
 | `u-widgets/components` | `uw-form` draws `date` / `datetime` fields with `<u-date-picker>` (typed entry, calendar, app locale); submitted values keep the native shape. u-widgets' default locale follows the components `Locale` (one `Locale.set()` switches both). A `format` written as a spreadsheet number-format code (`"#,##0.00"`, `"0.0%"`) is read by the engine the components table and sheet share | `@iyulab/components` ≥ 2.38 |
 | `u-widgets/cdn` | Single `<script>` bundle (core + charts), for non-bundler usage | — |

@@ -22,6 +22,7 @@ import { fixPublishedDtsGlobals } from '@iyulab/components/plugins/dts-globals.j
 const ENTRY = {
   'u-widgets': resolve(__dirname, 'src/index.ts'),
   'u-widgets-charts': resolve(__dirname, 'src/charts.ts'),
+  'u-widgets-static': resolve(__dirname, 'src/static.ts'),
   'u-widgets-tools': resolve(__dirname, 'src/tools.ts'),
   'u-widgets-math': resolve(__dirname, 'src/math.ts'),
   'u-widgets-react': resolve(__dirname, 'src/react.ts'),

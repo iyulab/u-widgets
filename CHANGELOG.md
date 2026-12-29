@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- **Charts without a browser — `renderToSvgString` in `@iyulab/u-widgets/static`** draws a `chart.*` spec to an SVG string at build time or on a server: the picture `<u-widget>` draws, in the light or the dark theme or with tokens of your own. It holds no script and no style, so it shows under a strict content security policy and prints; it is an image named by the spec's `title` and described by its values; and the same spec always gives the same string.
+- **A chart's categories can be chosen — `options.selectable`** on bar, line, area and waterfall: a press anywhere in the category's band, or the keyboard (one Tab stop, arrows, Enter). It reports a `select` event and draws the choice picked out; `options.selected` sets it. Where the axis has no room for every name, the chosen one is among those written; a category with no value says so. Until now a chart reported only presses on a mark, and the keyboard had no way in.
+- **`chart.waterfall` draws a statement of profit and loss**: `options.connectors` joins the bars at the running level, `options.showLabel` writes each value over its bar with its sign, `mapping.tone` colours a row, `--u-widget-chart-increase`, `-decrease` and `-total` colour the kinds of step, and `yFormat` and `unit` reach the labels and the tooltip. A name wider than its bar's place wraps instead of being left out.
+- **`options.valueAxis: false`** hides the value axis of a bar, line, area or waterfall chart whose marks carry their values, with room kept for a value at the top.
+
 ### Changed
 
 - **Bars, meters and gauges go to a new value in a short transition** (`--u-widget-duration-slow`, 300ms) instead of jumping: a `bar-list`'s bars, a card's or a metric's meter and ring, a gauge's arc and its rising levels, as the progress bar already did. Nothing moves at the first draw, and nothing where the reader asked for less motion. The written figure changes at once. A row of a sorted `bar-list` moves from its own last length when it changes places.
@@ -9,6 +16,15 @@
 ### Fixed
 
 - **The line under a title is in the widget's font.** `description`, and both lines over a `compose`, took the font of the page around the widget — a serif line under a sans title on a page set in serif.
+- **A unit in Hangul, kana or Chinese characters stands on its figure** in charts and table cells — `4,493만`, not `4,493 만`. Other units keep their no-break space.
+- **`compact` groups thousands in every locale** — `5,000만` in Korean, which read `5000만` beside grouped figures. A chart writes no `-0`.
+- **A donut writes its `options.center`.** The label and value for the hole were accepted and never drawn.
+- **Charts on a dark page read as they should.** Labels over bars and beside a pie had a white outline, a radar's names and a colour scale's ends were dark grey on dark, and a box, a radar's web and the gaps of a funnel were painted white.
+- **With ECharts 5 the axis labels stay on the canvas.** The room for them was asked for in words only ECharts 6 knows, so on 5.x they were cut off at the edge; a radar's legend no longer stands over its top axis name there.
+- **A gantt's `hatch` is drawn as lines wherever the option is built** — `toEChartsOption` without a document gave a plain bar.
+- **A waterfall that falls below zero is drawn where it belongs.** A change across zero, or below it, was stacked on the wrong side — a loss larger than what was left stood above zero.
+- **`options.colors` on a waterfall is increase, decrease, total.** Its first colour went to the invisible stack the bars stand on, so two colours painted the increases in the second.
+- **A waterfall's tooltip names the bar and its value.** It listed the invisible stack the bars stand on.
 - **A chart is not cut in two by the end of a printed page**, and a title stays on the page of what it names. A chart that does not fit in what is left of a page goes to the next one.
 - **The table of a chart's values writes a measured x as it writes y** — in the widget's locale, rounded — on a `chart.scatter`, and on a chart with `xAxisType: "value"`. It was the raw number: `16.666666666666668` in a German page, `16,667` now. `xFormat` still decides where it is given, and a numeric category (a year) is written as it came.
 - **A chart whose `mapping` is complete no longer logs that no fields could be inferred.**

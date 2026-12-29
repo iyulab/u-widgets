@@ -165,7 +165,7 @@ export interface UWidgetMapping {
   badge?: string;
   /** A time shown first in each row — a date-time is shown as its time of day (list widget). */
   time?: string;
-  /** The field holding each row's tone (`core/tone.ts`): its mark and colour; `past` dims a row, `now` picks it out (list widget). */
+  /** The field holding each row's tone (`core/tone.ts`): its mark and colour; `past` dims a row, `now` picks it out (list widget). In a waterfall, the bar's colour. */
   tone?: string;
   /** The field holding each row's mark, in place of its tone's (list and table widgets). */
   glyph?: string;

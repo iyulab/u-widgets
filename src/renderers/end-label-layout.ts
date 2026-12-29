@@ -1,3 +1,6 @@
+import type { UWidgetSpec } from '../core/types.js';
+import { pixelOf, plotAreaOf, type DrawnChart, type MeasureText } from './drawn-chart.js';
+
 /** The value written at a line's newest point: where the point is drawn and how wide its figure is, in pixels. */
 export interface EndLabel {
   x: number;
@@ -70,4 +73,50 @@ export function placeEndLabels(labels: EndLabel[], height: number, floor: number
   return labels.map(({ y }, i) => (tops[i] < y
     ? { position: 'top', distance: y - RADIUS - tops[i] - height }
     : { position: 'bottom', distance: tops[i] - y - RADIUS }));
+}
+
+/** A line's newest figure as the option carries it. */
+export interface DrawnEndLabel {
+  seriesIndex: number;
+  coord: number[];
+  label: Record<string, unknown>;
+  text: string;
+  font: string;
+  size: number;
+}
+
+/** The figures `options.lastValue` writes at the lines' newest points, of the option built for `spec`. */
+export function readEndLabels(spec: UWidgetSpec, option: Record<string, unknown>): DrawnEndLabel[] {
+  const base = option.textStyle as { fontSize?: number; fontFamily?: string } | undefined;
+  if ((spec.options as Record<string, unknown> | undefined)?.lastValue !== true || !Array.isArray(option.series)) return [];
+  return (option.series as Record<string, unknown>[]).flatMap((s, seriesIndex) => {
+    const mark = s.markPoint as { data?: { coord?: unknown; value?: unknown }[]; label?: Record<string, unknown> } | undefined;
+    const [point, label] = [mark?.data?.[0], mark?.label];
+    // A place the spec chose for it stays.
+    if (!Array.isArray(point?.coord) || !label || label.position !== 'top' || label.show === false || typeof label.formatter !== 'function') return [];
+    const size = Number(label.fontSize ?? base?.fontSize ?? 12);
+    return [{
+      seriesIndex, label, coord: point.coord as number[], size,
+      text: String(label.formatter({ value: point.value })),
+      font: `${label.fontWeight ?? 'normal'} ${size}px ${label.fontFamily ?? base?.fontFamily ?? 'sans-serif'}`,
+    }];
+  });
+}
+
+/** Lay the figures out over the plot `chart` has drawn; nothing to lay with fewer than two. */
+export function layEndLabels(chart: DrawnChart, labels: DrawnEndLabel[], measure: MeasureText): EndLabelPlace[] {
+  const plot = labels.length < 2 ? null : plotAreaOf(chart);
+  if (!plot) return [];
+  const drawn: EndLabel[] = labels.map(({ seriesIndex, coord, text, font }) => {
+    const [x, y] = pixelOf(chart, { seriesIndex }, coord) as number[];
+    return { x, y, width: measure(text, font) };
+  });
+  if (drawn.some((l) => !Number.isFinite(l.x) || !Number.isFinite(l.y))) return [];
+  return placeEndLabels(drawn, Math.max(...labels.map((l) => l.size)) + 2, plot.y + plot.height);
+}
+
+/** Write the places into the option. Whether it changed anything. */
+export function applyEndLabels(labels: DrawnEndLabel[], places: EndLabelPlace[]): boolean {
+  places.forEach((place, i) => Object.assign(labels[i].label, place));
+  return places.length > 0;
 }

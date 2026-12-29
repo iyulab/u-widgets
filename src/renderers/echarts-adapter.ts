@@ -5,6 +5,8 @@ import { formatValue, localIsoString, parseDateText, plainCodeDigits, withUnit }
 import { normalizeMapping } from '../core/normalize.js';
 import { isDateLikeString } from '../core/utils.js';
 import { infer } from '../core/infer.js';
+import { labelSteps, stepText, stepTooltip, waterfallSeries, waterfallSteps, type WaterfallStep } from './waterfall.js';
+import { CATEGORY_TEXT } from './chart-categories.js';
 import { isTone } from '../core/tone.js';
 
 interface ConditionalStyleRule {
@@ -137,9 +139,11 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
   // writes the chart's `unit` after each figure.
   const locale = options.locale as string | undefined;
   const isCartesian = widget === 'chart.bar' || widget === 'chart.line' || widget === 'chart.area';
-  const unit = isCartesian && typeof options.unit === 'string' && options.unit !== '' ? options.unit : undefined;
-  const valueOn: 'xAxis' | 'yAxis' = options.horizontal ? 'xAxis' : 'yAxis';
-  const valueFormat = formatOption(options.valueAxisFormat) ?? formatOption(options.horizontal ? options.xFormat : options.yFormat)
+  const waterfall = widget === 'chart.waterfall' && Array.isArray(data) ? readWaterfall(data as Record<string, unknown>[], mapping) : undefined;
+  const horizontal = isCartesian && !!options.horizontal;
+  const unit = (isCartesian || waterfall) && typeof options.unit === 'string' && options.unit !== '' ? options.unit : undefined;
+  const valueOn: 'xAxis' | 'yAxis' = horizontal ? 'xAxis' : 'yAxis';
+  const valueFormat = formatOption(options.valueAxisFormat) ?? formatOption(horizontal ? options.xFormat : options.yFormat)
     ?? (unit ? 'number' : undefined);
   applyAxisFormat(result, 'xAxis', formatOption(options.xFormat), locale);
   applyAxisFormat(result, 'yAxis', formatOption(options.yFormat), locale);
@@ -147,7 +151,7 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
   // Semantic aliases: valueAxisFormat / categoryAxisFormat route to the value or category
   // axis regardless of horizontal orientation. In horizontal bar/line/area, the value axis
   // is xAxis and the category axis is yAxis — the reverse of vertical orientation.
-  if (isCartesian) {
+  if (isCartesian || waterfall) {
     applyAxisFormat(result, valueOn, unit ? valueFormat : formatOption(options.valueAxisFormat), locale, unit);
     applyAxisFormat(result, valueOn === 'xAxis' ? 'yAxis' : 'xAxis', formatOption(options.categoryAxisFormat), locale);
   }
@@ -166,6 +170,13 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
   }
   if (widget === 'chart.bar' && options.stack && options.showLabel === 'total') applyStackTotals(result, options, valueFormat, locale, unit);
 
+  if (waterfall) {
+    const format = valueFormat ? buildAxisFormatter(valueFormat, locale, false, unit) : localeFormatters(locale).axisFormatter;
+    result.tooltip = { ...(result.tooltip as Record<string, unknown>), formatter: stepTooltip(waterfall, format) };
+    if (options.showLabel === true) labelSteps(result.series as Record<string, unknown>[], waterfall, format);
+    (result as Record<symbol, unknown>)[CATEGORY_TEXT] = waterfall.map((step) => stepText(step, format));
+  }
+
   if (isCartesian && options.lastValue === true) formatLastValues(result, valueFormat, locale, unit);
 
   // valueAxisZero: false — the value axis spans the data instead of always reaching zero, for a series that
@@ -180,6 +191,14 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
   if (isCartesian) reachReferenceLines(result, options);
   if (widget === 'chart.scatter') reachMeasuredAxes(result, ['xAxis', 'yAxis']);
   else if (widget === 'chart.gantt' || (isCartesian && options.xAxisType === 'value')) reachMeasuredAxes(result, ['xAxis']);
+
+  // valueAxis: false — the bars carry their values (showLabel), so the axis beside them says nothing more.
+  if ((isCartesian || waterfall) && options.valueAxis === false) {
+    const hide = (a: unknown) => ({ ...(a as Record<string, unknown>), show: false, splitLine: { show: false } });
+    const axis = result[valueOn];
+    result[valueOn] = Array.isArray(axis) ? axis.map(hide) : hide(axis);
+  }
+  if (waterfall && size) wrapCategoryNames(result, size);
 
   // Axis config placed at options top-level (instead of options.echarts) is dropped — warn.
   warnMisplacedAxisOptions(options);
@@ -234,14 +253,40 @@ function settleXAxis(axis: unknown): unknown {
  * top edge — or, for a y line whose label goes past the plot's right end, beside it, as wide as its words.
  */
 function markLineRoom(result: Record<string, unknown>, textWidth?: TextWidth): { markLineLabel: number; besideRight: number } {
-  const markLines = ((result.series as Record<string, unknown>[] | undefined) ?? []).flatMap((s) => ((s.markLine as { data?: Record<string, unknown>[] } | undefined)?.data ?? []));
+  const markLines = ((result.series as Record<string, unknown>[] | undefined) ?? []).flatMap((s) => ((s.markLine as { data?: Record<string, unknown>[] } | undefined)?.data ?? []))
+    // A line between two points has no label.
+    .filter((m) => !Array.isArray(m));
   const besideRight = Math.max(0, ...markLines
     .filter((m) => m.yAxis !== undefined && (m.label as { position?: string } | undefined)?.position === 'end')
     // Without a formatter the words are the line's value.
     .map((m) => String((m.label as { formatter?: unknown }).formatter ?? m.yAxis))
     .map((words) => Math.ceil(textWidth?.(words) ?? words.length * 12) + 8));
-  const marksLast = ((result.series as Record<string, unknown>[] | undefined) ?? []).some((s) => s.markPoint !== undefined);
-  return { markLineLabel: markLines.length > 0 || marksLast ? 14 : 0, besideRight };
+  // A value written over a bar that reaches the plot's top — the last point's, or a bar's where no axis label holds the room.
+  const hiddenAxis = [result.yAxis].flat().some((a) => (a as { show?: boolean } | undefined)?.show === false);
+  const wordsAbove = ((result.series as Record<string, unknown>[] | undefined) ?? [])
+    .some((s) => s.markPoint !== undefined || (hiddenAxis && (s.label as { show?: boolean } | undefined)?.show === true));
+  return { markLineLabel: markLines.length > 0 || wordsAbove ? 14 : 0, besideRight };
+}
+
+/** Under this width a name broken into lines is a column of single letters. */
+const WRAP_MIN_WIDTH = 32;
+
+/** About how wide a text is drawn at the axis's size: a CJK letter is a square, others half of one. */
+const roughWidth = (text: string): number => [...text].reduce((w, c) => w + (c > '\u2e7f' ? 12 : 7), 0);
+
+/**
+ * A waterfall's steps are few and their names are the statement — «Revenue», «Materials» — so a name wider than its bar's
+ * place goes on to a second line instead of being left out.
+ */
+function wrapCategoryNames(result: Record<string, unknown>, size: ChartSize): void {
+  const axis = result.xAxis as { data: unknown[]; axisLabel?: object };
+  const value = [result.yAxis].flat()[0] as { show?: boolean; axisLabel?: { formatter?: (v: number) => string } };
+  const levels = (result.series as { data: unknown[] }[]).flatMap((s) => s.data)
+    .map((c) => Math.round(Number((c as { value?: number } | null)?.value ?? c))).filter(Number.isFinite);
+  const ticks = value.show === false ? 0 : Math.max(0, ...levels.map((v) => roughWidth(value.axisLabel?.formatter?.(v) ?? String(v)))) + 8;
+  const width = Math.floor((size.width - 32 - ticks) / axis.data.length) - 4;
+  if (width < WRAP_MIN_WIDTH) return;
+  result.xAxis = { ...axis, axisLabel: { ...axis.axisLabel, interval: 0, width, overflow: 'break' } };
 }
 
 /**
@@ -277,6 +322,22 @@ function followLegendToFoot(result: Record<string, unknown>, passthrough: Record
   if (!legend || legend.bottom === undefined || legend.top !== undefined) return;
   if (!grid || grid.outerBoundsMode !== 'same' || passthrough.grid !== undefined) return;
   result.grid = { ...grid, top: (grid.top as number) - 20, bottom: (grid.bottom as number) + 28 };
+}
+
+/**
+ * Say a built option's layout in the words of the ECharts that draws it. The grid is fitted with ECharts 6's outer bounds, which
+ * 5.x does not know — its axis labels ran off the canvas — and `containLabel`, its word for it, is one 6 warns about. A radar's
+ * legend, at the foot of a smaller web in 6, stood over the top axis name in 5.
+ */
+export function fitToVersion(option: Record<string, unknown>, version: string): void {
+  if (!(parseInt(version, 10) < 6)) return;
+  const grid = option.grid as Record<string, unknown> | undefined;
+  if (grid?.outerBoundsMode === 'same') option.grid = { containLabel: true, ...grid };
+  const legend = option.legend as Record<string, unknown> | undefined;
+  if (option.radar && legend && legend.top === undefined && legend.bottom === undefined) {
+    option.legend = { ...legend, bottom: 16 };
+    option.radar = { radius: '50%', ...(option.radar as Record<string, unknown>) };
+  }
 }
 
 /** The width of a text in the chart's own font, in pixels — `undefined` where it cannot be measured. */
@@ -424,7 +485,7 @@ function applyCompactLayout(
  */
 const UNREGISTERED_COMPONENT_KEYS = new Set([
   'title', 'dataZoom', 'toolbox', 'brush', 'timeline', 'calendar',
-  'graphic', 'dataset', 'polar', 'geo', 'singleAxis', 'parallel',
+  'dataset', 'polar', 'geo', 'singleAxis', 'parallel',
   'parallelAxis', 'axisPointer', 'aria',
 ]);
 
@@ -931,19 +992,20 @@ function buildPie(
   // Donut center label
   const center = options.center as { label?: string; value?: string } | undefined;
   if (options.donut && center && (center.label || center.value)) {
+    const fontFamily = 'var(--u-widget-font-family, sans-serif)';
     const children: Record<string, unknown>[] = [];
     if (center.label) {
       children.push({
         type: 'text',
         top: center.value ? -16 : 0,
-        style: { text: center.label, fontSize: 13, fill: '#999', textAlign: 'center' },
+        style: { text: center.label, fontFamily, fontSize: 13, fill: 'var(--u-widget-text-secondary, #64748b)', textAlign: 'center' },
       });
     }
     if (center.value) {
       children.push({
         type: 'text',
         top: center.label ? 8 : 0,
-        style: { text: center.value, fontSize: 20, fontWeight: 'bold', fill: '#333', textAlign: 'center' },
+        style: { text: center.value, fontFamily, fontSize: 20, fontWeight: 'bold', fill: 'var(--u-widget-text, #1a1a2e)', textAlign: 'center' },
       });
     }
     result.graphic = [{ type: 'group', left: 'center', top: 'middle', children }];
@@ -1194,95 +1256,27 @@ function buildWaterfall(
 ): Record<string, unknown> {
   if (!Array.isArray(data)) return {};
 
-  const records = data as Record<string, unknown>[];
-  const xField = mapping?.x ?? guessStringField(records);
-  const yField = (mapping?.y ?? [guessNumberField(records)])[0];
-  const totalField = mapping?.total;
-
-  if (!xField || !yField) return {};
-
-  const categories: string[] = [];
-  const baseValues: number[] = [];
-  const positiveValues: (number | null)[] = [];
-  const negativeValues: (number | null)[] = [];
-  const totalValues: (number | null)[] = [];
-  let hasTotalRow = false;
-
-  let running = 0;
-  for (const row of records) {
-    const label = String(row[xField] ?? '');
-    const value = Number(row[yField] ?? 0);
-    const isTotal = totalField != null && !!row[totalField];
-    categories.push(label);
-
-    if (isTotal) {
-      // Absolute total bar: drawn from zero, and it resets the running total to its
-      // own value (a leading total is an opening balance, a trailing total a closing
-      // balance). Not added as a delta — that is the "2×total" bug this guards.
-      hasTotalRow = true;
-      baseValues.push(0);
-      positiveValues.push(null);
-      negativeValues.push(null);
-      totalValues.push(value);
-      running = value;
-    } else if (value >= 0) {
-      baseValues.push(running);
-      positiveValues.push(value);
-      negativeValues.push(null);
-      totalValues.push(null);
-      running += value;
-    } else {
-      baseValues.push(running + value);
-      positiveValues.push(null);
-      negativeValues.push(Math.abs(value));
-      totalValues.push(null);
-      running += value;
-    }
-  }
-
-  const series: Record<string, unknown>[] = [
-    {
-      name: 'Base',
-      type: 'bar',
-      stack: 'waterfall',
-      itemStyle: { borderColor: 'transparent', color: 'transparent' },
-      emphasis: { itemStyle: { borderColor: 'transparent', color: 'transparent' } },
-      data: baseValues,
-    },
-    {
-      name: 'Positive',
-      type: 'bar',
-      stack: 'waterfall',
-      ...namedStyle(options, 'Positive'),
-      data: positiveValues,
-    },
-    {
-      name: 'Negative',
-      type: 'bar',
-      stack: 'waterfall',
-      ...namedStyle(options, 'Negative'),
-      data: negativeValues,
-    },
-  ];
-
-  // Only emit the Total series when total rows exist, keeping the pure
-  // cumulative-delta waterfall byte-identical (non-breaking).
-  if (hasTotalRow) {
-    series.push({
-      name: 'Total',
-      type: 'bar',
-      stack: 'waterfall',
-      itemStyle: { color: namedColor(options, 'Total') ?? '#607d8b' }, // neutral slate — visually distinct from increments
-      data: totalValues,
-    });
-  }
+  const steps = readWaterfall(data as Record<string, unknown>[], mapping);
+  if (!steps) return {};
 
   return {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    xAxis: { type: 'category', data: categories },
+    xAxis: { type: 'category', data: steps.map((s) => s.label) },
     yAxis: { type: 'value' },
-    series,
+    series: waterfallSeries(steps, options.connectors === true, stepColors(options)),
   };
+}
+
+/** A spec's own colours for a waterfall's bars: by name, or a list in the order increase, decrease, total. */
+function stepColors(options: Record<string, unknown>): Record<string, string | undefined> {
+  const list = Array.isArray(options.colors) ? options.colors as string[] : [];
+  return Object.fromEntries(['Positive', 'Negative', 'Total'].map((kind, i) => [kind, list[i] ?? namedColor(options, kind)]));
+}
+
+function readWaterfall(rows: Record<string, unknown>[], mapping: NormalizedMapping | undefined): WaterfallStep[] | undefined {
+  const x = mapping?.x ?? guessStringField(rows);
+  const y = (mapping?.y ?? [guessNumberField(rows)])[0];
+  return x && y ? waterfallSteps(rows, { x, y, total: mapping?.total, tone: mapping?.tone }) : undefined;
 }
 
 function buildTreemap(
@@ -1413,37 +1407,70 @@ function buildHistogram(
   return result;
 }
 
-/** Gap between adjacent segments on one row, and the narrowest drawn segment (px). */
-/** One diagonal-line pattern per colour, drawn once: a canvas cannot be had without a document, and a chart is only drawn in one. */
-const hatchPatterns = new Map<string, { image: HTMLCanvasElement; repeat: 'repeat' }>();
-function hatchPattern(color: string): { image: HTMLCanvasElement; repeat: 'repeat' } | undefined {
-  if (typeof document === 'undefined') return undefined;
+/**
+ * A pattern of diagonal lines as ECharts takes it: `image` for a canvas, `svgElement` for an SVG. ECharts reads `image` first, so
+ * whoever draws to SVG leaves it out.
+ */
+export interface HatchPattern {
+  image?: HTMLCanvasElement;
+  svgElement: { tag: string; key: string; attrs: Record<string, string | number>; children: [] };
+  svgWidth: number;
+  svgHeight: number;
+  repeat: 'repeat';
+}
+
+const HATCH_SIZE = 8;
+const HATCH_WIDTH = 1.6;
+/** Each line's two ends, `(a, b)` to `(b, a)`. */
+const HATCH_LINES = [[-1, 9], [-1, 5], [3, 9]] as const;
+
+/** One pattern per colour, drawn once. */
+const hatchPatterns = new Map<string, HatchPattern>();
+function hatchPattern(color: string): HatchPattern {
   let pattern = hatchPatterns.get(color);
   if (pattern === undefined) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 8;
-    const ctx = canvas.getContext('2d');
-    if (ctx === null) return undefined;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    for (const [a, b] of [[-1, 9], [-1, 5], [3, 9]] as const) { ctx.moveTo(a, b); ctx.lineTo(b, a); }
-    ctx.stroke();
-    pattern = { image: canvas, repeat: 'repeat' };
+    const image = hatchCanvas(color);
+    pattern = {
+      ...(image && { image }),
+      svgElement: {
+        tag: 'path',
+        key: 'hatch',
+        attrs: { d: HATCH_LINES.map(([a, b]) => `M${a} ${b}L${b} ${a}`).join(''), stroke: color, 'stroke-width': HATCH_WIDTH, fill: 'none' },
+        children: [],
+      },
+      svgWidth: HATCH_SIZE,
+      svgHeight: HATCH_SIZE,
+      repeat: 'repeat',
+    };
     hatchPatterns.set(color, pattern);
   }
   return pattern;
+}
+
+function hatchCanvas(color: string): HTMLCanvasElement | undefined {
+  if (typeof document === 'undefined') return undefined;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = HATCH_SIZE;
+  const ctx = canvas.getContext('2d');
+  if (ctx === null) return undefined;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = HATCH_WIDTH;
+  ctx.beginPath();
+  for (const [a, b] of HATCH_LINES) { ctx.moveTo(a, b); ctx.lineTo(b, a); }
+  ctx.stroke();
+  return canvas;
 }
 
 /** A segment's look: the colour filled — diagonal lines for `hatch`, an outline of dashes over no fill for `dashed` (lines inside the dashes when both). */
 function ganttStyle(color: string, texture: GanttItem['texture']): Record<string, unknown> {
   if (texture === undefined) return { fill: color };
   return {
-    fill: texture.hatch ? (hatchPattern(color) ?? color) : 'transparent',
+    fill: texture.hatch ? hatchPattern(color) : 'transparent',
     ...(texture.dashed && { stroke: color, lineWidth: 1.5, lineDash: [4, 3] }),
   };
 }
 
+/** Gap between adjacent segments on one row, and the narrowest drawn segment (px). */
 const GANTT_SEGMENT_GAP = 1;
 const GANTT_MIN_WIDTH = 2;
 /** Fraction of the row band a segment fills, and the narrowest bar that still gets an in-bar label (px). */
@@ -1937,6 +1964,7 @@ function localeNumberFormatter(locale?: string): (value: number) => string {
   const cache = new Map<number, Intl.NumberFormat>();
   return (value: number) => {
     const text = String(value);
+    if (value === 0) value = 0; // never «-0»
     if (/e/i.test(text)) return text;
     const digits = Math.min(text.split('.')[1]?.length ?? 0, 20);
     let nf = cache.get(digits);

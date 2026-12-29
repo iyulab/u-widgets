@@ -17,6 +17,10 @@
       "types": "./dist/u-widgets-charts.d.ts",
       "import": "./dist/u-widgets-charts.js"
     },
+    "./static": {
+      "types": "./dist/u-widgets-static.d.ts",
+      "import": "./dist/u-widgets-static.js"
+    },
     "./components": {
       "types": "./dist/u-widgets-components.d.ts",
       "import": "./dist/u-widgets-components.js"

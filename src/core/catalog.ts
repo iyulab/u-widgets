@@ -67,7 +67,7 @@ const CATALOG: readonly WidgetInfo[] = withLabels([
   { widget: 'chart.heatmap', category: 'chart', description: 'Heatmap for matrix data visualization', mappingKeys: ['x', 'y', 'value'], dataShape: 'array' },
   { widget: 'chart.box', category: 'chart', description: 'Box plot for statistical distribution', mappingKeys: ['x', 'y'], dataShape: 'array' },
   { widget: 'chart.funnel', category: 'chart', description: 'Funnel chart for sequential stages', mappingKeys: ['label', 'value'], dataShape: 'array' },
-  { widget: 'chart.waterfall', category: 'chart', description: 'Waterfall chart for cumulative values', mappingKeys: ['x', 'y', 'total'], dataShape: 'array' },
+  { widget: 'chart.waterfall', category: 'chart', description: 'Waterfall chart for cumulative values', mappingKeys: ['x', 'y', 'total', 'tone'], dataShape: 'array' },
   { widget: 'chart.treemap', category: 'chart', description: 'Treemap for hierarchical data', mappingKeys: [], dataShape: 'array' },
   { widget: 'chart.histogram', category: 'chart', description: 'Histogram for frequency distribution with auto-binning', mappingKeys: ['value'], dataShape: 'array' },
   { widget: 'chart.gantt', category: 'chart', description: 'Gantt / interval chart — rows × [start, end] segments on a value or time axis', mappingKeys: ['y', 'start', 'end', 'label', 'color', 'texture'], dataShape: 'array' },

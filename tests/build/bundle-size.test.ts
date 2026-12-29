@@ -34,6 +34,32 @@ function newestMtime(dir: string): number {
   return newest;
 }
 
+/** The files an entry loads, itself and every chunk behind it. */
+function loadedBy(entry: string, seen = new Set<string>()): Set<string> {
+  if (seen.has(entry)) return seen;
+  seen.add(entry);
+  for (const [, file] of readFileSync(resolve(DIST, entry), 'utf-8').matchAll(/(?:from|import)\s*"\.\/([^"]+\.js)"/g)) loadedBy(file, seen);
+  return seen;
+}
+
+/** The two entries that draw charts. The code they share is a chunk of its own, which nothing else loads. */
+const CHART_ENTRIES = ['u-widgets-charts.js', 'u-widgets-static.js'];
+
+/** Every file some entry other than the chart ones loads. */
+function loadedWithoutCharts(): Set<string> {
+  const seen = new Set<string>();
+  for (const f of readdirSync(DIST)) if (/^u-widgets.*\.js$/.test(f) && !f.includes('global') && !CHART_ENTRIES.includes(f)) loadedBy(f, seen);
+  return seen;
+}
+
+/** What a chart entry adds to a page that has the rest. */
+function chartFiles(entry: string): string[] {
+  const rest = loadedWithoutCharts();
+  return [...loadedBy(entry)].filter((f) => !rest.has(f));
+}
+
+const total = (files: string[]) => files.reduce((sum, f) => sum + gzipSize(resolve(DIST, f)), 0);
+
 describe('bundle size budget', () => {
   it('dist is not older than src — a stale build makes every budget below meaningless', () => {
     // These tests read dist without building it. That let the charts budget stay green locally
@@ -53,8 +79,9 @@ describe('bundle size budget', () => {
     expect(size).toBeGreaterThan(0);
   });
 
-  it('charts bundle is under 19.75 KB gzip', () => {
-    const size = gzipSize(resolve(DIST, 'u-widgets-charts.js'));
+  it('charts bundle is under 24.5 KB gzip', () => {
+    // The entry and the chunks only charts load — since `./static` draws them too, most of the code is in such a chunk.
+    const size = total(chartFiles('u-widgets-charts.js'));
     // includes format.ts for axis label formatting. Re-baselined from 7 KB when the host became a
     // flex column so a constrained host reaches the chart area (0.18.2) — that is real CSS, and it
     // left 13 bytes of headroom under the old budget. Comments inside css`` templates no longer
@@ -86,6 +113,13 @@ describe('bundle size budget', () => {
     // Re-baselined from 12.75 KB for reference-line labels that keep clear of each other and numbers in the widget locale on
     // the axis pointer and unlabelled lines: measured 13.83 KB with them (12.48 KB before) — most of it reading the drawn
     // labels' places, laying them out side by side or a row up, and doing so again on a resize.
+    // Re-baselined from 14 KB for choosing a category (`options.selectable`: the list box over the canvas, its keys and
+    // its places, 1.5 KB) and the waterfall below zero with its connectors, labels and tooltip (0.7 KB): measured 16.02 KB.
+    // Re-baselined from 16.5 KB for the waterfall's own step colours (page tokens resolved for the canvas, `options.colors`),
+    // connectors drawn only in the gaps, wrapped names and the hidden value axis: measured 16.85 KB with them.
+    // Re-baselined from 16.5 KB: 17.18 KB measured — a dark page's colours for radar, box, funnel and colour scale, the layout in
+    // ECharts 5's words and the SVG half of the hatch (0.7 KB), and what splitting the code into two files costs.
+    // Re-baselined from 17.5 KB: 18.11 KB measured with both of the above.
     // Re-baselined from 14 KB for the labels beside their marks in the text colour: measured 14.004 KB with them.
     // Re-baselined from 14 KB for the x axis's name under the axis and the tooltip kept on the canvas: measured 14.02 KB with them.
     // Re-baselined from 14.25 KB for drawing a chart for paper and measuring the label beside a plot: measured 14.57 KB with them.
@@ -98,10 +132,11 @@ describe('bundle size budget', () => {
     // button that shows it: 18.66 KB measured.
     // Re-baselined from 19 KB for the y axis's name kept off a reference line's label (0.76 KB): its place read from the option
     // and the drawn plot, and the gap that lifts it over the labels.
-    expect(size).toBeLessThan(19.75 * 1024);
+    // Re-baselined from 18.5 and 19.75 KB: both lines of growth above in one bundle, 24.02 KB measured.
+    expect(size).toBeLessThan(24.5 * 1024);
   });
 
-  it('tools bundle (with its names chunk) is under 23.5 KB gzip', () => {
+  it('tools bundle (with its names chunk) is under 24 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-tools.js')) + gzipSize(resolve(DIST, toolLabelsChunk()));
     // includes EXAMPLES, WIDGET_OPTIONS, WIDGET_DATA_FIELDS, WIDGET_INFERENCE, OPTION_TYPES.
     // Re-baselined from 13 KB for chart.gantt's catalog entry, template and two examples (0.20.0,
@@ -131,7 +166,16 @@ describe('bundle size budget', () => {
     // answered input drawn again — their descriptions and names in English and Korean: 22.54 KB measured.
     // Re-baselined from 23 KB for the bar list's `layout`, `showLabel: "total"` and `colors` by value — their descriptions and
     // checks: 23.19 KB measured.
-    expect(size).toBeLessThan(23.5 * 1024);
+    // Re-baselined from 23.5 KB for the waterfall's options beside `viewAsTable`: 23.51 KB measured.
+    expect(size).toBeLessThan(24 * 1024);
+  });
+
+  it('static bundle is under 21.5 KB gzip and brings no element with it', () => {
+    // The adapter, the theme and the layout it shares with the chart element, and its own writer: 17.04 KB measured.
+    // Re-baselined from 17.5 KB: 17.65 KB measured — the static drawing takes the waterfall's step colours and wrapped names too.
+    // Re-baselined from 18 KB for the labels kept off each other and off an axis name, colours by value and a stack's totals: 21.13 KB measured.
+    expect(total(chartFiles('u-widgets-static.js'))).toBeLessThan(21.5 * 1024);
+    for (const f of loadedBy('u-widgets-static.js')) expect(readFileSync(resolve(DIST, f), 'utf-8'), f).not.toMatch(/(?:from|import)\s*"lit|customElements/);
   });
 
   it('math bundle is under 2 KB gzip', () => {
@@ -161,11 +205,12 @@ describe('bundle size budget', () => {
   });
 
   it('shared chunks total is under 14 KB gzip', () => {
-    const { readdirSync } = require('fs');
-    const files = readdirSync(DIST) as string[];
-    // The editor names chunk is loaded only by `./tools` and its locales — counted in the tools budget.
+    const files = readdirSync(DIST);
+    // The editor names chunk is loaded only by `./tools` and its locales — counted in the tools budget, as the chunk only charts
+    // load is in theirs.
+    const chartOnly = new Set(CHART_ENTRIES.flatMap(chartFiles));
     const chunks = files.filter(
-      (f: string) => f.endsWith('.js') && !f.startsWith('u-widgets') && !f.endsWith('.map') && f !== toolLabelsChunk()
+      (f: string) => f.endsWith('.js') && !f.startsWith('u-widgets') && !f.endsWith('.map') && f !== toolLabelsChunk() && !chartOnly.has(f)
     );
     const totalGzip = chunks.reduce(
       (sum: number, f: string) => sum + gzipSize(resolve(DIST, f)),
@@ -194,6 +239,10 @@ describe('bundle size budget', () => {
     // list rather than written twice — 11.77 KB measured.
     // Re-baselined from 11.9 KB for the plain number-format codes (digits, thousands, `%`) read without the shared engine —
     // 12.18 KB measured. The engine for every other code is still not here.
+    // Re-baselined from 11.9 KB for the tone names, which the waterfall now reads too: 12.05 KB measured. The names were
+    // taken out of the module with the tone styles first; with those it was 12.98 KB.
+    // Re-baselined from 12.25 KB: 12.25 KB and 4 bytes measured, the names `./static` takes from these chunks.
+    // Re-baselined from 12.5 KB: the plain codes and the tone names stand together here for the first time — 12.64 KB measured.
     // Re-baselined from 12.3 KB for `withUnit`, the one place a unit is put after a value: 12.27 KB measured locally, 12.31 KB
     // in CI — no lock file is committed, so CI may build with a newer bundler and land a little apart. Leave room for that.
     // Re-baselined from 12.5 KB for the short date words (`date:short`, `date:weekday`) and the three words of a chart's table in the
