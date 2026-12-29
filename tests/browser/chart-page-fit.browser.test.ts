@@ -132,6 +132,22 @@ describe('a printed chart', () => {
     expect(getComputedStyle(canvas).objectFit).toBe('contain');
   });
 
+  it('keeps a chart in one piece, and a title with what it names', async () => {
+    const host = document.createElement('u-widget') as Host;
+    host.spec = { widget: 'compose', title: 'Report', description: 'December', children: [{ ...bars, title: 'Sales', description: 'per month' }] };
+    document.body.appendChild(host);
+    const all = (root: ShadowRoot, selector: string): Element[] => [...root.querySelectorAll(selector),
+      ...[...root.querySelectorAll('*')].flatMap((el) => (el.shadowRoot ? all(el.shadowRoot, selector) : []))];
+    await expect.poll(() => all(host.shadowRoot!, 'canvas').length).toBeGreaterThan(0);
+    const [chart] = all(host.shadowRoot!, 'uw-chart');
+    const heads = all(host.shadowRoot!, '[part="title"], [part="description"]');
+    expect(heads).toHaveLength(4);
+    expect(getComputedStyle(chart!).breakInside).toBe('auto');
+    await CDP.send('Emulation.setEmulatedMedia', { media: 'print' });
+    expect(getComputedStyle(chart!).breakInside).toBe('avoid');
+    expect(heads.map((el) => getComputedStyle(el).breakAfter)).toEqual(['avoid', 'avoid', 'avoid', 'avoid']);
+  });
+
   it('dark widgets print with the light tokens', async () => {
     const { host } = await mount(bars, 'width:600px');
     host.setAttribute('theme', 'dark');

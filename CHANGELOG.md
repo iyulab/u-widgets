@@ -9,6 +9,7 @@
 ### Fixed
 
 - **The line under a title is in the widget's font.** `description`, and both lines over a `compose`, took the font of the page around the widget — a serif line under a sans title on a page set in serif.
+- **A chart is not cut in two by the end of a printed page**, and a title stays on the page of what it names. A chart that does not fit in what is left of a page goes to the next one.
 - **The table of a chart's values writes a measured x as it writes y** — in the widget's locale, rounded — on a `chart.scatter`, and on a chart with `xAxisType: "value"`. It was the raw number: `16.666666666666668` in a German page, `16,667` now. `xFormat` still decides where it is given, and a numeric category (a year) is written as it came.
 - **A chart whose `mapping` is complete no longer logs that no fields could be inferred.**
 - **The table's previous button reads "Previous" in English**, not "Prev", so its visible word is in its accessible name, "Previous page" (WCAG 2.5.3).
