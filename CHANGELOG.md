@@ -9,6 +9,7 @@
 ### Fixed
 
 - **The line under a title is in the widget's font.** `description`, and both lines over a `compose`, took the font of the page around the widget — a serif line under a sans title on a page set in serif.
+- **The table's previous button reads "Previous" in English**, not "Prev", so its visible word is in its accessible name, "Previous page" (WCAG 2.5.3).
 
 ## [0.58.0] - 2026-12-28
 

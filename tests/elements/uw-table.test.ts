@@ -1240,7 +1240,7 @@ describe('uw-table', () => {
       });
       const shadow = await render(el);
       const buttons = shadow.querySelectorAll('.pagination button');
-      expect(buttons[0].textContent).toContain('Prev');
+      expect(buttons[0].textContent).toContain('Previous');
       expect(buttons[1].textContent).toContain('Next');
     });
   });

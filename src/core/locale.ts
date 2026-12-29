@@ -108,7 +108,7 @@ export interface UWidgetLocaleStrings {
 
 const EN: UWidgetLocaleStrings = {
   // UI chrome
-  prev: 'Prev',
+  prev: 'Previous',
   next: 'Next',
   searchPlaceholder: 'Search...',
 

@@ -9,33 +9,39 @@ import {
   getEffectiveLocale,
   resolveLocale,
 } from '../../src/core/locale.js';
+import { ko } from '../../src/locales/ko.js';
 
 describe('locale', () => {
   describe('getDefaultLocale', () => {
     it('returns English defaults', () => {
       const en = getDefaultLocale();
-      expect(en.prev).toBe('Prev');
+      expect(en.prev).toBe('Previous');
       expect(en.next).toBe('Next');
       expect(en.required).toBe('{label} is required');
+    });
+
+    it.each([['en', getDefaultLocale()], ['ko', ko]])('%s: the word on a page button is in its accessible name', (_, strings) => {
+      expect(strings.previousPage.toLowerCase().split(' ')).toContain(strings.prev!.toLowerCase());
+      expect(strings.nextPage.toLowerCase().split(' ')).toContain(strings.next!.toLowerCase());
     });
 
     it('returns a copy (not mutable reference)', () => {
       const a = getDefaultLocale();
       const b = getDefaultLocale();
       a.prev = 'modified';
-      expect(b.prev).toBe('Prev');
+      expect(b.prev).toBe('Previous');
     });
   });
 
   describe('getLocaleStrings', () => {
     it('returns English when lang is undefined', () => {
       const strings = getLocaleStrings(undefined);
-      expect(strings.prev).toBe('Prev');
+      expect(strings.prev).toBe('Previous');
     });
 
     it('returns English when lang is not registered', () => {
       const strings = getLocaleStrings('fr');
-      expect(strings.prev).toBe('Prev');
+      expect(strings.prev).toBe('Previous');
     });
   });
 
