@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Requires `@formdown/core` and `@formdown/ui` 0.32.1**, a security fix for pages that draw forms other people write. A `form` widget writes the attributes of its fields itself, so what the fix is about does not reach it; an app that also uses `<formdown-ui>` or `@formdown/core` of its own gets the fixed copy with this version.
+
 ## [0.60.0] - 2026-12-30
 
 ### Added
