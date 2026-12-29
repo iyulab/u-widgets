@@ -38,6 +38,11 @@ export class UwCompose extends LitElement {
       margin-bottom: 12px;
     }
 
+    @media print {
+      .compose-title,
+      .compose-description { break-after: avoid; }
+    }
+
     .compose-title[data-described] { margin-bottom: 2px; }
     .compose-description {
       flex: none;

@@ -189,6 +189,12 @@ export class UWidget extends LitElement {
         margin: 0 0 8px 0;
       }
 
+      /* On paper a title goes with what it names. */
+      @media print {
+        .widget-title,
+        .widget-description { break-after: avoid; }
+      }
+
       /* ── the line under the title ── */
       .widget-title[data-described] { margin-bottom: 2px; }
       .widget-description {

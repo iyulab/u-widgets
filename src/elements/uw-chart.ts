@@ -148,6 +148,9 @@ export class UwChart extends LitElement {
 
       /* On paper the canvas is a picture of the size it was last drawn at: fitted into its place whole, in its proportions. */
       @media print {
+        /* A canvas is not cut by the page's end on its own account: the box it stands in is, and the picture with it. */
+        :host { break-inside: avoid; }
+
         .chart-container > :first-child,
         .chart-container canvas {
           width: 100% !important;
