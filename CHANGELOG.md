@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.60.0] - 2026-12-30
+
 ### Added
 
 - **A bar, line or area chart draws long rows — `mapping.color`** names the field whose values each get a series, so the answer of a query grouped by two fields (`{ month, region, sales }`) is drawn as it came: stacked, coloured by name, in the legend, the tooltip and the table of values. The key was ignored on these charts, and the same category was drawn again for each row.
