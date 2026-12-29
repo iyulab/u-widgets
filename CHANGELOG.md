@@ -7,6 +7,10 @@
 - **A bar, line or area chart draws long rows — `mapping.color`** names the field whose values each get a series, so the answer of a query grouped by two fields (`{ month, region, sales }`) is drawn as it came: stacked, coloured by name, in the legend, the tooltip and the table of values. The key was ignored on these charts, and the same category was drawn again for each row.
 - **`options.empty`** on every chart, `table`, `list`, `bar-list` and `status-grid` writes words in place of a list without rows — your own, or `true` for the locale's. A locale can give them as `noRows`.
 
+### Changed
+
+- **Requires `@formdown/core` and `@formdown/ui` 0.32.0.** `checkSpec` now says when a line of `formdown` text holds two fields, of which only the first is read; the second was dropped without a word. An app that installs that version beside this library has one copy of it.
+
 ### Fixed
 
 - **A reference line over an axis of times stands at its time.** With `axis: 'x'` it was drawn only when `value` was the text the axis shows, which follows the reader's locale; an ISO date or time drew nothing. It stands at that time or the nearest one now, and `checkSpec` names a line outside the times of the data, which is not drawn.
