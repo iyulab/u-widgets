@@ -689,7 +689,8 @@ Listen via `u-widget-event` custom event on the `<u-widget>` element.
 | `select` | a chart mark clicked | — | `{ name, seriesName, value, dataIndex }`, plus `_index` on some charts (below) |
 
 An action button whose `action` is `navigate` and has a `url` opens it in a new tab and emits no
-event.
+event. Links — these, a `citation`'s and those in `markdown` — go to `http:`, `https:`, `mailto:`, `tel:`, `sms:` and relative
+URLs; any other is not linked to, and `checkSpec` says so.
 
 **`_index` is always the row's index in `spec.data`** — for a table it does not change with search,
 sort or paging. A chart's `dataIndex` is the mark's index **within its series**; where that does not

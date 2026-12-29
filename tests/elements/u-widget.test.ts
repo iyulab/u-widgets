@@ -739,6 +739,18 @@ describe('u-widget', () => {
     openSpy.mockRestore();
   });
 
+  it('a navigate action opens no script', async () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+    const el = createElement({
+      widget: 'metric',
+      data: { value: 42 },
+      actions: [{ label: 'Docs', action: 'navigate', url: '\u0001javascript:alert(1)' }],
+    });
+    ((await render(el)).querySelector('.global-actions button') as HTMLButtonElement).click();
+    expect(openSpy).not.toHaveBeenCalled();
+    openSpy.mockRestore();
+  });
+
   it('disabled action button has disabled attribute', async () => {
     const el = createElement({
       widget: 'metric',

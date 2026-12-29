@@ -115,7 +115,7 @@ describe('uw-content', () => {
       const shadow = await render(el);
       const md = shadow.querySelector('.markdown')!;
       expect(md.innerHTML).not.toContain('javascript:');
-      expect(md.innerHTML).toContain('href=""');
+      expect(md.innerHTML).not.toContain('href');
     });
 
     it('sanitizes data: URLs in links', async () => {

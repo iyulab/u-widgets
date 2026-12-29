@@ -1,6 +1,7 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { UWidgetSpec, UWidgetEvent } from '../core/types.js';
+import { safeLinkUrl } from '../core/link.js';
 import { themeStyles } from '../styles/tokens.js';
 import { getLocaleStrings, localeStringsOf } from '../core/locale.js';
 
@@ -173,7 +174,7 @@ export class UwCitation extends LitElement {
   }
 
   private _renderItem(item: CitationItem, index: number, numbered: boolean) {
-    const safeUrl = this._safeUrl(item);
+    const safeUrl = safeLinkUrl(item.url);
     const displayUrl = item.url ? this._extractDomain(item.url) : undefined;
 
     const content = html`
@@ -208,16 +209,6 @@ export class UwCitation extends LitElement {
   private get _locale() {
     const locale = this.spec?.options?.locale;
     return getLocaleStrings(typeof locale === 'string' ? locale : undefined);
-  }
-
-  /** The item's URL when it is safe to link to, otherwise `undefined`. */
-  private _safeUrl(item: CitationItem): string | undefined {
-    if (!item.url) return undefined;
-
-    // Sanitize URL — strip invisible chars and block dangerous protocols
-    const safeUrl = item.url.replace(/[\s\u200B-\u200F\uFEFF\u00AD]/g, '');
-    if (!safeUrl || /^(javascript|data|vbscript):/i.test(safeUrl)) return undefined;
-    return safeUrl;
   }
 
   /** Report the navigation — the anchor itself opens the page. */

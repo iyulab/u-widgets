@@ -34,9 +34,10 @@ describe('uw-content markdown — hostile strings', () => {
   });
 
   it('script-scheme variants are dropped', async () => {
-    for (const url of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', 'data:text/html,x', 'vbscript:x']) {
+    for (const url of ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', 'java\tscript:alert(1)', '\u0001javascript:alert(1)', '\u001Fjavascript:alert(1)', 'data:text/html,x', 'vbscript:x']) {
       const md = await markdown(`[x](${url})`);
-      expect(md.querySelector('a')!.getAttribute('href'), url).toBe('');
+      expect(md.querySelector('a'), url).toBeNull();
+      expect(md.textContent, url).toContain('x');
     }
   });
 
