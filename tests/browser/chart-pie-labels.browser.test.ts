@@ -56,9 +56,9 @@ describe('a pie and its legend', () => {
   type Shape = Drawn & { type: string; shape?: { cx: number; cy: number; r: number } };
   const data = [['Delivered', 40], ['In transit', 25], ['Waiting for parts', 15], ['Late', 12], ['Cancelled by customer', 8]].map(([s, n]) => ({ s, n }));
 
-  async function draw(width: number, height: number, options: Record<string, unknown> = {}) {
+  async function draw(width: number, height: number, options: Record<string, unknown> = {}, font = '') {
     const w = document.createElement('u-widget') as HTMLElement & { spec: unknown; updateComplete: Promise<unknown> };
-    w.style.cssText = `display:block;width:${width}px;--u-widget-chart-height:${height}px;--u-widget-chart-height-narrow:${height}px`;
+    w.style.cssText = `display:block;width:${width}px;--u-widget-chart-height:${height}px;--u-widget-chart-height-narrow:${height}px${font && `;--u-widget-font-family:${font}`}`;
     w.spec = { widget: 'chart.pie', data, options: { animate: false, ...options } };
     document.body.appendChild(w);
     await w.updateComplete;
@@ -85,6 +85,17 @@ describe('a pie and its legend', () => {
         for (const other of texts.slice(i + 1)) expect(meet(t, other), `«${t.text}» on «${other.text}»`).toBe(false);
       });
     });
+
+  // The legend is set larger than the slices' names, so a wide typeface brings it nearer to them.
+  it.each([480, 524, 532, 588])('nor in a wide typeface — %ipx', async (width) => {
+    for (const options of [{}, { donut: true }]) {
+      document.body.replaceChildren();
+      const { texts } = await draw(width, 300, options, 'Courier New');
+      texts.forEach((t, i) => {
+        for (const other of texts.slice(i + 1)) expect(meet(t, other), `«${t.text}» on «${other.text}»`).toBe(false);
+      });
+    }
+  });
 
   it('keep both where there is room, and the legend a spec places itself', async () => {
     expect((await draw(640, 300)).texts).toHaveLength(10);
