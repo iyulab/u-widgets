@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-29
+
 ### Added
 
 - **Charts without a browser — `renderToSvgString` in `@iyulab/u-widgets/static`** draws a `chart.*` spec to an SVG string at build time or on a server: the picture `<u-widget>` draws, in the light or the dark theme or with tokens of your own. It holds no script and no style, so it shows under a strict content security policy and prints; it is an image named by the spec's `title` and described by its values; and the same spec always gives the same string.
