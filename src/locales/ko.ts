@@ -21,6 +21,7 @@ export const ko: UWidgetLocaleStrings = {
   count: '개수',
   range: '구간',
   noValue: '값 없음',
+  noRows: '표시할 내용이 없습니다',
   showTable: '표로 보기',
   showChart: '차트로 보기',
   opensInNewTab: ', 새 탭에서 열림',

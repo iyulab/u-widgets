@@ -35,6 +35,7 @@ const PROBES: Record<string, unknown[]> = {
   yFormat: ['number:1'], unit: ['kg'], bins: [3], colors: [['#123456', '#abcdef']], colorRange: [['#000000', '#ffffff']],
   xAxisType: ['value'],
 };
+// `empty` is written by the router in place of the chart: empty-words.test covers it.
 // `viewAsTable` is a button of the element over the drawing, not part of the drawing: uw-chart.test covers it.
 // Not compared: `chart.gantt` draws through render functions that close over its options, so two options that differ
 // print the same text — its own tests (echarts-gantt) cover them. `echarts`, `series`, `referenceLines`,

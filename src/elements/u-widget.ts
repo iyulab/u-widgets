@@ -7,7 +7,7 @@ import { normalize } from '../core/normalize.js';
 import { infer } from '../core/infer.js';
 import { suggestWidget } from '../core/suggest.js';
 import { widgetEntry, type WidgetEntry } from '../core/entries.js';
-import { resolveLocale, onLocaleChange, getLocaleRevision, getLocaleStrings, formatTemplate, splitTemplate } from '../core/locale.js';
+import { resolveLocale, onLocaleChange, getLocaleRevision, getLocaleStrings, localeStringsOf, formatTemplate, splitTemplate } from '../core/locale.js';
 import { themeStyles } from '../styles/tokens.js';
 import { normalizeFrame } from '../core/frame.js';
 import { answeredState, actionButtonState } from '../core/answered.js';
@@ -35,6 +35,14 @@ import './uw-gallery.js';
 
 /** Widget types already checked for a missing entry point — at most one console line per type per page. */
 const checkedMissingEntries = new Set<string>();
+
+/** What `options.empty` writes in place of a widget whose data is an empty list; nothing while there is no data at all. */
+function emptyWords(spec: UWidgetSpec): string | undefined {
+  const empty = (spec.options as Record<string, unknown> | undefined)?.empty;
+  if (!Array.isArray(spec.data) || spec.data.length > 0) return undefined;
+  if (empty === true) return localeStringsOf(spec).noRows;
+  return typeof empty === 'string' && empty !== '' ? empty : undefined;
+}
 
 /**
  * How long an entry point may take to register before its absence is reported. A host that imports
@@ -203,6 +211,21 @@ export class UWidget extends LitElement {
         margin: 0 0 8px 0;
         font-size: var(--u-widget-font-size-caption, 0.75rem);
         line-height: 1.35;
+        color: var(--u-widget-text-secondary, #5b6777);
+        overflow-wrap: anywhere;
+      }
+
+      /* ── the words in place of a list or a chart without rows ── */
+      .empty {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        padding: 16px 8px;
+        font-family: var(--u-widget-font-family);
+        font-size: var(--u-widget-font-size, 0.875rem);
+        line-height: 1.4;
+        text-align: center;
         color: var(--u-widget-text-secondary, #5b6777);
         overflow-wrap: anywhere;
       }
@@ -390,8 +413,10 @@ export class UWidget extends LitElement {
     const selfHandlesActions = widget === 'form' || widget === 'confirm' || widget === 'actions';
     const globalActions = !selfHandlesActions ? (resolved.actions ?? []) : [];
 
+    const words = emptyWords(resolved);
     let widgetHtml;
-    switch (widget) {
+    if (words) widgetHtml = html`<div class="empty" part="empty">${words}</div>`;
+    else switch (widget) {
       case 'metric':
       case 'stat-group':
         widgetHtml = html`<uw-metric .spec=${resolved} theme=${t ?? nothing} nested></uw-metric>`;

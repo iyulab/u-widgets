@@ -65,6 +65,7 @@ const PROBES: Record<string, unknown[]> = {
   frame: ['well', 'none'], columns: [3], lineNumbers: [false], highlight: [[2]], maxHeight: ['40px'], wrap: [true],
   numbered: [false], face: ['pill'], overflow: ['scroll'], cell: ['chip'], counts: [true], icon: ['heart'],
   autoplay: [true], controls: [false], loop: [true], muted: [true], aspectRatio: ['16/9'], displayMode: [true],
+  empty: ['None', true],
   spacing: ['large'], timeZone: ['America/New_York'],
 };
 const FOR: Record<string, Record<string, unknown[]>> = {
@@ -101,10 +102,13 @@ function shown(node: Node): string {
   return `<${el.tagName.toLowerCase()} ${attrs}>${shadow}${own}</${el.tagName.toLowerCase()}>`;
 }
 
-async function draw(widget: string, options: Record<string, unknown>): Promise<string> {
+/** Options that say something about a sample other than the widget's own: `empty` is read of a list without rows. */
+const DATA: Record<string, unknown> = { empty: [] };
+
+async function draw(widget: string, options: Record<string, unknown>, data: Record<string, unknown> = {}): Promise<string> {
   document.body.innerHTML = '';
   const el = document.createElement('u-widget') as UWidget;
-  el.spec = { widget, ...SAMPLES[widget], options } as unknown as UWidget['spec'];
+  el.spec = { widget, ...SAMPLES[widget], ...data, options } as unknown as UWidget['spec'];
   document.body.appendChild(el);
   await el.updateComplete;
   for (let i = 0; i < 4; i++) await new Promise(resolve => setTimeout(resolve, 0));
@@ -124,9 +128,10 @@ describe('an option a widget lists changes its picture', () => {
         const values = FOR[widget]?.[name] ?? PROBES[name];
         expect(values, `no probe for ${widget}.${name}`).toBeDefined();
         const needs = WITH[widget]?.[name] ?? {};
-        const base = await draw(widget, needs);
+        const data = name in DATA ? { data: DATA[name] } : {};
+        const base = await draw(widget, needs, data);
         let changed = false;
-        for (const value of values!) if ((await draw(widget, { ...needs, [name]: value })) !== base) changed = true;
+        for (const value of values!) if ((await draw(widget, { ...needs, [name]: value }, data)) !== base) changed = true;
         if (!changed) inert.push(name);
       }
       expect(inert, `${widget} lists options that change nothing`).toEqual([]);

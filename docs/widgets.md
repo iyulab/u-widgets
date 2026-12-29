@@ -429,6 +429,18 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 | `maxHeight` | `string` | CSS length capping the code body, e.g. `"320px"`. Independent of any host height |
 | `highlight` | `number[]` | 1-based line numbers to emphasise |
 
+## An empty list
+
+A list with no rows leaves the widget's empty frame, and a reader cannot tell «nothing» from «not loaded». `options.empty` writes words
+there: a string, or `true` for the locale's own («Nothing to show»).
+
+```ts
+{ widget: 'table', title: 'Open alarms', data: [], options: { empty: 'No open alarms' } }
+```
+
+Taken by every chart, `table`, `list`, `bar-list` and `status-grid`. The title, the description, the frame and the actions stay. It is written for an
+empty list only — while there is no `data` yet, or when a search in the table finds nothing, it is not. The words are the `empty` part.
+
 ## Chart Options
 
 | Option | Type | Applies To | Description |
@@ -444,6 +456,7 @@ with each row's tone — a stripe, a tint and the tone's mark in the first cell 
 | `series` | `object[]` | bar, line, area | Per-series settings, in `mapping.y` order: `label` (the name in the legend and tooltip — the field name otherwise, which is often a source's code such as `PM`), `color`, `lineStyle` (`'solid'`, `'dashed'` or `'dotted'` as in `referenceLines`, or an ECharts `lineStyle` object such as `{ "type": "dashed", "width": 2 }`), `symbol`, `type`, `yAxisIndex` |
 | `lastValue` | `boolean` | line, area | A dot on each line's newest point with its value over it, in the value format and unit — where the series is now |
 | `viewAsTable` | `boolean` | all charts | A button over the chart, `Show as table`, that puts the table of its values in the chart's place and back. The table is always there for a screen reader, with or without the button — up to 200 rows, in the chart's formats, headed by the names of `series` and of the axes (`echarts.xAxis.name`) |
+| `empty` | `string \| true` | all charts | Words in place of the chart while `data` is an empty list — see [An empty list](#an-empty-list) |
 | `donut` | `boolean` | pie | Donut chart |
 | `center` | `{ label?, value? }` | pie (`donut`) | Words and a value written in the hole |
 | `showLabel` | `boolean \| "total"` | bar, line, area, waterfall, radar, pie, funnel, treemap, heatmap, gantt | Show data labels (bar, line, area, waterfall, radar: the value, in the value format and unit; a waterfall signs its changes — off unless `true`; pie, funnel, treemap, heatmap, gantt: on unless `false`). `"total"` on a stacked bar writes only the sum past the end of each stack, counted without the series turned off in the legend |

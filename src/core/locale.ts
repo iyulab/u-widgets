@@ -27,6 +27,8 @@ export interface UWidgetLocaleStrings {
   range: string;
   /** What is said for a category's missing value, where a chart's categories are read out. */
   noValue: string;
+  /** Written in place of a list or a chart that has no rows (`options.empty: true`). */
+  noRows: string;
   /** The button that shows a chart's values as a table (`options.viewAsTable`), and the one that brings the chart back. */
   showTable: string;
   showChart: string;
@@ -125,6 +127,7 @@ const EN: UWidgetLocaleStrings = {
   count: 'Count',
   range: 'Range',
   noValue: 'no value',
+  noRows: 'Nothing to show',
   showTable: 'Show as table',
   showChart: 'Show chart',
   opensInNewTab: '(opens in a new tab)',

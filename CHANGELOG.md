@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **`options.empty`** on every chart, `table`, `list`, `bar-list` and `status-grid` writes words in place of a list without rows — your own, or `true` for the locale's. A locale can give them as `noRows`.
+
 ### Fixed
 
 - **Text on a tint of its own colour is read on a light page.** The words of a status badge — `status-card`, `header`, a `status` pill, a list's badge, a toned table row — stood at 3.9 to 4.3 to 1 in most tones; they are a little darker now, 4.5 or more (`--tone-ink`). The colours of `code` (keywords, strings, comments, numbers) and its line numbers were 2.6 to 4.2 and are 4.5 or more too, on a highlighted line as well.

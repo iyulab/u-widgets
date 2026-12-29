@@ -81,7 +81,7 @@ function checkCatalog(obj: Record<string, unknown>, known: readonly string[]): {
 
   warnings.push(...mediaWarnings(widget, obj.data), ...linkWarnings(widget, obj));
   // A chart may be drawn wholly through `options.echarts`, its rows left empty.
-  if (widget.startsWith('chart.') && Array.isArray(obj.data) && obj.data.length === 0 && !(options as Record<string, unknown> | undefined)?.echarts) warnings.push(`data is empty — ${widget} draws nothing until it has rows`);
+  if (widget.startsWith('chart.') && Array.isArray(obj.data) && obj.data.length === 0 && !(options as Record<string, unknown> | undefined)?.echarts && !(options as Record<string, unknown> | undefined)?.empty) warnings.push(`data is empty — ${widget} draws nothing until it has rows`);
 
   const issues: ValidationIssue[] = [];
   if (widget === 'compose') {
@@ -202,3 +202,6 @@ function typeProblem(value: unknown, type: string, values?: readonly string[]): 
   }
   return undefined;
 }
+  if (type === 'string | true') {
+    return typeof value === 'string' || value === true ? undefined : `should be a string or true, not ${JSON.stringify(value)}`;
+  }
