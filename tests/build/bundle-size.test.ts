@@ -174,13 +174,14 @@ describe('bundle size budget', () => {
     expect(size).toBeLessThan(24.5 * 1024);
   });
 
-  it('static bundle is under 23 KB gzip and brings no element with it', () => {
+  it('static bundle is under 23.5 KB gzip and brings no element with it', () => {
     // The adapter, the theme and the layout it shares with the chart element, and its own writer: 17.04 KB measured.
     // Re-baselined from 17.5 KB: 17.65 KB measured — the static drawing takes the waterfall's step colours and wrapped names too.
     // Re-baselined from 18 KB for the labels kept off each other and off an axis name, colours by value and a stack's totals: 21.13 KB measured.
     // Re-baselined from 21.5 KB for the same pie layout as the chart element's: 22.06 KB measured.
     // Re-baselined from 22.5 KB for the same split series and time lines as the chart element's: 22.88 KB measured.
-    expect(total(chartFiles('u-widgets-static.js'))).toBeLessThan(23 * 1024);
+    // Re-baselined from 23 KB for the tones of a chart's rows: 23.10 KB measured.
+    expect(total(chartFiles('u-widgets-static.js'))).toBeLessThan(23.5 * 1024);
     for (const f of loadedBy('u-widgets-static.js')) expect(readFileSync(resolve(DIST, f), 'utf-8'), f).not.toMatch(/(?:from|import)\s*"lit|customElements/);
   });
 
