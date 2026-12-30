@@ -542,6 +542,22 @@ One series per value, in the order the values first appear, each named in the le
 run one way within each series run that way in the whole. A line passes over a category its series has no row for, and stops at one
 whose value is `null`. Several fields in `y` make a series for each pair (`"North sales"`).
 
+### A tone per bar or point
+
+`mapping.tone` names a field with a [tone](#tones) word per row, decided by your app, and each mark is drawn in that tone's colour:
+
+```ts
+{ widget: 'chart.bar', data: [{ line: 'A', oee: 0.91, state: 'ok' }, { line: 'B', oee: 0.62, state: 'alarm' }],
+  mapping: { x: 'line', y: 'oee', tone: 'state' } }
+```
+
+- A `chart.bar` colours its bars, a `chart.scatter` its points. A `chart.line` and a `chart.area` colour their points; the line and the
+  fill keep the colour of the series. A line of more than sixteen points marks only the ones in `watch`, `warn` or `alarm`.
+- It is for a chart of one series. With several — more than one field in `y`, or `mapping.color` — a colour already says which
+  series a mark belongs to: the tones are not drawn, and `checkSpec` says so.
+- It wins over `colors` and `series[].color`; a rule of `conditionalStyles` that matches the row wins over it. A row without a tone
+  keeps the colour it would have.
+
 ### Choosing a category
 
 With `options.selectable: true` the categories of a bar, line, area or waterfall chart can be chosen — «show me that month». A press

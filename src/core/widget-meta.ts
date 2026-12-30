@@ -33,7 +33,7 @@ export const MAPPING_DOCS: Readonly<Record<string, string>> = {
   trailing: 'Trailing value field (list)',
   badge: 'Badge/tag field (list)',
   time: 'Time field shown first in each row — a date-time shows its time of day (list)',
-  tone: 'Field holding each row\'s tone: its mark and colour, past dims, now picks out; in a waterfall, the bar\'s colour (list, table, waterfall)',
+  tone: 'Field holding each row\'s tone: its mark and colour, past dims, now picks out; in a chart of one series, the colour of its bar or point (list, table, bar, line, area, scatter, waterfall)',
   glyph: 'Field holding each row\'s mark, in place of its tone\'s (list, table)',
 };
 

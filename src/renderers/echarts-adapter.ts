@@ -8,7 +8,7 @@ import { isDateLikeString } from '../core/utils.js';
 import { infer } from '../core/infer.js';
 import { labelSteps, stepText, stepTooltip, waterfallSeries, waterfallSteps, type WaterfallStep } from './waterfall.js';
 import { CATEGORY_TEXT } from './chart-categories.js';
-import { isTone } from '../core/tone.js';
+import { isTone, normalizeTone, type Tone } from '../core/tone.js';
 import { splitSeries } from './series-split.js';
 
 interface ConditionalStyleRule {
@@ -657,6 +657,12 @@ function namedStyle(options: Record<string, unknown>, value: unknown): { itemSty
   return color ? { itemStyle: { color } } : {};
 }
 
+/** The colour of a mark whose row holds a tone (`mapping.tone`). */
+const toneColor = (tone: Tone): string => `var(--u-widget-tone-${tone})`;
+
+/** The tones that ask for a reader's attention — what a line of many points marks when it has no room for a dot on each. */
+const ASKS: ReadonlySet<Tone> = new Set(['watch', 'warn', 'alarm']);
+
 const LINE_STYLE_KEYWORDS: readonly LineStyleKeyword[] = ['solid', 'dashed', 'dotted'];
 
 /**
@@ -839,6 +845,10 @@ function buildCartesian(
   const seriesOverrides = Array.isArray(options.series) ? options.series as ChartSeriesOption[] : [];
   const condStyles = options.conditionalStyles as ConditionalStyleRule[] | undefined;
 
+  // With several series a colour already says which one a mark belongs to, so only a lone series takes its rows' tones.
+  const toneField = !split && yFields.length === 1 ? mapping?.tone : undefined;
+  const toneOf = (row: Record<string, unknown>) => (toneField ? normalizeTone(row[toneField], `chart.${options._area ? 'area' : type}`) : undefined);
+
   const seriesItems = yFields.map((field, i) => {
     const name = split?.names[i] ?? field;
     // A row that is not there is not a gap, as a row without a value is: groups measured at different times keep their lines.
@@ -847,6 +857,8 @@ function buildCartesian(
     // `options.colors` by value: the series' own colour, or — on bars — each bar's by its category.
     const seriesColor = seriesOverrides[i]?.color ?? namedColor(options, name) ?? namedColor(options, seriesOverrides[i]?.label);
     const byCategory = type === 'bar' && !split && seriesColor === undefined;
+    const dense = type === 'line' && !condStyles?.length && hidesPoints(joined ? own : rows, field);
+    const marksTones = toneField !== undefined && rows.some((row) => toneOf(row) !== undefined);
     const s: Record<string, unknown> = {
       name,
       type,
@@ -865,7 +877,10 @@ function buildCartesian(
             return item;
           }
         }
-        const color = byCategory ? namedColor(options, row[xField]) : undefined;
+        const tone = toneOf(row);
+        // Too many points for a dot on each: the line stays a line, with a dot where the tone asks for attention.
+        if (marksTones && dense && seriesOverrides[i]?.symbol === undefined && !(tone && ASKS.has(tone))) return { value: point(row, val), symbol: 'none' };
+        const color = tone ? toneColor(tone) : byCategory ? namedColor(options, row[xField]) : undefined;
         return color || from ? { value: point(row, val), ...(color && { itemStyle: { color } }), ...from } : point(row, val);
       }),
       ...(joined && { connectNulls: true }),
@@ -873,7 +888,9 @@ function buildCartesian(
     };
     if (options._area) s.areaStyle = {};
     if (options.smooth) s.smooth = true;
-    if (type === 'line' && !condStyles?.length && hidesPoints(joined ? own : rows, field)) s.showSymbol = false;
+    if (dense && !marksTones) s.showSymbol = false;
+    // ECharts drops the dots of a category axis whose names do not all fit; a dot that says a state is not dropped.
+    if (type === 'line' && marksTones) s.showAllSymbol = true;
     if (options.step) s.step = options.step === true ? 'end' : options.step;
 
     // Apply per-series overrides from options.series[i]
@@ -975,6 +992,8 @@ function buildScatter(
   const colorField = mapping?.color;
   const sizeField = mapping?.size;
   const opacityField = mapping?.opacity;
+  // Split by `color`, a point's colour says which group it is in.
+  const toneField = colorField ? undefined : mapping?.tone;
 
   if (!xField || !yField) return {};
 
@@ -1018,12 +1037,14 @@ function buildScatter(
       }
     }
 
+    const tone = toneField ? normalizeTone(row[toneField], 'chart.scatter') : undefined;
+    const color = tone && { color: toneColor(tone) };
     if (opacityField) {
       const raw = Number(row[opacityField] ?? 0);
       const norm = 0.1 + 0.9 * ((raw - opacityMin) / opacityRange);
-      return { value: pt, itemStyle: { opacity: Math.round(norm * 100) / 100 } };
+      return { value: pt, itemStyle: { ...color, opacity: Math.round(norm * 100) / 100 } };
     }
-    return pt;
+    return color ? { value: pt, itemStyle: color } : pt;
   };
 
   // symbolSize function that maps the third value to pixel radius
