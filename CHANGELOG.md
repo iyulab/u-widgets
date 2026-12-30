@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-31
+
 ### Added
 
 - **A table wider than its place shows that there is more to the side.** The edge toward the hidden columns fades, and the fade goes once the table is scrolled to that end. Where scrollbars hide at rest (phones, macOS) the last column was cut through a letter with no sign that it scrolls. The table of a chart's values does the same.
