@@ -243,6 +243,14 @@ export function validate(spec: unknown, _depth = 0): ValidationResult {
     warnings.push('data has no "title" — the status card does not say what it is about');
   }
 
+  // With several series a colour says which one a mark belongs to, and the rows' tones are not drawn.
+  if ((widget === 'chart.bar' || widget === 'chart.line' || widget === 'chart.area' || widget === 'chart.scatter') && obj.mapping && typeof obj.mapping === 'object') {
+    const { tone, color, y } = obj.mapping as Record<string, unknown>;
+    if (tone != null && (color != null || (Array.isArray(y) && y.length > 1 && widget !== 'chart.scatter'))) {
+      warnings.push('mapping.tone colours the marks of a chart with one series; this one has several, told apart by colour — the tones are not drawn');
+    }
+  }
+
   // Validate mapping fields against data
   if (obj.mapping && typeof obj.mapping === 'object' && obj.data) {
     const mapping = obj.mapping as Record<string, unknown>;
@@ -250,7 +258,7 @@ export function validate(spec: unknown, _depth = 0): ValidationResult {
 
     if (dataKeys) {
       // Check scalar mapping fields
-      for (const key of ['x', 'y', 'label', 'value', 'color', 'texture', 'size', 'axis', 'total', 'start', 'end', 'primary', 'secondary', 'icon', 'avatar', 'trailing'] as const) {
+      for (const key of ['x', 'y', 'label', 'value', 'color', 'texture', 'size', 'axis', 'total', 'tone', 'start', 'end', 'primary', 'secondary', 'icon', 'avatar', 'trailing'] as const) {
         const val = mapping[key];
         if (typeof val === 'string' && !dataKeys.has(val)) {
           warnings.push(`mapping.${key} references "${val}" which is not found in data keys [${[...dataKeys].join(', ')}]`);
