@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-30
+
 ### Added
 
 - **A chart of one series takes a tone per row — `mapping.tone`** names the field that holds it, as in a waterfall: the bars of a `chart.bar`, the points of a `chart.line`, `chart.area` and `chart.scatter` are drawn in the tone's colour, in both themes. A line and a fill keep the colour of the series, and a line of many points marks only the ones in `watch`, `warn` or `alarm`. `checkSpec` says when a chart has several series and the tones are not drawn.
