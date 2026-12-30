@@ -12,6 +12,7 @@ import { formatTemplate, localeStringsOf } from '../core/locale.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
 import { drawForPrint } from '../print.js';
+import { scrollEdges, scrollEdgeStyles } from './scroll-edges.js';
 
 // Tree-shakeable ECharts imports
 import * as echarts from 'echarts/core';
@@ -40,6 +41,7 @@ function echartsUse(modules: unknown[]): void {
 export class UwChart extends LitElement {
   static styles = [
     themeStyles,
+    scrollEdgeStyles,
     css`
       /* 세로 flex 인 이유: 소비자가 호스트에 높이를 주면 그 제약이 차트 영역까지 닿아야 한다.
          종전에는 display:block 이라 아래 height 선언이 «고정 높이» 로 굳어, 대시보드 셀처럼
@@ -251,7 +253,7 @@ export class UwChart extends LitElement {
   }
 
   private _renderTable({ columns, rows, more }: ChartTable, label: string, shown: boolean) {
-    return html`<div class="values" part="table" ?data-shown=${shown} tabindex=${shown ? 0 : nothing} role=${shown ? 'group' : nothing} aria-label=${shown ? label : nothing}>
+    return html`<div class="values" part="table" ${scrollEdges()} ?data-shown=${shown} tabindex=${shown ? 0 : nothing} role=${shown ? 'group' : nothing} aria-label=${shown ? label : nothing}>
       <table>
         <caption>${label}</caption>
         <thead><tr>${columns.map((c) => html`<th scope="col">${c}</th>`)}</tr></thead>

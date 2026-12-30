@@ -11,6 +11,7 @@ import { matchesSearch, searchesWhileComposing } from '../core/search.js';
 import { isDateLikeString } from '../core/utils.js';
 import { checkMediaUrl } from '../core/media.js';
 import { delegate } from './delegate.js';
+import { scrollEdges, scrollEdgeStyles } from './scroll-edges.js';
 
 type SortDir = 'asc' | 'desc' | null;
 
@@ -23,7 +24,7 @@ type SortDir = 'asc' | 'desc' | null;
  */
 @customElement('uw-table')
 export class UwTable extends LitElement {
-  static styles = [themeStyles, toneStyles, css`
+  static styles = [themeStyles, toneStyles, scrollEdgeStyles, css`
     :host {
       display: flex;
       flex-direction: column;
@@ -639,7 +640,7 @@ export class UwTable extends LitElement {
 
     return html`<div class="table-container${compact ? ' compact' : ''}" ?data-static=${!interactive}>
       ${searchBox}
-      <div class="table-wrapper" part="table">
+      <div class="table-wrapper" part="table" ${scrollEdges()}>
         <table aria-label=${this.spec!.title ?? locale.dataTable}>
           <thead class=${header ? nothing : 'sr-only'}>
             <tr>
