@@ -7,7 +7,7 @@ import { applyLineLabels, layLineLabels, readAxisNames, readLineLabels, type Axi
 import { applyEndLabels, layEndLabels, readEndLabels, type DrawnEndLabel, type EndLabelPlace } from '../renderers/end-label-layout.js';
 import { plotAreaOf } from '../renderers/drawn-chart.js';
 import { chartTable, type ChartTable } from '../renderers/chart-table.js';
-import { categoryBands, chartCategories, chosenNameSpacing, type ChartCategories } from '../renderers/chart-categories.js';
+import { categoryArea, categoryBands, chartCategories, chosenNameSpacing, type ChartCategories } from '../renderers/chart-categories.js';
 import { formatTemplate, localeStringsOf } from '../core/locale.js';
 import { themeStyles } from '../styles/tokens.js';
 import { onPageThemeChange } from '../theme-watch.js';
@@ -195,7 +195,7 @@ export class UwChart extends LitElement {
   private _printSize: ChartSize | undefined;
 
   /** The categories a reader can choose, and the pixels each one covers along its axis (`options.selectable`). */
-  @state() private _categories: (ChartCategories & { bands: [from: number, size: number][] }) | null = null;
+  @state() private _categories: (ChartCategories & { bands: [from: number, size: number][]; area: [top: number, bottom: number] }) | null = null;
   @state() private _selected = -1;
   /** The names of the categories are spaced from the chosen one (see chosenNameSpacing). */
   private _spaced = false;
@@ -265,12 +265,12 @@ export class UwChart extends LitElement {
     </div>`;
   }
 
-  private _renderCategories({ axis, items, bands }: NonNullable<UwChart['_categories']>, label: string) {
+  private _renderCategories({ axis, items, bands, area: [top, bottom] }: NonNullable<UwChart['_categories']>, label: string) {
     return html`<div class="categories" role="listbox" aria-label=${label}
       aria-orientation=${axis === 'x' ? 'horizontal' : 'vertical'} @keydown=${this._onCategoryKey}>
       ${items.map(({ text }, i) => {
         const [from, size] = bands[i];
-        const box = axis === 'x' ? `left:${from}px;width:${size}px;top:0;bottom:0` : `top:${from}px;height:${size}px;left:0;right:0`;
+        const box = axis === 'x' ? `left:${from}px;width:${size}px;top:${top}px;height:${bottom - top}px` : `top:${from}px;height:${size}px;left:0;right:0`;
         return html`<div class="category" part="category" role="option" aria-label=${text} aria-selected=${i === this._selected}
           tabindex=${i === this._tabStop ? 0 : -1} .style=${box} @focus=${() => { this._tabStop = i; }}></div>`;
       })}
@@ -321,7 +321,7 @@ export class UwChart extends LitElement {
       this._tabStop = moved >= 0 ? moved : at >= 0 ? at : Math.min(this._tabStop, found.items.length - 1);
     }
     this._selected = at;
-    this._categories = { ...found, bands: this._bands(found) };
+    this._categories = { ...found, ...this._bands(found) };
     if (focused) this._focusTabStop();
   }
 
@@ -338,8 +338,10 @@ export class UwChart extends LitElement {
     void this.updateComplete.then(() => this.shadowRoot?.querySelectorAll<HTMLElement>('.category')[this._tabStop]?.focus());
   }
 
-  private _bands(categories: ChartCategories): [number, number][] {
-    return categoryBands(this._chart!, categories, categories.axis === 'x' ? this._canvasSize()!.width : this._canvasSize()!.height);
+  private _bands(categories: ChartCategories): Pick<NonNullable<UwChart['_categories']>, 'bands' | 'area'> {
+    const { width, height } = this._canvasSize()!;
+    const area = categoryArea(this._option!, height);
+    return { area, bands: categoryBands(this._chart!, categories, categories.axis === 'x' ? [0, width] : area) };
   }
 
   protected firstUpdated() {
@@ -351,7 +353,7 @@ export class UwChart extends LitElement {
         this._chart?.resize();
         if (this._layoutOf(this._canvasSize()) !== this._layoutKey || JSON.stringify(this._layLineLabels()) !== this._lineLabelKey
           || JSON.stringify(this._layEndLabels()) !== this._endLabelKey) this._updateChart();
-        else if (this._categories) this._categories = { ...this._categories, bands: this._bands(this._categories) };
+        else if (this._categories) this._categories = { ...this._categories, ...this._bands(this._categories) };
       });
       this._resizeObserver.observe(this._container);
     }
@@ -380,8 +382,11 @@ export class UwChart extends LitElement {
       });
       // Anywhere in a category's band, not only on its mark — a small bar is a small target.
       this._chart.getZr().on('click', ({ offsetX, offsetY }: { offsetX: number; offsetY: number }) => {
-        const at = this._categories?.axis === 'x' ? offsetX : offsetY;
-        if (this._categories) this._choose(this._categories.bands.findIndex(([from, size]) => at >= from && at < from + size));
+        if (!this._categories) return;
+        const { axis, bands, area: [top, bottom] } = this._categories;
+        const at = axis === 'x' ? offsetX : offsetY;
+        // A legend's entry has a press of its own.
+        if (offsetY >= top && offsetY < bottom) this._choose(bands.findIndex(([from, size]) => at >= from && at < from + size));
       });
       this._chart.on('legendselectchanged', (params) => {
         const { selected } = params as { selected?: Record<string, boolean> };

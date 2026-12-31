@@ -65,14 +65,27 @@ export function readCategories(option: Record<string, unknown>, noValue: string)
   };
 }
 
-/** The pixels each category covers along its axis, in a canvas `whole` pixels long that way. */
+/** A row of a legend, as ECharts draws it at the edge of a canvas, and the gap to what stands beside it. */
+const LEGEND_ROW = 26;
+
+/**
+ * Where the categories stand from the top of a canvas `height` pixels tall: all of it but the row of a legend above or below the
+ * plot, which has presses of its own.
+ */
+export function categoryArea(option: Record<string, unknown>, height: number): [top: number, bottom: number] {
+  const legend = [option.legend].flat()[0] as { show?: boolean; top?: unknown; bottom?: unknown } | undefined;
+  const room = (edge: 'top' | 'bottom') => (legend?.show !== false && typeof legend?.[edge] === 'number' ? legend[edge] + LEGEND_ROW : 0);
+  return [room('top'), height - room('bottom')];
+}
+
+/** The pixels each category covers along its axis, in a canvas that has `from` to `to` for them that way. */
 export function categoryBands(
   chart: { convertToPixel(finder: never, value: never): unknown },
   { axis, items }: ChartCategories,
-  whole: number,
+  [from, to]: [from: number, to: number],
 ): [from: number, size: number][] {
   const centre = (i: number) => Number(chart.convertToPixel((axis === 'x' ? { xAxisIndex: 0 } : { yAxisIndex: 0 }) as never, i as never));
-  if (items.length < 2) return [[0, whole]];
+  if (items.length < 2) return [[from, to - from]];
   const size = Math.abs(centre(1) - centre(0));
   return items.map((_, i) => [centre(i) - size / 2, size]);
 }

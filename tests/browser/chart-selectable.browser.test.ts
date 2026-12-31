@@ -81,6 +81,33 @@ describe('chart options.selectable', () => {
     expect(chosen()).toBe(1);
   });
 
+  it.each([
+    ['on top', {}, false],
+    ['at the foot', { echarts: { legend: { bottom: 0 } } }, true],
+  ])('a legend %s is no part of a category: pressing it hides its series and chooses nothing', async (_, more, foot) => {
+    const two = { data: MONTHS.map((m) => ({ ...m, cost: 700 })), mapping: { x: 'month', y: ['sales', 'cost'] } };
+    await mount({ ...bars({ selected: 'Nov', ...more }), ...two });
+    const box = root().querySelector('.chart-container')!.getBoundingClientRect();
+    const band = options()[1].getBoundingClientRect();
+    expect(foot ? box.bottom - band.bottom : band.top - box.top).toBeGreaterThanOrEqual(24);
+    const canvas = page.elementLocator(root().querySelector('canvas')!);
+    // The legend stands in the middle, over the second of three categories; its first entry left of the centre.
+    await userEvent.click(canvas, { position: { x: box.width / 2 - 30, y: foot ? box.height - 12 : 12 } });
+    await settle(60);
+    expect(got).toEqual([]);
+    const chart = (root().host as unknown as { _chart: { getOption(): { legend: { selected: Record<string, boolean> }[] } } })._chart;
+    expect(chart.getOption().legend[0].selected.sales).toBe(false);
+  });
+
+  it('the only category of a horizontal chart leaves the legend out too', async () => {
+    await mount({ ...bars({ horizontal: true }), data: [{ month: 'Oct', sales: 12, cost: 7 }], mapping: { x: 'month', y: ['sales', 'cost'] } });
+    const box = root().querySelector('.chart-container')!.getBoundingClientRect();
+    expect(options()[0].getBoundingClientRect().top - box.top).toBeGreaterThanOrEqual(24);
+    await userEvent.click(page.elementLocator(root().querySelector('canvas')!), { position: { x: box.width / 2 - 30, y: 12 } });
+    await settle(60);
+    expect(got).toEqual([]);
+  });
+
   it('the choices stand on their bars, side by side, and follow a new width', async () => {
     await mount(bars());
     const check = () => {
