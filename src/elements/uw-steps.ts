@@ -100,7 +100,7 @@ export class UwSteps extends LitElement {
 
     [data-status="pending"] .step-line {
       background: repeating-linear-gradient(
-        to bottom,
+        to bottom in srgb,
         var(--u-widget-border, #e2e8f0) 0px,
         var(--u-widget-border, #e2e8f0) 3px,
         transparent 3px,
@@ -169,7 +169,7 @@ export class UwSteps extends LitElement {
 
     .step-h-line:not([data-done]) {
       background: repeating-linear-gradient(
-        to right,
+        to right in srgb,
         var(--u-widget-border, #e2e8f0) 0px,
         var(--u-widget-border, #e2e8f0) 3px,
         transparent 3px,
