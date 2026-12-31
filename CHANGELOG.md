@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.62.1] - 2026-12-31
+
 ### Fixed
 
 - **A press on the legend of a chart with `options.selectable` no longer chooses the category under it.** It hid or showed a series and chose at once. The mark of the chosen category leaves the legend's row out as well, in `<u-widget>` and in `renderToSvgString`.
