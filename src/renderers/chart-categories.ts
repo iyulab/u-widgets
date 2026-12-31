@@ -73,13 +73,9 @@ const LEGEND_ROW = 26;
  * plot, which has presses of its own.
  */
 export function categoryArea(option: Record<string, unknown>, height: number): [top: number, bottom: number] {
-  const legend = [option.legend].flat()[0] as { show?: boolean; orient?: string; top?: unknown; bottom?: unknown } | undefined;
-  if (!legend || legend.show === false || legend.orient === 'vertical') return [0, height];
-  const at = (edge: 'top' | 'bottom') => (legend[edge] === edge || legend.top === edge ? 0 : legend[edge]);
-  const [top, bottom] = [at('top'), at('bottom')];
-  if (typeof top === 'number') return [Math.min(height, top + LEGEND_ROW), height];
-  if (typeof bottom === 'number') return [0, Math.max(0, height - bottom - LEGEND_ROW)];
-  return [0, height];
+  const legend = [option.legend].flat()[0] as { show?: boolean; top?: unknown; bottom?: unknown } | undefined;
+  const room = (edge: 'top' | 'bottom') => (legend?.show !== false && typeof legend?.[edge] === 'number' ? legend[edge] + LEGEND_ROW : 0);
+  return [room('top'), height - room('bottom')];
 }
 
 /** The pixels each category covers along its axis, in a canvas that has `from` to `to` for them that way. */
