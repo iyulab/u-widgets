@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- **Stripes show in Firefox** — `emphasis: 'hatch'` on cards and table rows, the hatched cells of a `status-grid`, and the lines of `steps`. Firefox lost most stripes of a repeating gradient whose colour is made with `color-mix()`.
+
 ## [0.62.0] - 2026-12-31
 
 ### Added

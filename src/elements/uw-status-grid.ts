@@ -76,7 +76,7 @@ export class UwStatusGrid extends LitElement {
     .cell[data-emphasis='invert'] { background: var(--tone-fill); color: var(--u-widget-bg, #fff); }
     .cell[data-emphasis='invert'] .cell-value { color: inherit; }
     .cell[data-emphasis='hatch'] {
-      background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--tone-fill) 38%, transparent) 0 5px, color-mix(in srgb, var(--tone-fill) 10%, transparent) 5px 10px);
+      background: repeating-linear-gradient(-45deg in srgb, color-mix(in srgb, var(--tone-fill) 38%, transparent) 0 5px, color-mix(in srgb, var(--tone-fill) 10%, transparent) 5px 10px);
     }
     .cell[data-emphasis='stamp'] { border-width: 2px; border-color: var(--tone-fill); font-weight: 700; }
     .cell-label {

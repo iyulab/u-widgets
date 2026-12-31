@@ -154,7 +154,7 @@ export class UwTable extends LitElement {
        its mark blinking (steady for a reader who asks for less motion), or struck through. */
     tbody tr[data-emphasis='invert'] td { background: var(--tone); color: var(--u-widget-bg, #fff); box-shadow: none; }
     tbody tr[data-emphasis='invert'] .row-mark, tbody tr[data-emphasis='invert'] td[data-tone] { color: inherit; }
-    tbody tr[data-emphasis='hatch'] td { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--tone) 24%, transparent) 0 5px, transparent 5px 10px); }
+    tbody tr[data-emphasis='hatch'] td { background: repeating-linear-gradient(-45deg in srgb, color-mix(in srgb, var(--tone) 24%, transparent) 0 5px, transparent 5px 10px); }
     tbody tr[data-emphasis='strike'] td { text-decoration: line-through; text-decoration-color: var(--tone); text-decoration-thickness: 2px; }
     @keyframes row-blink { to { visibility: hidden; } }
     tbody tr[data-emphasis='blink'] .row-mark { animation: row-blink 1.2s steps(2, start) infinite; }

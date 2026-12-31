@@ -84,7 +84,7 @@ export const toneStyles = css`
   }
   [data-emphasis='hatch'] {
     background-image: repeating-linear-gradient(
-      -45deg,
+      -45deg in srgb,
       color-mix(in srgb, var(--tone, currentColor) 22%, transparent) 0 6px,
       transparent 6px 13px
     );
