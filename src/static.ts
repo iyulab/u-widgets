@@ -23,7 +23,7 @@ import { infer } from './core/infer.js';
 import { formatTemplate, getLocaleStrings, resolveLocale } from './core/locale.js';
 import { normalize } from './core/normalize.js';
 import { validate } from './core/schema.js';
-import { categoryBands, chartCategories, chosenNameSpacing, readCategories } from './renderers/chart-categories.js';
+import { categoryArea, categoryBands, chartCategories, chosenNameSpacing, readCategories } from './renderers/chart-categories.js';
 import { CHART_MODULES } from './renderers/chart-modules.js';
 import { applyChartTheme, withToneColors } from './renderers/chart-theme.js';
 import type { MeasureText } from './renderers/drawn-chart.js';
@@ -151,10 +151,11 @@ function selection(spec: UWidgetSpec, option: Record<string, unknown>, chart: ec
   const at = categories?.items.findIndex(({ name }) => name === String(selected)) ?? -1;
   if (at < 0) return null;
   const across = categories!.axis === 'x';
-  const [from, size] = categoryBands(chart, categories!, across ? width : height)[at];
+  const [top, bottom] = categoryArea(option, height);
+  const [from, size] = categoryBands(chart, categories!, across ? [0, width] : [top, bottom])[at];
   const spacing = chosenNameSpacing(option, categories!, at, size, measure);
   if (spacing) chart.setOption(spacing);
-  const box = across ? [from, 0, size, height] : [0, from, width, size];
+  const box = across ? [from, top, size, bottom - top] : [0, from, width, size];
   const [x, y, w, h] = [box[0] + 0.5, box[1] + 0.5, box[2] - 1, box[3] - 1].map((n) => Math.round(n * 100) / 100);
   return { tag: 'rect', attrs: { x, y, width: w, height: h, rx: 4, fill: color, 'fill-opacity': 0.12, stroke: color } };
 }
