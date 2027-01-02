@@ -13,6 +13,7 @@ vi.mock('echarts/charts', () => ({
 vi.mock('echarts/components', () => ({
   GridComponent: undefined, TooltipComponent: undefined, LegendComponent: undefined, RadarComponent: undefined,
   MarkLineComponent: undefined, MarkPointComponent: undefined, VisualMapComponent: undefined, GraphicComponent: undefined,
+  MarkAreaComponent: undefined,
 }));
 vi.mock('echarts/features', () => ({ LabelLayout: undefined }));
 vi.mock('echarts/renderers', () => ({ CanvasRenderer: undefined }));

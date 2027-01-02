@@ -115,7 +115,7 @@ describe('entry point: u-widgets/charts', () => {
     }));
     vi.doMock('echarts/components', () => ({
       GridComponent: {}, TooltipComponent: {}, LegendComponent: {},
-      RadarComponent: {}, MarkLineComponent: {}, MarkPointComponent: {}, VisualMapComponent: {},
+      RadarComponent: {}, MarkLineComponent: {}, MarkAreaComponent: {}, MarkPointComponent: {}, VisualMapComponent: {},
     }));
     vi.doMock('echarts/renderers', () => ({
       CanvasRenderer: {},
