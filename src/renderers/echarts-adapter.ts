@@ -207,6 +207,7 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
 
   if (result.xAxis && result.yAxis) fitCartesianGrid(result, textWidth);
   if (chartLayoutKey(size)) applyCompactLayout(result, widget, options, size!, textWidth);
+  if (widget === 'chart.gantt' && result.yAxis && size && size.width > 0 && size.height > 0) fitGanttRows(result, size, textWidth);
   if (widget === 'chart.pie' && size && size.width > 0 && size.height > 0) {
     partPieAndLegend(result, options, size, textWidth);
     centreWithPie(result, size.width);
@@ -396,6 +397,62 @@ function fitCartesianGrid(result: Record<string, unknown>, textWidth?: TextWidth
     outerBoundsContain: 'all',
     ...(result.grid as Record<string, unknown> | undefined),
   };
+}
+
+/** The size of an axis's words, the smallest they are shrunk to, and the height of the row of tick labels under a plot (px). */
+const AXIS_FONT = 12;
+const AXIS_FONT_MIN = 9;
+const TICK_ROW = 22;
+type GanttLine = { xAxis?: unknown; label?: { formatter?: unknown; position?: string; distance?: number; show?: boolean } };
+
+/** Names in the smallest size still read apart in rows this high (px); in lower ones the tick labels go, for the rows' room. */
+const GANTT_NAMED_ROW = 7.5;
+/** A gantt's row at least this high keeps the usual gap between rows; lower ones give it up to the bars. */
+const GANTT_ROOMY_ROW = 24;
+
+/**
+ * A gantt's rows in the height they have. Each row is a thing of its own, so its name is not one of many ticks to thin out: names
+ * get smaller before any is left out. On a canvas where the rows are low, the room above the plot — an empty margin and the words
+ * of a reference line — goes to the rows, and those words stand in the row of tick labels, whose ticks make way for them.
+ */
+function fitGanttRows(result: Record<string, unknown>, size: ChartSize, textWidth?: TextWidth): void {
+  const yAxis = result.yAxis as { data: string[]; axisLabel?: object };
+  const xAxis = result.xAxis as { min?: number; max?: number; axisLabel?: { formatter?: unknown } };
+  const grid = result.grid as { top: number; bottom: number; left: number; right: number };
+  const rows = Math.max(1, yAxis.data.length);
+  const wide = (text: string) => textWidth?.(text) ?? roughWidth(text);
+  let pitch = (size.height - grid.top - grid.bottom - TICK_ROW) / rows;
+  const lines = (result.series as Record<string, unknown>[]).flatMap((s) => ((s.markLine as { data?: GanttLine[] } | undefined)?.data ?? [])).filter((l) => l.xAxis !== undefined);
+  if (pitch < GANTT_ROOMY_ROW) {
+    const legend = (result.legend as { show?: boolean } | undefined)?.show !== false && result.legend !== undefined;
+    const top = legend ? grid.top - (lines.length > 0 ? 14 : 0) : 4;
+    result.grid = { ...grid, top, bottom: 4 };
+    pitch = (size.height - top - 4 - TICK_ROW) / rows;
+    if (pitch < GANTT_NAMED_ROW) {
+      pitch = (size.height - top - 4) / rows;
+      result.xAxis = { ...xAxis, axisLabel: { ...xAxis.axisLabel, show: false } };
+      for (const line of lines) line.label = { ...line.label, show: false };
+    }
+    for (const line of lines) line.label = { ...line.label, position: 'end', distance: 8 };
+    const tick = xAxis.axisLabel?.formatter;
+    if (lines.length > 0 && result.xAxis === xAxis && typeof tick === 'function') {
+      const ends = (result.series as { data: { value: number[] }[] }[]).flatMap((s) => s.data.flatMap((d) => d.value.slice(1)));
+      const from = xAxis.min ?? ends.reduce((a, b) => Math.min(a, b));
+      const to = xAxis.max ?? ends.reduce((a, b) => Math.max(a, b));
+      const plot = size.width - grid.left - grid.right - Math.max(0, ...yAxis.data.map(wide)) - 8;
+      const px = plot / (to - from || 1);
+      const words = lines.map((l) => ({ at: Number(l.xAxis), half: wide(String(l.label?.formatter ?? l.xAxis)) / 2 }));
+      const whole = (value: number, index: number, extra?: unknown): string => String(tick(value, index, extra));
+      // A tick's own style tags (`{primary|…}`) take no room.
+      const meets = (value: number, text: string) => words.some((w) => Math.abs(w.at - value) * px < w.half + wide(text.replace(/^\{\w+\||\}$/g, '')) / 2 + 6);
+      result.xAxis = { ...xAxis, axisLabel: { ...xAxis.axisLabel, formatter: Object.assign((value: number, index: number, extra?: unknown) => {
+        const text = whole(value, index, extra);
+        return meets(value, text) ? '' : text;
+      }, { whole }) } };
+    }
+  }
+  const fontSize = Math.max(AXIS_FONT_MIN, Math.min(AXIS_FONT, Math.floor(pitch)));
+  result.yAxis = { ...yAxis, axisLabel: { ...yAxis.axisLabel, ...(pitch >= GANTT_NAMED_ROW && { interval: 0, hideOverlap: false }), ...(fontSize < AXIS_FONT && { fontSize }) } };
 }
 
 /**
@@ -1620,6 +1677,9 @@ function ganttStyle(color: string, texture: GanttItem['texture']): Record<string
 /** Gap between adjacent segments on one row, and the narrowest drawn segment (px). */
 const GANTT_SEGMENT_GAP = 1;
 const GANTT_MIN_WIDTH = 2;
+/** A bar no higher than this (px) fills more of its row, up to `GANTT_BAR_FILL_LOW`. */
+const GANTT_BAR_LOW = 14;
+const GANTT_BAR_FILL_LOW = 0.8;
 /** Fraction of the row band a segment fills, and the narrowest bar that still gets an in-bar label (px). */
 const GANTT_BAR_FILL = 0.6;
 const GANTT_LABEL_MIN_WIDTH = 24;
@@ -1740,7 +1800,8 @@ function buildGantt(
         const row = Number(api.value(0));
         const from = api.coord([Number(api.value(1)), row]);
         const to = api.coord([Number(api.value(2)), row]);
-        const height = Math.max(api.size([0, 1])[1] * GANTT_BAR_FILL, 1);
+        const pitch = api.size([0, 1])[1];
+        const height = Math.max(Math.min(pitch * GANTT_BAR_FILL_LOW, Math.max(pitch * GANTT_BAR_FILL, GANTT_BAR_LOW)), 1);
         let x = from[0] + GANTT_SEGMENT_GAP / 2;
         let width = to[0] - from[0] - GANTT_SEGMENT_GAP;
         if (width < GANTT_MIN_WIDTH) {
@@ -1786,10 +1847,14 @@ function buildGantt(
     return Number.isFinite(coord) ? endpointFormatter(coord) : String(raw);
   };
 
+  // A span this short is ticked by the hour.
+  const ends = isTime ? [...groups.values()].flatMap((g) => g.data.flatMap((d) => (d.value as number[]).slice(1))) : [];
+  const withinDays = ends.length > 0 && ends.reduce((a, b) => Math.max(a, b)) - ends.reduce((a, b) => Math.min(a, b)) <= 2 * 86_400_000;
+
   const result: Record<string, unknown> = {
     // A time axis picks its ticks for ECharts' own short labels; a date format (xFormat) is wider,
     // and without hideOverlap neighbouring labels print over each other.
-    xAxis: isTime ? { type: 'time', axisLabel: { hideOverlap: true } } : { type: 'value' },
+    xAxis: isTime ? { type: 'time', axisLabel: { hideOverlap: true, ...(withinDays && { formatter: timeTickFormatter(options.locale as string | undefined, true) }) } } : { type: 'value' },
     yAxis: { type: 'category', data: rows, inverse: true },
     series,
     tooltip: {
@@ -2121,16 +2186,19 @@ function localeNumberFormatter(locale?: string): (value: number) => string {
 /**
  * A time axis's tick by what is new at it, as ECharts chooses it — the year, the month, the day or the time of day — with
  * the month named in the locale: `29 · 12월 · 3`. The rest is ECharts' own template: figures alone, and no wider, so the
- * tick where a year begins keeps its room. A tick a step up (the month among days) stays in the axis's `primary` style.
+ * tick where a year begins keeps its room. Among `hours` a day's number alone reads as one of them, so a midnight there says its
+ * month too. A tick a step up (the month among days) stays in the axis's `primary` style.
  */
-function timeTickFormatter(locale?: string): LocaleFormatters['timeFormatter'] {
+function timeTickFormatter(locale?: string, hours = false): LocaleFormatters['timeFormatter'] {
   const month = new Intl.DateTimeFormat(locale, { month: 'short' });
+  const day = new Intl.DateTimeFormat(locale, { month: 'numeric', day: 'numeric' });
   return (value, _index, tick) => {
     const at = new Date(value);
     let text: string;
     if (at.getMilliseconds()) text = '{HH}:{mm}:{ss} {SSS}';
     else if (at.getSeconds()) text = '{HH}:{mm}:{ss}';
     else if (at.getHours() || at.getMinutes()) text = '{HH}:{mm}';
+    else if (hours) text = day.format(at);
     else if (at.getDate() > 1) text = '{d}';
     else text = at.getMonth() > 0 ? month.format(at) : '{yyyy}';
     return tick?.level ? `{primary|${text}}` : text;
@@ -2186,7 +2254,7 @@ function applyPointerFormat(result: Record<string, unknown>, locale?: string): v
     const tick = isPlainObject(a.axisLabel) ? a.axisLabel.formatter : undefined;
     let formatter = pointerFormatter;
     if (typeof tick === 'string') formatter = (point) => tick.replace('{value}', pointerFormatter(point));
-    else if (typeof tick === 'function' && tick !== axisFormatter) formatter = (point) => String(tick(point.value, 0));
+    else if (typeof tick === 'function' && tick !== axisFormatter) formatter = (point) => String(((tick as { whole?: typeof tick }).whole ?? tick)(point.value, 0));
     return { ...a, axisPointer: { ...pointer, label: { ...label, formatter } } };
   };
   for (const key of ['xAxis', 'yAxis'] as const) {

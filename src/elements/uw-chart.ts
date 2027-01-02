@@ -482,7 +482,7 @@ export class UwChart extends LitElement {
 
   /** What of the canvas's size the option was built for — a waterfall wraps its names to its width, a pie parts from its legend. */
   private _layoutOf(size: ChartSize | undefined): string {
-    return chartLayoutKey(size) + (this.spec?.widget === 'chart.waterfall' ? `:${size?.width}` : this.spec?.widget === 'chart.pie' ? `:${size?.width}:${size?.height}` : '');
+    return chartLayoutKey(size) + (this.spec?.widget === 'chart.waterfall' ? `:${size?.width}` : this.spec?.widget === 'chart.pie' || this.spec?.widget === 'chart.gantt' ? `:${size?.width}:${size?.height}` : '');
   }
 
   private _canvasSize(): ChartSize | undefined {

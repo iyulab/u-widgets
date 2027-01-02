@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- **A gantt reads on a low canvas.** Where its rows are low, the room above the plot goes to the bars, the words of a vertical reference line stand among the tick labels (which make way for them), and every row keeps its name, in a smaller size. On the lowest canvases the tick labels go before the names do. A strip 72 px high drew bars of 2 px, and one of four rows lost two names without a sign.
+- **Midnight on a gantt of a day or two is written as a date** — `1/2` among the hours, not a bare `2`.
+
 ### Fixed
 
 - **Stripes show in Firefox** — `emphasis: 'hatch'` on cards and table rows, the hatched cells of a `status-grid`, and the lines of `steps`. Firefox lost most stripes of a repeating gradient whose colour is made with `color-mix()`.

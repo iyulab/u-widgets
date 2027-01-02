@@ -335,3 +335,14 @@ describe('chart.gantt', () => {
     expect(gantt({ data: [{ a: 'x' }] })).toEqual({});
   });
 });
+
+describe('a gantt’s midnight tick', () => {
+  const tick = (start: string, end: string, locale = 'en') => {
+    const option = toEChartsOption({ widget: 'chart.gantt', data: [{ r: 'A', s: start, e: end }], mapping: { y: 'r', start: 's', end: 'e' }, options: { locale } });
+    return (option.xAxis as { axisLabel: { formatter: (v: number, i: number) => string } }).axisLabel.formatter(new Date(2026, 11, 2).getTime(), 0);
+  };
+  it('is a date among hours, and a day’s number among days', () => {
+    expect(tick('2026-12-01T20:00:00', '2026-12-02T10:00:00')).toBe('12/2');
+    expect(tick('2026-12-01', '2026-12-20')).toBe('{d}');
+  });
+});

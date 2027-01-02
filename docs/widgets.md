@@ -598,6 +598,8 @@ the same row.
 - **`options.referenceLines`** with `axis: 'x'` draws a vertical line at a value or date
   (makespan, due date). `options.xFormat` formats the value/time axis — e.g.
   `"date"` on a time axis.
+- **On a low canvas the rows come first**: the words of a vertical line stand among the tick labels, row names are written smaller before
+  any is left out, and the lowest canvases drop the tick labels. A strip of one to four rows reads at 60 px.
 
 When `mapping` is omitted: first string → `y`, first two number or date-like fields →
 `start`/`end`, next string → `label`.
