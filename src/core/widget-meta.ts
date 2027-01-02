@@ -156,7 +156,7 @@ export const OPTION_DOCS: Readonly<Record<string, string>> = {
   valueAxisZero: 'Value axis reaches zero (default); false spans the data — for values far from zero (bar/line/area)',
   xAxisType: "'value' — points at their numeric x, 'time' — at their instant; not evenly spaced categories (line/area)",
   // table / list
-  pageSize: 'Rows per page',
+  pageSize: 'Rows per page; printed, the table has every row',
   compact: 'Compact display mode',
   searchable: 'Enable search filter',
   header: 'Show the column headers (default true); false draws the rows alone, the headers kept for a screen reader',

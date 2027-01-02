@@ -389,7 +389,7 @@ the figure itself takes the metric's `target` when it has none of its own.
 
 | Option | Type | Description |
 |---|---|---|
-| `pageSize` | `number` | 페이지당 행 수. 설정 시 하단 페이지 컨트롤 표시. |
+| `pageSize` | `number` | 페이지당 행 수. 설정 시 하단 페이지 컨트롤 표시. 인쇄하면 화면의 정렬 · 검색 그대로 모든 행이 찍히고(2,000행까지 — 넘으면 남은 수를 적는다) 컨트롤은 빠진다 |
 | `searchable` | `boolean` | 검색 입력 필드 표시 (기본: false) |
 | `header` | `boolean` | `false` — draws the rows alone, with no column headers on screen (they stay in the page for a screen reader, and a column cannot be sorted by clicking one); default true |
 | `sortable` | `boolean` | 컬럼 헤더 클릭으로 정렬 (기본: true) |

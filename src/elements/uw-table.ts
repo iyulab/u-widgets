@@ -12,8 +12,12 @@ import { isDateLikeString } from '../core/utils.js';
 import { checkMediaUrl } from '../core/media.js';
 import { delegate } from './delegate.js';
 import { scrollEdges, scrollEdgeStyles } from './scroll-edges.js';
+import { drawForPrint } from '../print.js';
 
 type SortDir = 'asc' | 'desc' | null;
+
+/** Rows a paged table prints. More would keep the browser from printing at all; the paper says how many are left out. */
+const MAX_PRINTED_ROWS = 2000;
 
 /**
  * <uw-table> — Data table widget.
@@ -554,6 +558,33 @@ export class UwTable extends LitElement {
   @state()
   private _focusedIdx = 0;
 
+  /** The page is being printed: every row is drawn, and no page buttons. */
+  @state()
+  private _printing = false;
+  private _stopPrinting?: () => void;
+
+  connectedCallback() {
+    super.connectedCallback();
+    this._stopPrinting = drawForPrint(this);
+  }
+
+  disconnectedCallback() {
+    this._stopPrinting?.();
+    this._printing = false;
+    super.disconnectedCallback();
+  }
+
+  /** @internal The browser takes the page as it stands when this returns. */
+  beginPrint() {
+    this._printing = true;
+    this.performUpdate();
+  }
+
+  /** @internal */
+  endPrint() {
+    this._printing = false;
+  }
+
   willUpdate(changed: Map<string, unknown>) {
     if (changed.has('spec')) {
       this._sortField = null;
@@ -608,9 +639,10 @@ export class UwTable extends LitElement {
     const sorted = this._sortField && this._sortDir ? this.sortData(filtered) : filtered;
     const totalPages = pageSize > 0 ? Math.max(1, Math.ceil(sorted.length / pageSize)) : 1;
     const page = Math.min(this._page, totalPages - 1);
-    const paged = pageSize > 0 ? sorted.slice(page * pageSize, (page + 1) * pageSize) : sorted;
+    const wholly = this._printing && totalPages > 1;
+    const paged = wholly ? sorted.slice(0, MAX_PRINTED_ROWS) : pageSize > 0 ? sorted.slice(page * pageSize, (page + 1) * pageSize) : sorted;
     const visible = maxItems !== undefined ? paged.slice(0, maxItems) : paged;
-    const hidden = paged.length - visible.length;
+    const hidden = (wholly ? sorted.length : paged.length) - visible.length;
     // select reports a row's index in spec.data — its position on screen changes with search, sort
     // and paging. Filtering and sorting keep the row objects, so identity maps them back.
     const sourceIndex = new Map<Record<string, unknown>, number>();
@@ -630,7 +662,7 @@ export class UwTable extends LitElement {
       </div>
     ` : nothing;
 
-    const paginationBar = pageSize > 0 && totalPages > 1 ? html`
+    const paginationBar = totalPages > 1 && !wholly ? html`
       <nav class="pagination" part="pagination" aria-label=${locale.tablePagination}>
         <button aria-label=${locale.previousPage} ?disabled=${page === 0} @click=${() => this._onPageChange(page - 1)}>${locale.prev}</button>
         <span aria-live="polite">${page + 1} / ${totalPages}</span>
