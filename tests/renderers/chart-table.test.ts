@@ -21,6 +21,16 @@ describe('the table of a chart', () => {
     expect(table({ widget: 'chart.scatter', data: [{ a: 1, b: 2 }], options: { xFormat: 'number:1', yFormat: 'number:2', ...names } })).toMatchObject({ columns: ['Hours', 'Machine'], rows: [['1.0', '2.00']] });
   });
 
+  it('heads a column as the spec names its field, before a series label and an axis name', () => {
+    const fieldLabels = { name: 'Punkt', value: 'LOF-Wert', start: 'Beginn', job: 'Auftrag', toString: 5 };
+    expect(table({ widget: 'chart.bar', data: [{ name: 'P1', value: 1, toString: 2 }], mapping: { x: 'name', y: ['value', 'toString'] }, options: { fieldLabels, series: [{ label: 'S' }], echarts: { xAxis: { name: 'X' } } } }))
+      .toMatchObject({ columns: ['Punkt', 'LOF-Wert', 'toString'] });
+    expect(table({ widget: 'chart.gantt', data: [{ machine: 'M1', job: 'A', start: 0, end: 3 }], mapping: { y: 'machine', label: 'job', start: 'start', end: 'end' }, options: { fieldLabels } })!.columns)
+      .toEqual(['machine', 'Auftrag', 'Beginn', 'end']);
+    expect(table({ widget: 'chart.treemap', data: [{ name: 'a', value: 1 }], options: { fieldLabels } })!.columns).toEqual(['Punkt', 'LOF-Wert']);
+    expect(table({ widget: 'chart.histogram', data: [{ value: 1 }, { value: 2 }], mapping: { value: 'value' }, options: { fieldLabels: { value: 'Load', count: 'Parts' } } })!.columns).toEqual(['Load', 'Parts']);
+  });
+
   it('writes an x that is measured in the locale, rounded like y — and a numeric category as it came', () => {
     const x = (spec: object, options: object = {}) => table({ data: [{ x: 16.666666666666668, y: 1.13 }], mapping: { x: 'x', y: 'y' }, ...spec, options: { locale: 'de', ...options } })!.rows[0]![0];
     expect(x({ widget: 'chart.line' }, { xAxisType: 'value' })).toBe('16,667');

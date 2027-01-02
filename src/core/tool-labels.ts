@@ -100,6 +100,7 @@ const EN: ToolLabels = {
     selected: 'Chosen category',
     lastValue: 'Last value',
     viewAsTable: 'Table button',
+    fieldLabels: 'Table headings',
     empty: 'Words when empty',
     xFormat: 'X-axis format',
     yFormat: 'Y-axis format',

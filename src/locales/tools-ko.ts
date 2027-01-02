@@ -80,6 +80,7 @@ export const toolLabelsKo: ToolLabels = {
     selected: '고른 항목',
     lastValue: '마지막 값 표시',
     viewAsTable: '표로 보기 단추',
+    fieldLabels: '표 머리글',
     empty: '비었을 때의 문구',
     xFormat: 'X축 서식',
     yFormat: 'Y축 서식',

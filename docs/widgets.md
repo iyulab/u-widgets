@@ -389,7 +389,7 @@ the figure itself takes the metric's `target` when it has none of its own.
 
 | Option | Type | Description |
 |---|---|---|
-| `pageSize` | `number` | 페이지당 행 수. 설정 시 하단 페이지 컨트롤 표시 |
+| `pageSize` | `number` | 페이지당 행 수. 설정 시 하단 페이지 컨트롤 표시. |
 | `searchable` | `boolean` | 검색 입력 필드 표시 (기본: false) |
 | `header` | `boolean` | `false` — draws the rows alone, with no column headers on screen (they stay in the page for a screen reader, and a column cannot be sorted by clicking one); default true |
 | `sortable` | `boolean` | 컬럼 헤더 클릭으로 정렬 (기본: true) |
@@ -456,6 +456,7 @@ empty list only — while there is no `data` yet, or when a search in the table 
 | `series` | `object[]` | bar, line, area | Per-series settings, in `mapping.y` order (with `mapping.color`, in the order its values first appear): `label` (the name in the legend and tooltip — the field name otherwise, which is often a source's code such as `PM`), `color`, `lineStyle` (`'solid'`, `'dashed'` or `'dotted'` as in `referenceLines`, or an ECharts `lineStyle` object such as `{ "type": "dashed", "width": 2 }`), `symbol`, `type`, `yAxisIndex` |
 | `lastValue` | `boolean` | line, area | A dot on each line's newest point with its value over it, in the value format and unit — where the series is now |
 | `viewAsTable` | `boolean` | all charts | A button over the chart, `Show as table`, that puts the table of its values in the chart's place and back. The table is always there for a screen reader, with or without the button — up to 200 rows, in the chart's formats, headed by the names of `series` and of the axes (`echarts.xAxis.name`) |
+| `fieldLabels` | `object` | all charts | Column headings of that table, by field: `{ "name": "Point", "value": "Peak load" }`. Nothing of it is drawn, so a category axis can stay without a name and still be read with one. It comes before a series' `label` and an axis name. A histogram's counts are `count`; a treemap's columns are `name` and `value` |
 | `empty` | `string \| true` | all charts | Words in place of the chart while `data` is an empty list — see [An empty list](#an-empty-list) |
 | `donut` | `boolean` | pie | Donut chart |
 | `center` | `{ label?, value? }` | pie (`donut`) | Words and a value written in the hole |

@@ -8,6 +8,8 @@
 - **`xAxisType: 'time'`** on a line or an area puts each point at its instant, so a gap of an hour is as wide as an hour. A solid line is not drawn across a hatched band of a measured x axis, from the value before it to the value after; a dashed or dotted one, an estimate, goes on.
 - **`checkSpec` says where a chart would not show what its data says**: a value below zero in a `chart.pie`, `chart.funnel` or `chart.treemap`; the dates or times of a `chart.line` or `chart.area` drawn evenly though they are not evenly spaced (one step more than twice another — a working week, months and a single missing reading pass); a point whose `x` is not what `options.xAxisType` places; and an `xAxisType` there is none of.
 
+- **`options.fieldLabels` names the columns of a chart's table of values** — `{ "name": "Point", "start": "Begin" }`. The table a screen reader gets was headed by field names wherever no axis name was drawn, and `start`, `end`, `label` and `color` of a gantt could not be named at all.
+
 ### Changed
 
 - **A gantt reads on a low canvas.** Where its rows are low, the room above the plot goes to the bars, the words of a vertical reference line stand among the tick labels (which make way for them), and every row keeps its name, in a smaller size. On the lowest canvases the tick labels go before the names do. A strip 72 px high drew bars of 2 px, and one of four rows lost two names without a sign.

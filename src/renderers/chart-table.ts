@@ -39,13 +39,16 @@ export function chartTable(spec: UWidgetSpec, words: { count: string; range: str
   const measured = formatOption(options.valueAxisFormat) ?? formatOption(options.horizontal ? options.xFormat : options.yFormat);
   // The name an axis is drawn with heads the column of what runs along it — a lone measure's too; a series' own label is nearer.
   const axes = options.echarts as Record<string, { name?: unknown } | undefined> | undefined;
+  // What the spec says a column is called wins over all of them: it is for the table alone, and need not fit beside the drawing.
+  const given = options.fieldLabels as Record<string, unknown> | undefined;
+  const labelOf = (field: string) => (given && typeof given === 'object' && Object.prototype.hasOwnProperty.call(given, field) ? formatOption(given[field]) : undefined);
   const axisName = (channel: string) => formatOption(axes?.[(channel === 'x') === !options.horizontal ? 'xAxis' : 'yAxis']?.name);
 
   if (widget === 'chart.histogram') {
     const { xAxis, series } = toEChartsOption(spec) as { xAxis?: { data: string[] }; series?: { data: number[] }[] };
     if (!xAxis || !series) return null;
-    const field = axisName('x') ?? (spec.mapping as UWidgetMapping | undefined)?.value ?? guessNumberField(data as Record<string, unknown>[]) ?? words.range;
-    return table([field, axisName('y') ?? words.count], xAxis.data.map((bin, i) => [bin, formatValue(series[0]!.data[i], measured ?? 'number', locale)]));
+    const field = (spec.mapping as UWidgetMapping | undefined)?.value ?? guessNumberField(data as Record<string, unknown>[]);
+    return table([(field && labelOf(field)) ?? axisName('x') ?? field ?? words.range, labelOf('count') ?? axisName('y') ?? words.count], xAxis.data.map((bin, i) => [bin, formatValue(series[0]!.data[i], measured ?? 'number', locale)]));
   }
 
   if (widget === 'chart.treemap') {
@@ -58,19 +61,19 @@ export function chartTable(spec: UWidgetSpec, words: { count: string; range: str
       }
     };
     walk(data, '');
-    return rows.length > 0 ? table(['name', 'value'], rows) : null;
+    return rows.length > 0 ? table(['name', 'value'].map((field) => labelOf(field) ?? field), rows) : null;
   }
 
   const rows = data.filter((row): row is Record<string, unknown> => row !== null && typeof row === 'object');
   if (rows.length === 0) return null;
   // A channel the mapping leaves out is guessed as the drawing guesses it — a gantt guesses all of them or none.
-  const given = spec.mapping as Record<string, unknown> | undefined;
-  const settled = given && (widget === 'chart.gantt' || (NEEDED[widget] ?? ['x', 'y']).every((channel) => given[channel] != null));
+  const mapped = spec.mapping as Record<string, unknown> | undefined;
+  const settled = mapped && (widget === 'chart.gantt' || (NEEDED[widget] ?? ['x', 'y']).every((channel) => mapped[channel] != null));
   const isCartesian = widget === 'chart.bar' || widget === 'chart.line' || widget === 'chart.area';
   const split = splitsSeries(spec);
   // The field that names the series is neither the category nor the value.
-  const sample = split ? rows.slice(0, 1).map((row) => ({ ...row, [String(given!.color)]: undefined })) : rows;
-  const mapping: Record<string, unknown> = { ...(settled ? {} : infer(widget, sample)), ...given };
+  const sample = split ? rows.slice(0, 1).map((row) => ({ ...row, [String(mapped!.color)]: undefined })) : rows;
+  const mapping: Record<string, unknown> = { ...(settled ? {} : infer(widget, sample)), ...mapped };
   // A heatmap's and a gantt's y is a category as well.
   const isName = (channel: string) => NAMES.has(channel) || (channel === 'y' && (widget === 'chart.heatmap' || widget === 'chart.gantt'));
   const fields = new Map<string, { head: string; name: boolean }>();
@@ -79,7 +82,7 @@ export function chartTable(spec: UWidgetSpec, words: { count: string; range: str
     [mapping[channel]].flat().forEach((field, i, all) => {
       if (typeof field !== 'string' || fields.has(field)) return;
       const series = channel === 'y' && !split && Array.isArray(options.series) ? (options.series as (ChartSeriesOption | undefined)[])[i] : undefined;
-      fields.set(field, { head: series?.label ?? ((channel === 'x' || channel === 'y') && all.length === 1 ? axisName(channel) : undefined) ?? field, name: isName(channel) });
+      fields.set(field, { head: labelOf(field) ?? series?.label ?? ((channel === 'x' || channel === 'y') && all.length === 1 ? axisName(channel) : undefined) ?? field, name: isName(channel) });
     });
   }
   if (fields.size === 0) return null;
@@ -89,14 +92,14 @@ export function chartTable(spec: UWidgetSpec, words: { count: string; range: str
   const times = isCartesian && xField !== undefined ? timeCategories(rows.map((row) => row[xField]), options) : undefined;
   const nameFormat = valued ? formatOption(options.categoryAxisFormat) ?? formatOption(options.horizontal ? options.yFormat : options.xFormat) : widget === 'chart.gantt' ? formatOption(options.xFormat) : undefined;
   // A scatter's two axes both measure, each in its own format.
-  const scattered = widget === 'chart.scatter' ? { [String(mapping.x)]: formatOption(options.xFormat), [String([mapping.y].flat()[0])]: formatOption(options.yFormat) } : {};
+  const scattered = new Map(widget === 'chart.scatter' ? [[String(mapping.x), formatOption(options.xFormat)], [String([mapping.y].flat()[0]), formatOption(options.yFormat)]] : []);
   // An x axis that measures writes its numbers as numbers; a category is written as it came — 2026 is a year, not 2,026.
   const measuresX = widget === 'chart.scatter' || (isCartesian && !options.horizontal && options.xAxisType === 'value');
   const write = (value: unknown, field: string, name: boolean, i: number): string => {
     if (value == null || value === '') return '—';
     if (field === xField && times) return times[i]!;
-    if (field === xField && measuresX && !nameFormat && !scattered[field] && Number.isFinite(Number(value))) return formatValue(Number(value), 'number', locale);
-    if (scattered[field]) return formatValue(value, scattered[field], locale);
+    if (field === xField && measuresX && !nameFormat && !scattered.get(field) && Number.isFinite(Number(value))) return formatValue(Number(value), 'number', locale);
+    if (scattered.get(field)) return formatValue(value, scattered.get(field), locale);
     if (name) return formatValue(value, nameFormat, locale);
     return typeof value === 'number' ? withUnit(formatValue(value, (valued ? measured : undefined) ?? 'number', locale), valued ? options.unit : undefined) : String(value);
   };
