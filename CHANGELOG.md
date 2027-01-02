@@ -6,6 +6,7 @@
 
 - **A reference line with an end is a band.** `to` beside `value` in `referenceLines` fills the stretch between them — a target range on the value axis, a shift along the time axis — with its `label` inside. `style: 'hatch'` draws it in diagonal lines: a stretch nothing is known of.
 - **`xAxisType: 'time'`** on a line or an area puts each point at its instant, so a gap of an hour is as wide as an hour. A solid line is not drawn across a hatched band of a measured x axis, from the value before it to the value after; a dashed or dotted one, an estimate, goes on.
+- **`checkSpec` says where a chart would not show what its data says**: a value below zero in a `chart.pie`, `chart.funnel` or `chart.treemap`; the dates or times of a `chart.line` or `chart.area` drawn evenly though they are not evenly spaced (one step more than twice another — a working week, months and a single missing reading pass); a point whose `x` is not what `options.xAxisType` places; and an `xAxisType` there is none of.
 
 ### Changed
 
@@ -14,6 +15,7 @@
 
 ### Fixed
 
+- **A value below zero is not drawn in a funnel, nor named in the legend of a pie or a funnel.** It has no share of a whole: a funnel drew it as a small step, and a pie, which drew no slice, kept its name in the legend in another slice's colour. The table of values and the description still hold it. A `select` from either chart now carries the row's `_index`.
 - **Stripes show in Firefox** — `emphasis: 'hatch'` on cards and table rows, the hatched cells of a `status-grid`, and the lines of `steps`. Firefox lost most stripes of a repeating gradient whose colour is made with `color-mix()`.
 
 ## [0.62.1] - 2026-12-31

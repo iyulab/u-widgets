@@ -1277,6 +1277,16 @@ function buildScatter(
   return result;
 }
 
+/**
+ * The named values a pie or a funnel draws. A value below zero has no share of a whole: it is left out of the drawing and of the
+ * legend, which would name a mark that is not there — `checkSpec` names the row. Each keeps its row in the data.
+ */
+function shares(data: Record<string, unknown>[], label: string, value: string, options: Record<string, unknown>): { name: string; value: number; rowIndex: number }[] {
+  return data
+    .map((row, rowIndex) => ({ name: String(row[label] ?? ''), value: Number(row[value] ?? 0), ...namedStyle(options, row[label]), rowIndex }))
+    .filter((share) => !(share.value < 0));
+}
+
 function buildPie(
   data: unknown,
   mapping: NormalizedMapping | undefined,
@@ -1289,11 +1299,7 @@ function buildPie(
 
   if (!labelField || !valueField) return {};
 
-  const pieData = data.map((row) => ({
-    name: String(row[labelField] ?? ''),
-    value: Number(row[valueField] ?? 0),
-    ...namedStyle(options, row[labelField]),
-  }));
+  const pieData = shares(data, labelField, valueField, options);
 
   const radius = options.donut ? ['40%', '70%'] : '50%';
   const seriesItem: Record<string, unknown> = {
@@ -1553,11 +1559,7 @@ function buildFunnel(
 
   if (!labelField || !valueField) return {};
 
-  const rows = (data as Record<string, unknown>[]).map((row) => ({
-    name: String(row[labelField] ?? ''),
-    value: Number(row[valueField] ?? 0),
-    ...namedStyle(options, row[labelField]),
-  }));
+  const rows = shares(data, labelField, valueField, options);
   // A stage far narrower than the widest has no room for its name inside: it is named beside it, on the right, with a
   // leader line — where a narrow stage leaves the funnel's box empty.
   const widest = Math.max(0, ...rows.map((r) => r.value));

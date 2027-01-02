@@ -141,7 +141,7 @@ describe('bundle size budget', () => {
     expect(size).toBeLessThan(28.75 * 1024);
   });
 
-  it('tools bundle (with its names chunk) is under 24.5 KB gzip', () => {
+  it('tools bundle (with its names chunk) is under 25.5 KB gzip', () => {
     const size = gzipSize(resolve(DIST, 'u-widgets-tools.js')) + gzipSize(resolve(DIST, toolLabelsChunk()));
     // includes EXAMPLES, WIDGET_OPTIONS, WIDGET_DATA_FIELDS, WIDGET_INFERENCE, OPTION_TYPES.
     // Re-baselined from 13 KB for chart.gantt's catalog entry, template and two examples (0.20.0,
@@ -173,7 +173,9 @@ describe('bundle size budget', () => {
     // checks: 23.19 KB measured.
     // Re-baselined from 23.5 KB for the waterfall's options beside `viewAsTable`: 23.51 KB measured.
     // Re-baselined from 24 KB for `empty` on every list and chart, and the check of lines over a time axis: 24.11 KB measured.
-    expect(size).toBeLessThan(24.5 * 1024);
+    // Re-baselined from 24.5 KB for the checks of a chart that would not show what its data says (values below zero, uneven times,
+    // points without a place) beside the bands' fields: 25.14 KB measured.
+    expect(size).toBeLessThan(25.5 * 1024);
   });
 
   it('static bundle is under 25.5 KB gzip and brings no element with it', () => {

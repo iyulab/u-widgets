@@ -29,12 +29,12 @@ Only `widget` is required. Everything else is optional or auto-inferred.
 | `chart.bar` | Bar chart | `x`, `y`, `color?` (a series per value) |
 | `chart.line` | Line chart | `x`, `y`, `color?` (a series per value) |
 | `chart.area` | Area chart | `x`, `y`, `color?` (a series per value) |
-| `chart.pie` | Pie / donut chart | `label`, `value` |
+| `chart.pie` | Pie / donut chart — a value below zero has no share and is not drawn; `checkSpec` names it | `label`, `value` |
 | `chart.scatter` | Scatter plot | `x`, `y` |
 | `chart.radar` | Radar chart | `axis`, `y` (one polygon per field) |
 | `chart.heatmap` | 히트맵 | `x`, `y`, `value` |
 | `chart.box` | 박스플롯 | `x`, `y` (five fields: min, q1, median, q3, max) |
-| `chart.funnel` | 깔때기 차트 | `label`, `value` |
+| `chart.funnel` | 깔때기 차트 — 0보다 작은 값은 그리지 않으며 `checkSpec`이 알립니다 | `label`, `value` |
 | `chart.waterfall` | 폭포 차트 | `x`, `y`, `total?`, `tone?` |
 | `chart.treemap` | 트리맵 | — (uses `name`, `value`, `children` in the data) |
 | `chart.histogram` | Histogram (auto-binning) | `value` (or a flat `number[]`) |

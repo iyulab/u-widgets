@@ -6,6 +6,7 @@ import { checkMediaUrl, getMediaOrigins } from './media.js';
 import { FRAMES, isFrame } from './frame.js';
 import { infer } from './infer.js';
 import { toRows } from './tabular.js';
+import { parseDateText } from './format.js';
 import { placeAmong, readTimes } from './times.js';
 
 /** The options every widget reads, whatever its own list says: the frame it is drawn in, and whether that frame is compact (`u-widget` applies both to any widget). */
@@ -83,7 +84,7 @@ function checkCatalog(obj: Record<string, unknown>, known: readonly string[]): {
   }
 
   warnings.push(...mediaWarnings(widget, obj.data), ...linkWarnings(widget, obj));
-  warnings.push(...timeLineWarnings(widget, obj));
+  warnings.push(...timeLineWarnings(widget, obj), ...shareWarnings(widget, obj), ...xPlaceWarnings(widget, obj));
   // A chart may be drawn wholly through `options.echarts`, its rows left empty.
   if (widget.startsWith('chart.') && Array.isArray(obj.data) && obj.data.length === 0 && !(options as Record<string, unknown> | undefined)?.echarts && !(options as Record<string, unknown> | undefined)?.empty) warnings.push(`data is empty — ${widget} draws nothing until it has rows`);
 
@@ -160,6 +161,84 @@ function timeLineWarnings(widget: string, obj: Record<string, unknown>): string[
     if (at === null) return [`${where} is outside the times of the data — the line is not drawn`];
     return at === undefined ? [`${where} is not a time — write it as the data writes "${x}"`] : [];
   });
+}
+
+/** The rows of a chart with the field `channel` reads — mapped, or guessed as the chart guesses it. */
+function readChannel(widget: string, obj: Record<string, unknown>, channel: 'x' | 'value'): { field: string; values: unknown[] } | undefined {
+  const data = toRows(widget, obj.data);
+  if (!Array.isArray(data)) return undefined;
+  const field = (obj.mapping as Record<string, unknown> | undefined)?.[channel] ?? (infer(widget, data as Record<string, unknown>[]) as Record<string, unknown> | undefined)?.[channel];
+  return typeof field === 'string' ? { field, values: data.map((row) => (row as Record<string, unknown> | null)?.[field]) } : undefined;
+}
+
+const andMore = (count: number) => (count > 1 ? ` (and ${count - 1} more)` : '');
+
+/** The first of the rows at `places`, and how many more there are. */
+const rowsAt = (places: readonly number[], { field, values }: { field: string; values: unknown[] }) =>
+  `data[${places[0]}].${field} ${JSON.stringify(values[places[0]!])}${andMore(places.length)}`;
+
+/** The values of a pie, a funnel or a treemap below zero, which have no share of a whole and are not drawn. */
+function shareWarnings(widget: string, obj: Record<string, unknown>): string[] {
+  const isBelow = (value: unknown) => Number(value) < 0;
+  let named: string | undefined;
+  if (widget === 'chart.treemap') {
+    const below: string[] = [];
+    const walk = (nodes: unknown, at: string) => {
+      if (Array.isArray(nodes)) nodes.forEach((node: { value?: unknown; children?: unknown } | null, i) => {
+        if (isBelow(node?.value)) below.push(`${at}[${i}].value ${JSON.stringify(node!.value)}`);
+        walk(node?.children, `${at}[${i}].children`);
+      });
+    };
+    walk(obj.data, 'data');
+    named = below[0] && below[0] + andMore(below.length);
+  } else if (widget === 'chart.pie' || widget === 'chart.funnel') {
+    const read = readChannel(widget, obj, 'value');
+    const below = read?.values.flatMap((value, i) => (isBelow(value) ? [i] : [])) ?? [];
+    named = below.length ? rowsAt(below, read!) : undefined;
+  }
+  return named ? [`${named} is below zero — ${widget} does not draw it, and the rest fill the whole; chart.bar draws values on both sides of zero`] : [];
+}
+
+/** Where a line or an area puts its points along x, against where the data has them. */
+function xPlaceWarnings(widget: string, obj: Record<string, unknown>): string[] {
+  const { xAxisType = 'category', horizontal } = (obj.options ?? {}) as { xAxisType?: unknown; horizontal?: unknown };
+  const read = (widget === 'chart.line' || widget === 'chart.area') && !horizontal ? readChannel(widget, obj, 'x') : undefined;
+  if (!read) return [];
+  const times = readTimes(read.values);
+  if (xAxisType === 'category') {
+    const uneven = times && unevenSteps(times);
+    return uneven ? [`the times in "${read.field}" are unevenly spaced (the longest step is ${uneven} times the shortest) and are drawn evenly — options.xAxisType: "time" puts each point at its time`] : [];
+  }
+  if (xAxisType !== 'time' && xAxisType !== 'value') return [];
+  const isPlaced = xAxisType === 'time'
+    ? (x: unknown) => x instanceof Date || Number.isFinite(x) || (typeof x === 'string' && parseDateText(x) !== null)
+    : (x: unknown) => x != null && x !== '' && Number.isFinite(Number(x));
+  const lost = read.values.flatMap((x, i) => (isPlaced(x) ? [] : [i]));
+  if (!lost.length) return [];
+  return [`${rowsAt(lost, read)} is not a ${xAxisType === 'time' ? 'time' : 'number'} — with options.xAxisType: "${xAxisType}" the point is not drawn${times ? '; "time" places dates and times' : ''}`];
+}
+
+const DAY = 86_400_000;
+
+/**
+ * How many times longer the longest step between `times` is than the shortest, where that is more than twice — a month is not always as
+ * long as the next, and one reading may be missing. Days without a weekend among them are held to that in working days.
+ */
+function unevenSteps(times: readonly Date[]): number | undefined {
+  // Days counted from a Monday, without the hour a clock change adds or takes.
+  const days = times.map((t) => Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / DAY - 4);
+  const weekday = (day: number) => ((day % 7) + 7) % 7;
+  const working = times.every((t, i) => t.getHours() + t.getMinutes() + t.getSeconds() === 0 && weekday(days[i]!) < 5);
+  if (working && spread(days.map((day) => Math.floor(day / 7) * 5 + weekday(day))) <= 2) return undefined;
+  const ratio = spread(times.map(Number));
+  return ratio > 2 ? Math.round(ratio) : undefined;
+}
+
+/** The longest step between neighbours among `places` over the shortest; 1 where there are not two steps to compare. */
+function spread(places: readonly number[]): number {
+  const sorted = [...new Set(places)].sort((a, b) => a - b);
+  const steps = sorted.slice(1).map((place, i) => place - sorted[i]!);
+  return steps.length < 2 ? 1 : steps.reduce((a, b) => Math.max(a, b)) / steps.reduce((a, b) => Math.min(a, b));
 }
 
 /** What a list of settings is called where the check names it — the fields each item takes are in `OPTION_TYPES[key].items`. */

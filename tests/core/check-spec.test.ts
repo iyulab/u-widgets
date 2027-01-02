@@ -174,3 +174,52 @@ describe('checkSpec — options that take a word or an object besides', () => {
     expect(warn('chart.histogram', { colors: { Late: '#111' } })[0]).toContain('options.colors should be a list of strings');
   });
 });
+
+describe('checkSpec — a chart that would not show what the data says', () => {
+  const warned = (spec: object) => checkSpec(spec).warnings;
+
+  it('names a value below zero in a pie, a funnel and a treemap, mapped or guessed', () => {
+    const data = [{ n: 'a', v: 5 }, { n: 'b', v: -3 }, { n: 'c', v: -1 }];
+    for (const widget of ['chart.pie', 'chart.funnel']) {
+      expect(warned({ widget, data, mapping: { label: 'n', value: 'v' } })).toEqual([expect.stringContaining('data[1].v -3 (and 1 more) is below zero')]);
+      expect(warned({ widget, data })).toHaveLength(1);
+      expect(warned({ widget, data: [{ n: 'a', v: 5 }, { n: 'b', v: 0 }] })).toEqual([]);
+    }
+    expect(warned({ widget: 'chart.bar', data })).toEqual([]);
+    const tree = [{ name: 'A', value: 5 }, { name: 'B', children: [{ name: 'C', value: 2 }, { name: 'D', value: -3 }] }];
+    expect(warned({ widget: 'chart.treemap', data: tree })).toEqual([expect.stringContaining('data[1].children[1].value -3 is below zero')]);
+  });
+
+  const line = (x: unknown[], options: object = {}, widget = 'chart.line') => warned({ widget, data: x.map((t, i) => ({ t, v: i })), mapping: { x: 't', y: 'v' }, options });
+
+  it('says that uneven times are drawn evenly, and what places them', () => {
+    const uneven = ['2026-01-01', '2026-01-02', '2026-06-01'];
+    expect(line(uneven)).toEqual([expect.stringMatching(/"t" are unevenly spaced.*150 times.*xAxisType: "time"/)]);
+    expect(line([...uneven].reverse(), { xAxisType: 'category' }, 'chart.area')).toHaveLength(1);
+    expect(line(['2026-01-05T09:00:00', '2026-01-05T09:10:00', '2026-01-05T12:00:00'])).toHaveLength(1);
+    // A bar stands for its date; nothing is read from the slope between two.
+    expect(line(uneven, {}, 'chart.bar')).toEqual([]);
+  });
+
+  it('says nothing of months, working days, a missing reading, repeated times, or what is not a time', () => {
+    for (const x of [
+      ['2026-01-01', '2026-02-01', '2026-03-01', '2026-04-01'],
+      ['2026-01-08', '2026-01-09', '2026-01-12', '2026-01-13'],
+      ['2026-01-02T00:00:00', '2026-01-03T00:00:00', '2026-01-05T00:00:00'],
+      ['2026-01-01', '2026-01-01', '2026-01-02', '2026-01-02', '2026-01-03'],
+      ['2026-01-01', '2026-06-01'],
+      ['Q1', 'Q2', 'Q3'],
+    ]) expect(line(x), x.join()).toEqual([]);
+  });
+
+  it('names a point the axis has no place for', () => {
+    expect(line(['2026-01-01', 'later'], { xAxisType: 'time' })).toEqual([expect.stringContaining('data[1].t "later" is not a time')]);
+    expect(line(['2026-01-01', '2026-01-02'], { xAxisType: 'value' })).toEqual([expect.stringMatching(/data\[0\]\.t "2026-01-01" \(and 1 more\) is not a number.*"time" places dates/)]);
+    expect(line([0, '62.5', 300], { xAxisType: 'value' })).toEqual([]);
+    expect(line(['2026-01-01', '2026-01-02', '2026-06-01'], { xAxisType: 'time' })).toEqual([]);
+  });
+
+  it('refuses an x axis type it does not have', () => {
+    expect(line(['a', 'b'], { xAxisType: 'tiem' })).toEqual([expect.stringContaining('options.xAxisType should be one of')]);
+  });
+});
