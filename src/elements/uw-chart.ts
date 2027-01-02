@@ -480,9 +480,10 @@ export class UwChart extends LitElement {
     return this._chart ? layEndLabels(this._chart, this._endLabels, measureText) : [];
   }
 
-  /** What of the canvas's size the option was built for — a waterfall wraps its names to its width, a pie parts from its legend. */
+  /** What of the canvas's size the option was built for — a waterfall wraps its names to its width, a pie parts from its legend, the words of bands keep clear of each other. */
   private _layoutOf(size: ChartSize | undefined): string {
-    return chartLayoutKey(size) + (this.spec?.widget === 'chart.waterfall' ? `:${size?.width}` : this.spec?.widget === 'chart.pie' || this.spec?.widget === 'chart.gantt' ? `:${size?.width}:${size?.height}` : '');
+    return chartLayoutKey(size) + (this.spec?.widget === 'chart.waterfall' ? `:${size?.width}` : this.spec?.widget === 'chart.pie' || this.spec?.widget === 'chart.gantt' ? `:${size?.width}:${size?.height}`
+      : (this.spec?.options?.referenceLines as { to?: unknown }[] | undefined)?.some?.((line) => line?.to !== undefined) ? `:${size?.width}` : '');
   }
 
   private _canvasSize(): ChartSize | undefined {

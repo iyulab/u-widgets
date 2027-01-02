@@ -78,7 +78,7 @@ describe('checkSpec', () => {
       },
     }).warnings;
     expect(warnings).toEqual([
-      'options.referenceLines[0].lineStyle is not a field of a reference line — it takes axis, value, label, color, style',
+      'options.referenceLines[0].lineStyle is not a field of a reference line — it takes axis, value, to, label, color, style',
       'options.referenceLines[1].axis should be one of "x", "y", not "z"',
       'options.series[0].lineStyle should be one of "solid", "dashed", "dotted", not "dash"',
     ]);
@@ -88,9 +88,9 @@ describe('checkSpec', () => {
     const warn = (options: Record<string, unknown>) => checkSpec({ widget: 'chart.line', data: [{ x: 'a', y: 1 }], options }).warnings;
     // the ECharts shape a reference line is often written in: none of its words are the ones a reference line takes
     expect(warn({ referenceLines: [{ type: 'line', yAxis: 20, lineStyle: { type: 'dashed' }, label: { formatter: '20' } }] })).toEqual([
-      'options.referenceLines[0].type is not a field of a reference line — it takes axis, value, label, color, style',
-      'options.referenceLines[0].yAxis is not a field of a reference line — it takes axis, value, label, color, style',
-      'options.referenceLines[0].lineStyle is not a field of a reference line — it takes axis, value, label, color, style',
+      'options.referenceLines[0].type is not a field of a reference line — it takes axis, value, to, label, color, style',
+      'options.referenceLines[0].yAxis is not a field of a reference line — it takes axis, value, to, label, color, style',
+      'options.referenceLines[0].lineStyle is not a field of a reference line — it takes axis, value, to, label, color, style',
       'options.referenceLines[0].label should be a string, not {"formatter":"20"}',
     ]);
     // an object where the list goes: the chart calls a list's method on it and draws nothing
@@ -104,7 +104,7 @@ describe('checkSpec', () => {
   it('says the fields of a list option in the metadata the catalog and the tools read', () => {
     const referenceLines = getWidgetOptions('chart.line').find((o) => o.key === 'referenceLines')!;
     expect(referenceLines.type).toBe('object[]');
-    expect(Object.keys(referenceLines.items ?? {})).toEqual(['axis', 'value', 'label', 'color', 'style']);
+    expect(Object.keys(referenceLines.items ?? {})).toEqual(['axis', 'value', 'to', 'label', 'color', 'style']);
     expect(referenceLines.items!.axis!.enum).toEqual(['x', 'y']);
     // the description a model reads says the shape of an item, as the other list options' do
     expect(referenceLines.desc).toContain('{value, axis?');

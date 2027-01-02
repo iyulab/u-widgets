@@ -144,12 +144,17 @@ function linkWarnings(widget: string, spec: Record<string, unknown>): string[] {
 function timeLineWarnings(widget: string, obj: Record<string, unknown>): string[] {
   const options = obj.options as { referenceLines?: unknown; horizontal?: unknown; xAxisType?: unknown } | undefined;
   if (!/^chart\.(bar|line|area)$/.test(widget) || !Array.isArray(options?.referenceLines) || options.horizontal || options.xAxisType === 'value') return [];
+  if (options.xAxisType === 'time') {
+    // The axis widens to reach a line; only one that is not a time has no place on it.
+    return options.referenceLines.flatMap((line, i) => (line?.axis !== 'x' ? [] : (['value', 'to'] as const).flatMap((end) => (
+      typeof line[end] === 'string' && !readTimes([line[end]]) ? [`options.referenceLines[${i}].${end} ${JSON.stringify(line[end])} is not a time — it is not drawn`] : []))));
+  }
   const data = toRows(widget, obj.data);
   const x = ((obj.mapping ?? infer(widget, data as Record<string, unknown>[])) as { x?: string } | undefined)?.x;
   const times = x && Array.isArray(data) ? readTimes(data.map((row) => (row as Record<string, unknown> | null)?.[x])) : undefined;
   if (!times) return [];
   return options.referenceLines.flatMap((line, i) => {
-    if (line?.axis !== 'x' || typeof line.value !== 'string') return [];
+    if (line?.axis !== 'x' || line.to !== undefined || typeof line.value !== 'string') return [];
     const at = placeAmong(times, line.value);
     const where = `options.referenceLines[${i}].value ${JSON.stringify(line.value)}`;
     if (at === null) return [`${where} is outside the times of the data — the line is not drawn`];

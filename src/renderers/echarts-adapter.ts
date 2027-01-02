@@ -192,7 +192,7 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
 
   if (isCartesian) reachReferenceLines(result, options);
   if (widget === 'chart.scatter') reachMeasuredAxes(result, ['xAxis', 'yAxis']);
-  else if (widget === 'chart.gantt' || (isCartesian && options.xAxisType === 'value')) reachMeasuredAxes(result, ['xAxis']);
+  else if (widget === 'chart.gantt' || (isCartesian && (options.xAxisType === 'value' || options.xAxisType === 'time'))) reachMeasuredAxes(result, ['xAxis']);
 
   // valueAxis: false — the bars carry their values (showLabel), so the axis beside them says nothing more.
   if ((isCartesian || waterfall) && options.valueAxis === false) {
@@ -207,6 +207,7 @@ export function toEChartsOption(spec: UWidgetSpec, size?: ChartSize, textWidth?:
 
   if (result.xAxis && result.yAxis) fitCartesianGrid(result, textWidth);
   if (chartLayoutKey(size)) applyCompactLayout(result, widget, options, size!, textWidth);
+  if (size && size.width > 0) fitBandLabels(result, size, textWidth);
   if (widget === 'chart.gantt' && result.yAxis && size && size.width > 0 && size.height > 0) fitGanttRows(result, size, textWidth);
   if (widget === 'chart.pie' && size && size.width > 0 && size.height > 0) {
     partPieAndLegend(result, options, size, textWidth);
@@ -745,8 +746,8 @@ function seriesLineStyle(value: unknown, index: number): Record<string, unknown>
 function reachReferenceLines(result: Record<string, unknown>, options: Record<string, unknown>): void {
   const key = options.horizontal ? 'xAxis' : 'yAxis';
   const lines = ((options.referenceLines as ReferenceLineOption[] | undefined) ?? [])
-    .filter((rl) => (rl.axis ?? 'y') === key[0] && typeof rl.value === 'number')
-    .map((rl) => rl.value as number);
+    .filter((rl) => (rl.axis ?? 'y') === key[0])
+    .flatMap((rl) => [rl.value, rl.to].filter((v): v is number => typeof v === 'number'));
   const series = (result.series as Record<string, unknown>[] | undefined) ?? [];
   if (!lines.length || series.some((s) => s.stack)) return;
   const data = series
@@ -763,7 +764,10 @@ function reachReferenceLines(result: Record<string, unknown>, options: Record<st
 /** The same for the axes that measure besides a cartesian chart's value axis: a gantt's x, a line's over numbers, both of a scatter. */
 function reachMeasuredAxes(result: Record<string, unknown>, keys: readonly ('xAxis' | 'yAxis')[]): void {
   const series = (result.series as Record<string, unknown>[] | undefined) ?? [];
-  const marks = series.flatMap((s) => ((s.markLine as { data?: Record<string, unknown>[] } | undefined)?.data ?? []));
+  const marks = series.flatMap((s) => [
+    ...((s.markLine as { data?: Record<string, unknown>[] } | undefined)?.data ?? []),
+    ...((s.markArea as { data?: Record<string, unknown>[][] } | undefined)?.data ?? []).flat(),
+  ]);
   const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
   for (const key of keys) {
     const dim = key === 'xAxis' ? 0 : 1;
@@ -849,6 +853,106 @@ function buildMarkLine(
   };
 }
 
+/** The fill of a band that is hatched, given its colour once the theme is known (`applyChartTheme`). */
+export const HATCHED = Symbol('hatched');
+
+/** The references of a chart on one of its series: lines, and — where one ends somewhere else (`to`) — bands. */
+function drawReferences(series: Record<string, unknown>, references: ReferenceLineOption[], ...place: Parameters<typeof buildMarkLine> extends [unknown, ...infer P] ? P : never): void {
+  const [toX = (v: number | string): unknown => v] = place;
+  const lines = references.filter((rl) => rl.to === undefined);
+  const bands = references.filter((rl) => rl.to !== undefined);
+  if (lines.length > 0) series.markLine = buildMarkLine(lines, ...place);
+  if (bands.length === 0) return;
+  series.markArea = {
+    silent: true,
+    data: bands.map((band) => {
+      const end = (value: number | string) => (band.axis === 'x' ? { xAxis: toX(value) } : { yAxis: value });
+      return [{
+        ...end(band.value),
+        itemStyle: { ...(band.color && { color: band.color }), opacity: band.style === 'hatch' ? 0.5 : 0.14, ...(band.style === 'hatch' && { [HATCHED]: true }) },
+        label: band.label ? { formatter: band.label, position: band.axis === 'x' ? 'insideTop' : 'insideTopLeft', ...(band.color && { color: band.color }) } : { show: false },
+      }, end(band.to!)];
+    }),
+  };
+}
+
+/** About how much of a chart's width its value axis and margins take. */
+const BESIDE_PLOT = 60;
+
+/**
+ * The words of bands along the x axis, where the canvas has the width for them: each over the middle of its band, held inside the plot at its
+ * ends, and left out where they would be written over the words of a band before it.
+ */
+function fitBandLabels(result: Record<string, unknown>, size: ChartSize, textWidth?: TextWidth): void {
+  type End = { xAxis?: unknown; label?: { formatter?: string; position?: string; show?: boolean } };
+  const series = (result.series as Record<string, unknown>[] | undefined) ?? [];
+  const bands = series.flatMap((s) => (s.markArea as { data: [End, End][] } | undefined)?.data ?? []).filter(([from]) => from.xAxis !== undefined && from.label?.formatter);
+  const axis = [result.xAxis].flat()[0] as { type?: string; data?: unknown[]; min?: number; max?: number } | undefined;
+  if (bands.length === 0 || !axis) return;
+  const ends = bands.flatMap(([from, to]) => [Number(from.xAxis), Number(to.xAxis)]);
+  const points = axis.data ? [-0.5, axis.data.length - 0.5] : [...ends, ...series.flatMap((s) => (s.data as unknown[]).flatMap((d) => {
+    const value = (d as { value?: unknown } | null)?.value ?? d;
+    return Array.isArray(value) && typeof value[0] === 'number' ? [value[0]] : [];
+  }))];
+  const lo = axis.min ?? points.reduce((a, b) => Math.min(a, b)), hi = axis.max ?? points.reduce((a, b) => Math.max(a, b));
+  const plot = Math.max(1, size.width - BESIDE_PLOT), px = (x: unknown) => ((Number(x) - lo) / (hi - lo || 1)) * plot;
+  let taken = -Infinity;
+  for (const [from, to] of [...bands].sort(([a], [b]) => Number(a.xAxis) - Number(b.xAxis))) {
+    const label = from.label!;
+    const [left, right] = [px(from.xAxis), px(to.xAxis)].sort((a, b) => a - b) as [number, number];
+    const wide = textWidth?.(label.formatter!) ?? roughWidth(label.formatter!);
+    const middle = (left + right - wide) / 2;
+    const at = middle < 0 ? left : middle + wide > plot ? right - wide : middle;
+    if (at < taken) { label.show = false; continue; }
+    if (at !== middle) label.position = at === left ? 'insideTopLeft' : 'insideTopRight';
+    taken = at + wide + 6;
+  }
+}
+
+/** Milliseconds of a time as data writes it — text, a Date, or the number itself. */
+function instantOf(value: unknown): number | null {
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  return typeof value === 'string' ? parseDateText(value)?.getTime() ?? null : null;
+}
+
+/** References over an axis of time, at their instants; one not written as a time is left out. */
+function linesAtInstants(lines: ReferenceLineOption[], options: Record<string, unknown>): ReferenceLineOption[] {
+  const format = formatOption(options.xFormat) ?? formatOption(options.categoryAxisFormat) ?? 'datetime';
+  return lines.flatMap((rl) => {
+    if (rl.axis !== 'x') return [rl];
+    const value = instantOf(rl.value), to = rl.to === undefined ? undefined : instantOf(rl.to);
+    if (value === null || to === null) return [];
+    return [{ ...rl, value, ...(to !== undefined ? { to } : { label: rl.label || formatValue(localIsoString(value), format, options.locale as string | undefined) }) }];
+  });
+}
+
+/**
+ * A hatched stretch of the x axis is one nothing is known of: a line is not drawn from the value before it to the value after. A dashed or
+ * dotted line says itself that it is an estimate, and goes on.
+ */
+function breakAtHatches(series: Record<string, unknown>[], references: ReferenceLineOption[]): void {
+  const holes = references.filter((rl) => rl.axis === 'x' && rl.style === 'hatch' && rl.to !== undefined)
+    .map((rl) => [Number(rl.value), Number(rl.to)].sort((a, b) => a - b) as [number, number]);
+  if (holes.length === 0) return;
+  for (const s of series) {
+    const dash = (s.lineStyle as { type?: unknown } | undefined)?.type;
+    if (dash !== undefined && dash !== 'solid') continue;
+    const at = (d: unknown) => ((d as { value?: unknown } | null)?.value ?? d) as [number | null, unknown];
+    const points = (s.data as unknown[]).map((d, rowIndex) => (Array.isArray(d) ? { value: d, rowIndex } : d));
+    // Rows of other series are gaps only because this line joins over them.
+    const own = s.connectNulls ? points.filter((d) => at(d)[1] != null) : points;
+    const broken = own.flatMap((d, i) => {
+      const [x] = at(d), before = i > 0 ? at(own[i - 1])[0] : null;
+      const hole = x === null || before === null ? undefined : holes.find(([from, to]) => before <= from && x >= to);
+      return hole ? [{ value: [hole[0], null], symbol: 'none' }, d] : [d];
+    });
+    if (broken.length === own.length) continue;
+    s.data = broken;
+    delete s.connectNulls;
+  }
+}
+
 /**
  * Reference lines over an axis whose categories are times: a line given a time goes to the category it falls on, or the
  * nearest one — its value is what the data holds, not the words the axis writes in the reader's locale. One outside the
@@ -861,6 +965,18 @@ function linesAtTimes(lines: ReferenceLineOption[], xValues: unknown[], options:
   // A day given to an axis of moments is written as the day it is.
   const say = (value: number | string) => formatValue(value, format ?? (String(value).length > 10 ? timesFormat(times) : 'date'), options.locale as string | undefined);
   return lines.flatMap((rl) => {
+    if (rl.axis === 'x' && rl.to !== undefined) {
+      // A band reaches from edge to edge where it goes past the data, and is left out where it lies past it whole.
+      const first = times[0]!.getTime(), last = times[times.length - 1]!.getTime();
+      const ends = [rl.value, rl.to].map(instantOf);
+      if (ends.some((end) => end === null)) return [rl];
+      const [from, to] = (ends as number[]).sort((a, b) => a - b) as [number, number];
+      if (to < Math.min(first, last) || from > Math.max(first, last)) return [];
+      const edge = (value: number | string, end: number) => placeAmong(times, value) ?? (end < Math.min(first, last) === first <= last ? 0 : times.length - 1);
+      const value = edge(rl.value, ends[0]!), end = edge(rl.to, ends[1]!);
+      // Within one category there is no stretch to fill.
+      return value === end ? [] : [{ ...rl, value, to: end }];
+    }
     const at = rl.axis === 'x' ? placeAmong(times, rl.value) : undefined;
     if (at === undefined) return [rl];
     if (at === null) return [];
@@ -885,15 +1001,19 @@ function buildCartesian(
   if (!xGiven || yGiven.length === 0) return {};
 
   const split = color ? splitSeries(data, xGiven, yGiven, color) : undefined;
-  const rows: Record<string, unknown>[] = split?.rows ?? data;
   const xField = split ? 'x' : xGiven;
+  // On an axis of time a row stands at its instant.
+  const rows: Record<string, unknown>[] = !options.horizontal && options.xAxisType === 'time'
+    ? (split?.rows ?? data as Record<string, unknown>[]).map((row) => ({ ...row, [xField]: instantOf(row[xField]) }))
+    : split?.rows ?? data;
   const yFields = split?.fields ?? yGiven;
 
   const horizontal = !!options.horizontal;
   const xValues = rows.map((row) => row[xField]);
   const categories = timeCategories(xValues, options) ?? xValues.map((x) => String(x ?? ''));
   // A numeric x axis — points at their x values, not evenly spaced categories: a profile over uneven times.
-  const valueX = !horizontal && options.xAxisType === 'value';
+  const timeX = !horizontal && options.xAxisType === 'time';
+  const valueX = timeX || (!horizontal && options.xAxisType === 'value');
   const point = (row: Record<string, unknown>, val: unknown) => {
     const x = row[xField];
     return valueX ? [x == null || x === '' ? null : Number(x), val] : val;
@@ -968,7 +1088,9 @@ function buildCartesian(
 
   // A horizontal chart lists its categories top to bottom in the data's order, as text reads — ECharts would start
   // the category axis at the bottom, putting a ranking's first entry last.
-  const catAxis: Record<string, unknown> = valueX
+  const catAxis: Record<string, unknown> = timeX
+    ? { type: 'time', ...timeAxisLabel(xValues.filter((x): x is number => typeof x === 'number'), options) }
+    : valueX
     // `scale`: an x value axis starts at the data, not at zero (years, timestamps).
     ? { type: 'value', scale: true }
     : { type: 'category', data: categories, ...(horizontal && { inverse: true }) };
@@ -996,7 +1118,8 @@ function buildCartesian(
     xAxis: horizontal ? valAxis : catAxis,
     yAxis: yAxisConfig,
     series: seriesItems,
-    tooltip: { trigger: 'axis' },
+    // Beside an axis of time the default is left to ECharts, which would write these values its own way.
+    tooltip: { trigger: 'axis', ...(timeX && { valueFormatter: localeFormatters(options.locale as string | undefined).valueFormatter }) },
   };
 
   // A split series is named nowhere else, so its name is written even where there is one.
@@ -1016,11 +1139,12 @@ function buildCartesian(
 
   // Reference lines → ECharts markLine on first series
   const given = options.referenceLines as ReferenceLineOption[] | undefined;
-  const refLines = Array.isArray(given) && !horizontal && !valueX ? linesAtTimes(given, xValues, options) : given;
+  const refLines = !Array.isArray(given) || horizontal ? given : timeX ? linesAtInstants(given, options) : valueX ? given : linesAtTimes(given, xValues, options);
+  if (valueX && type === 'line' && Array.isArray(refLines)) breakAtHatches(seriesItems, refLines);
   if (Array.isArray(refLines) && refLines.length > 0 && seriesItems.length > 0) {
     // A horizontal chart's category axis is inverted (first category on top), as a gantt's rows are — 'start' is
     // the top of a vertical line there, while 'end' would sit on the value axis's tick labels.
-    seriesItems[0].markLine = buildMarkLine(refLines, undefined, options.horizontal ? 'start' : 'end', (value) => {
+    drawReferences(seriesItems[0], refLines, undefined, options.horizontal ? 'start' : 'end', (value) => {
       // A y line's label sits above one of its ends, inside the plot, where the data there stays under the line — the
       // right end first; with the data reaching the line at both ends, past the plot's right edge (the layout leaves
       // room for it there) rather than over a bar.
@@ -1147,7 +1271,7 @@ function buildScatter(
     // An x line past the points stands at the plot's right end with its label over it, where a y line's label goes otherwise.
     const right = Math.max(...refLines.filter((rl) => rl.axis === 'x').map((rl) => Number(rl.value)));
     const crowded = data.every((row) => Number(row[xField]) < right);
-    firstSeries.markLine = buildMarkLine(refLines, undefined, 'end', () => (crowded ? 'insideStartTop' : 'insideEndTop'));
+    drawReferences(firstSeries, refLines, undefined, 'end', () => (crowded ? 'insideStartTop' : 'insideEndTop'));
   }
 
   return result;
@@ -1554,7 +1678,7 @@ function buildHistogram(
   const refXValues = Array.isArray(refLines)
     ? refLines
         .filter((rl) => rl.axis === 'x' && typeof rl.value === 'number')
-        .map((rl) => rl.value as number)
+        .flatMap((rl) => [rl.value, rl.to].filter((v): v is number => typeof v === 'number'))
     : [];
 
   const min = Math.min(...values, ...refXValues);
@@ -1605,7 +1729,7 @@ function buildHistogram(
   // value. Convert to the fractional bin-index position the value falls at instead
   // (previously every line landed at/near the same clamped edge index).
   if (Array.isArray(refLines) && refLines.length > 0) {
-    series.markLine = buildMarkLine(refLines, (v) => (typeof v === 'number' ? (v - min) / binWidth : v));
+    drawReferences(series, refLines, (v) => (typeof v === 'number' ? (v - min) / binWidth : v));
   }
 
   return result;
@@ -1630,7 +1754,7 @@ const HATCH_LINES = [[-1, 9], [-1, 5], [3, 9]] as const;
 
 /** One pattern per colour, drawn once. */
 const hatchPatterns = new Map<string, HatchPattern>();
-function hatchPattern(color: string): HatchPattern {
+export function hatchPattern(color: string): HatchPattern {
   let pattern = hatchPatterns.get(color);
   if (pattern === undefined) {
     const image = hatchCanvas(color);
@@ -1832,7 +1956,7 @@ function buildGantt(
     if (seriesIndex === 0 && Array.isArray(refLines) && refLines.length > 0) {
       // The row axis is inverted (first row on top), which also flips a vertical line's ends:
       // 'start' is the top there, while 'end' would sit on the value axis's tick labels.
-      s.markLine = buildMarkLine(refLines, (v) => (typeof v === 'number' ? v : toCoord(v)), 'start');
+      drawReferences(s, refLines, (v) => (typeof v === 'number' ? v : toCoord(v)), 'start');
     }
     return s;
   });
@@ -1847,14 +1971,8 @@ function buildGantt(
     return Number.isFinite(coord) ? endpointFormatter(coord) : String(raw);
   };
 
-  // A span this short is ticked by the hour.
-  const ends = isTime ? [...groups.values()].flatMap((g) => g.data.flatMap((d) => (d.value as number[]).slice(1))) : [];
-  const withinDays = ends.length > 0 && ends.reduce((a, b) => Math.max(a, b)) - ends.reduce((a, b) => Math.min(a, b)) <= 2 * 86_400_000;
-
   const result: Record<string, unknown> = {
-    // A time axis picks its ticks for ECharts' own short labels; a date format (xFormat) is wider,
-    // and without hideOverlap neighbouring labels print over each other.
-    xAxis: isTime ? { type: 'time', axisLabel: { hideOverlap: true, ...(withinDays && { formatter: timeTickFormatter(options.locale as string | undefined, true) }) } } : { type: 'value' },
+    xAxis: isTime ? { type: 'time', ...timeAxisLabel([...groups.values()].flatMap((g) => g.data.flatMap((d) => (d.value as number[]).slice(1))), options) } : { type: 'value' },
     yAxis: { type: 'category', data: rows, inverse: true },
     series,
     tooltip: {
@@ -1872,6 +1990,15 @@ function buildGantt(
     result.legend = { data: series.map((s) => s.name as string) };
   }
   return result;
+}
+
+/**
+ * The tick labels of an axis of time over these instants. The axis picks its ticks for ECharts' own short labels; a date format
+ * (xFormat) is wider, and without hideOverlap neighbouring labels print over each other. A span of a day or two is ticked by the hour.
+ */
+function timeAxisLabel(instants: readonly number[], options: Record<string, unknown>): { axisLabel: Record<string, unknown> } {
+  const hours = instants.length > 0 && instants.reduce((a, b) => Math.max(a, b)) - instants.reduce((a, b) => Math.min(a, b)) <= 2 * 86_400_000;
+  return { axisLabel: { hideOverlap: true, ...(hours && { formatter: timeTickFormatter(options.locale as string | undefined, true) }) } };
 }
 
 function getNumberFields(data: Record<string, unknown>[]): string[] {
@@ -1943,7 +2070,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
  */
 export function timeCategories(values: unknown[], options: Record<string, unknown>): string[] | undefined {
   // Only a format that is read counts — an axis format written as the old object is not, so the labels stay readable.
-  if (formatOption(options.xFormat) || formatOption(options.categoryAxisFormat) || options.horizontal || options.xAxisType) return undefined;
+  if (formatOption(options.xFormat) || formatOption(options.categoryAxisFormat) || options.horizontal || (options.xAxisType && options.xAxisType !== 'time')) return undefined;
   const times = readTimes(values);
   if (!times) return undefined;
   const format = timesFormat(times);

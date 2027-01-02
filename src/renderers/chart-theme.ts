@@ -1,6 +1,6 @@
 import type { UWidgetSpec } from '../core/types.js';
 import { isTone } from '../core/tone-names.js';
-import { fadeAreas } from './echarts-adapter.js';
+import { fadeAreas, hatchPattern, HATCHED } from './echarts-adapter.js';
 
 /** Where a chart reads the widget's `--u-widget-*` tokens: an element's computed style, or a table when there is no page. */
 export interface ChartTheme {
@@ -134,6 +134,15 @@ function applyThemeStyle(option: Record<string, unknown>, theme: ChartTheme): vo
     if (Array.isArray(s.data)) s.data = s.data.map((d) => beside(d));
     const mark = s.markPoint as { label?: Record<string, unknown> } | undefined;
     if (mark?.label) s.markPoint = { ...mark, label: { color: textColor, ...(label ? { fontSize: label } : {}), ...mark.label } };
+    const markArea = s.markArea as { data: [{ itemStyle: Record<string | symbol, unknown>; label: object }, object][] } | undefined;
+    if (markArea) {
+      const ground = theme.token('--u-widget-bg');
+      s.markArea = { ...markArea, data: markArea.data.map(([from, to]) => {
+        const color = (from.itemStyle.color as string | undefined) ?? (secondaryColor || textColor || '#6b7280');
+        const words = { color: secondaryColor || textColor, ...(ground && { textBorderColor: ground, textBorderWidth: 3 }) };
+        return [{ ...from, itemStyle: { opacity: from.itemStyle.opacity, color: from.itemStyle[HATCHED] ? hatchPattern(color) : color }, label: { ...words, ...from.label } }, to];
+      }) };
+    }
     const markLine = s.markLine as Record<string, unknown> | undefined;
     if (!markLine) continue;
     s.markLine = { ...markLine, label: { color: secondaryColor || textColor, ...(markLine.label as Record<string, unknown> ?? {}) } };

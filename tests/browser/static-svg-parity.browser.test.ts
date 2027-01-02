@@ -57,6 +57,7 @@ const LONG = ['2026-11-05', '2026-11-06', '2026-11-07'].flatMap((day, i) => [{ d
 const SPECS = [
   chart('chart.bar', MONTHS, { x: 'm', y: ['a', 'b'] }, { showLabel: true, unit: 'kg' }),
   chart('chart.line', [{ x: 0, y: 0 }, { x: 0.1, y: 0.6 }, { x: 1, y: 1 }], { x: 'x', y: 'y' }, { xAxisType: 'value', referenceLines: [{ axis: 'x', value: 0.1, label: 'limit 10%' }, { axis: 'x', value: 0.14, label: 'target 14%' }] }),
+  chart('chart.line', [{ t: '2026-11-06T08:00:00', v: 6 }, { t: '2026-11-06T09:00:00', v: 7 }, { t: '2026-11-06T12:00:00', v: 5 }], { x: 't', y: 'v' }, { xAxisType: 'time', referenceLines: [{ axis: 'x', value: '2026-11-06T09:00:00', to: '2026-11-06T12:00:00', label: 'Source down', style: 'hatch' }, { value: 5, to: 6, label: 'Normal' }] }),
   chart('chart.area', MONTHS, { x: 'm', y: 'a' }, { lastValue: true }),
   chart('chart.bar', LONG, { x: 'day', y: 'n', color: 'line' }, { stack: true, showLabel: 'total', referenceLines: [{ axis: 'x', value: '2026-11-06', label: 'Change' }] }),
   chart('chart.pie', MONTHS, { label: 'm', value: 'a' }, { donut: true, center: { label: 'Total', value: '39 kg' } }),

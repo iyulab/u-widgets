@@ -349,13 +349,16 @@ export interface ReferenceLineOption {
   axis?: 'x' | 'y';
   /** Position value on the axis. */
   value: number | string;
+  /** Where it ends, for a band from `value` to here instead of a line: a target range, a stretch without data. */
+  to?: number | string;
   /** Label text — for a `y` line inside the plot above its right end (its left end when the data reaches the line at
    *  the right and not at the left), for an `x` line at its end. */
   label?: string;
   /** Line color (CSS color or named color). */
   color?: string;
-  /** Line style. Default: `'solid'`. */
-  style?: LineStyleKeyword;
+  /** Line style. Default: `'solid'`. A band is a faint fill, or with `'hatch'` diagonal lines: nothing is known there, and on a measured
+   *  x axis (`xAxisType`) a solid line is not drawn across it. */
+  style?: LineStyleKeyword | 'hatch';
 }
 
 /** Line style keyword, shared by `referenceLines[].style` and `series[].lineStyle`. */

@@ -81,6 +81,7 @@ export function renderToSvgString(spec: UWidgetSpec, options: StaticChartOptions
   for (const s of [option.series].flat() as Record<string, unknown>[]) {
     // A treemap's trail of steps is a control.
     if (s?.type === 'treemap') s.breadcrumb = { show: false };
+    for (const [from] of (s?.markArea as { data: { itemStyle: { color?: unknown } }[][] } | undefined)?.data ?? []) from!.itemStyle.color = asSvg(from!.itemStyle.color);
     if (typeof s?.renderItem === 'function') s.renderItem = withSvgPatterns(s.renderItem as RenderItem);
   }
 
@@ -134,12 +135,14 @@ function readSpec(spec: UWidgetSpec, locale?: string): UWidgetSpec {
 
 type RenderItem = (...args: unknown[]) => { style?: { fill?: unknown } } | undefined;
 
-/** A gantt's hatching as SVG lines — with a document about, its pattern holds a canvas too, which would be written as an image. */
+/** Hatching as SVG lines — with a document about, its pattern holds a canvas too, which would be written as an image. */
+const asSvg = (fill: unknown): unknown => ((fill as HatchPattern | undefined)?.svgElement ? { ...(fill as HatchPattern), image: undefined } : fill);
+
+/** A gantt's hatching as SVG lines. */
 function withSvgPatterns(renderItem: RenderItem): RenderItem {
   return (...args) => {
     const element = renderItem(...args);
-    const fill = element?.style?.fill as HatchPattern | undefined;
-    if (fill?.svgElement) element!.style!.fill = { ...fill, image: undefined };
+    if (element?.style) element.style.fill = asSvg(element.style.fill);
     return element;
   };
 }

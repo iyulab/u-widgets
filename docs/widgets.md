@@ -451,7 +451,7 @@ empty list only — while there is no `data` yet, or when a search in the table 
 | `valueAxis` | `boolean` | bar, line, area, waterfall | `false` hides the value axis and its lines, for bars that carry their values (`showLabel`) |
 | `valueAxisZero` | `boolean` | bar, line, area | `false` spans the value axis over the data instead of always reaching zero — for values that move far from zero, such as a control chart around its centre line or a process temperature. Default `true`. Follows the value axis when `horizontal`; reaches every value axis of a chart with two |
 | `smooth` | `boolean` | line, area | Smooth curves. A line of more than sixteen points draws no dot on each (hovering shows the point) unless its `series` entry names a `symbol` |
-| `xAxisType` | `'category' \| 'value'` | line, area | `'value'` puts each point at its numeric `x` — a profile over uneven times or distances — instead of evenly spaced categories. The x axis then starts at the data, not at zero. Default `'category'` |
+| `xAxisType` | `'category' \| 'value'` | line, area | `'value'` puts each point at its numeric `x` — a profile over uneven times or distances — instead of evenly spaced categories. The x axis then starts at the data, not at zero. `'time'` puts each point at its instant — text (`"2026-11-06T09:30:00+09:00"`) or milliseconds. Default `'category'` |
 | `referenceLines` | `object[]` | bar, line, area, scatter, histogram, gantt | Lines at a value — a limit, a target: `axis` (`'y'` the value axis of an upright chart, `'x'` the category or time axis; on a `horizontal` bar chart the values run along `'x'`), `value`, `label`, `color`, `style` (`'solid'`, `'dashed'`, `'dotted'`). A value-axis line past the data widens the axis to reach it. Over an axis of times, `value` is a time as the data writes it (`"2026-11-06"`, `"2026-11-06T09:30:00+09:00"`), whatever words the axis writes: the line stands at that time or the nearest one, a day at its first; outside the times of the data it is not drawn, and `checkSpec` says so |
 | `series` | `object[]` | bar, line, area | Per-series settings, in `mapping.y` order (with `mapping.color`, in the order its values first appear): `label` (the name in the legend and tooltip — the field name otherwise, which is often a source's code such as `PM`), `color`, `lineStyle` (`'solid'`, `'dashed'` or `'dotted'` as in `referenceLines`, or an ECharts `lineStyle` object such as `{ "type": "dashed", "width": 2 }`), `symbol`, `type`, `yAxisIndex` |
 | `lastValue` | `boolean` | line, area | A dot on each line's newest point with its value over it, in the value format and unit — where the series is now |
@@ -573,6 +573,33 @@ the category and its values.
 The choice is a `u-widget-event` of type `select` with `data: { name, value, dataIndex, _index }`; a waterfall has no `value`, and a chart split by `mapping.color` no `_index` — its category is several rows. The widget draws the
 choice picked out and keeps it, and the keyboard's place, by name while the data changes; `options.selected` sets it from outside. A chart with a numeric or time x
 axis has no categories to choose.
+
+### Bands, and a line with gaps
+
+A reference line with an end is a band: `{ "value": 60, "to": 66, "label": "Normal" }` on the value axis, `{ "axis": "x", "value": "2026-11-06T09:00:00", "to":
+"2026-11-06T12:00:00", "label": "Shift" }` along it. An axis that measures widens to reach both ends.
+
+`"style": "hatch"` says that nothing is known there. With `xAxisType: 'time'` (or `'value'`) a solid line stops before such a band and starts again after it, instead of
+joining values nothing was read between; a series drawn `dashed` or `dotted` goes on, for an estimate:
+
+```json
+{
+  "widget": "chart.line",
+  "data": [
+    { "at": "2026-11-06T08:00:00", "temp": 61 }, { "at": "2026-11-06T09:00:00", "temp": 64, "held": 64 },
+    { "at": "2026-11-06T12:00:00", "temp": 58, "held": 64 }, { "at": "2026-11-06T13:00:00", "temp": 60 }
+  ],
+  "mapping": { "x": "at", "y": ["temp", "held"] },
+  "options": {
+    "xAxisType": "time",
+    "series": [{ "label": "Measured" }, { "label": "Estimate", "lineStyle": "dashed" }],
+    "referenceLines": [{ "axis": "x", "value": "2026-11-06T09:00:00", "to": "2026-11-06T12:00:00", "label": "Source down", "style": "hatch" }]
+  }
+}
+```
+
+On an axis of categories a band reaches from the category nearest to its start to the one nearest to its end, and lines are not broken. Words that would be written over those of
+the band before are left out.
 
 ### Gantt / interval charts
 

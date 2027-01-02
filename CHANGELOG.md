@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Added
+
+- **A reference line with an end is a band.** `to` beside `value` in `referenceLines` fills the stretch between them — a target range on the value axis, a shift along the time axis — with its `label` inside. `style: 'hatch'` draws it in diagonal lines: a stretch nothing is known of.
+- **`xAxisType: 'time'`** on a line or an area puts each point at its instant, so a gap of an hour is as wide as an hour. A solid line is not drawn across a hatched band of a measured x axis, from the value before it to the value after; a dashed or dotted one, an estimate, goes on.
+
 ### Changed
 
 - **A gantt reads on a low canvas.** Where its rows are low, the room above the plot goes to the bars, the words of a vertical reference line stand among the tick labels (which make way for them), and every row keeps its name, in a smaller size. On the lowest canvases the tick labels go before the names do. A strip 72 px high drew bars of 2 px, and one of four rows lost two names without a sign.
