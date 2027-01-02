@@ -17,6 +17,7 @@
 
 ### Fixed
 
+- **A value of a spec that goes into a style stays there.** A threshold `color` of a `gauge` or `progress`, `maxHeight` of a `code`, `columns` of a `compose` and `aspectRatio` of a `gallery` could add declarations of their own, and make the browser load an address (`url(…)`) that `setMediaOrigins` never saw. Such a value is dropped.
 - **A `table` with `pageSize` prints all its rows**, sorted and searched as on screen and without the page buttons. Only the rows of the page on screen were on the paper. Past 2,000 rows the paper says how many are left out. A table in the dark theme prints in the light one, as charts do.
 - **A value below zero is not drawn in a funnel, nor named in the legend of a pie or a funnel.** It has no share of a whole: a funnel drew it as a small step, and a pie, which drew no slice, kept its name in the legend in another slice's colour. The table of values and the description still hold it. A `select` from either chart now carries the row's `_index`.
 - **Stripes show in Firefox** — `emphasis: 'hatch'` on cards and table rows, the hatched cells of a `status-grid`, and the lines of `steps`. Firefox lost most stripes of a repeating gradient whose colour is made with `color-mix()`.

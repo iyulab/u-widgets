@@ -1,5 +1,6 @@
 import { LitElement, html, svg, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { styleValue } from '../core/style-value.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { themeStyles } from '../styles/tokens.js';
 import { formatValue, withUnit } from '../core/format.js';
@@ -57,7 +58,7 @@ const COLOR_MAP: Record<string, string> = {
 };
 
 function resolveColor(color: string): string {
-  return COLOR_MAP[color] ?? color;
+  return COLOR_MAP[color] ?? (styleValue(color) || 'var(--u-widget-primary, #4f46e5)');
 }
 
 /** How many steps a segmented arc has — a line at each, both ends included. */

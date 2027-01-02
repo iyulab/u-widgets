@@ -1,4 +1,5 @@
 import { LitElement, html, css, nothing } from 'lit';
+import { styleValue } from '../core/style-value.js';
 import { escapeHtml } from '../core/escape.js';
 import { customElement, property, state } from 'lit/decorators.js';
 import type { UWidgetSpec } from '../core/types.js';
@@ -380,7 +381,7 @@ export class UwCode extends LitElement {
     const options = (this.spec.options ?? {}) as Record<string, unknown>;
     const lineNumbers = options.lineNumbers !== false;
     const wrapText = Boolean(options.wrap ?? false);
-    const maxHeight = options.maxHeight ? String(options.maxHeight) : undefined;
+    const maxHeight = styleValue(options.maxHeight);
     const highlightLines = new Set(
       Array.isArray(options.highlight) ? (options.highlight as number[]) : [],
     );

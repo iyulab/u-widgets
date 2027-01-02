@@ -1,5 +1,6 @@
 import { LitElement, html, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
+import { styleValue } from '../core/style-value.js';
 import type { UWidgetSpec } from '../core/types.js';
 import { localeStringsOf } from '../core/locale.js';
 import { themeStyles } from '../styles/tokens.js';
@@ -97,7 +98,7 @@ export class UwGallery extends LitElement {
 
     const opts = (this.spec.options ?? {}) as Record<string, unknown>;
     const columns = Number(opts.columns) || 0;
-    const aspectRatio = String(opts.aspectRatio ?? 'auto');
+    const aspectRatio = styleValue(opts.aspectRatio) || 'auto';
 
     const gridCols = columns > 0
       ? `repeat(${columns}, 1fr)`

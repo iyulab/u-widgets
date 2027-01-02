@@ -149,7 +149,7 @@ export class UwCompose extends LitElement {
     if (!this.spec) return nothing;
 
     const layout = this.spec.layout ?? 'stack';
-    const columns = this.spec.columns ?? 2;
+    const columns = Number(this.spec.columns ?? 2) || 2;
     const children = this.spec.children ?? [];
     const title = this.spec.title;
     const items = children.map((c: UWidgetChildSpec) => this._child(c));
