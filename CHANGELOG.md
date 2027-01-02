@@ -21,6 +21,7 @@
 - **A `table` with `pageSize` prints all its rows**, sorted and searched as on screen and without the page buttons. Only the rows of the page on screen were on the paper. Past 2,000 rows the paper says how many are left out. A table in the dark theme prints in the light one, as charts do.
 - **A value below zero is not drawn in a funnel, nor named in the legend of a pie or a funnel.** It has no share of a whole: a funnel drew it as a small step, and a pie, which drew no slice, kept its name in the legend in another slice's colour. The table of values and the description still hold it. A `select` from either chart now carries the row's `_index`.
 - **Stripes show in Firefox** — `emphasis: 'hatch'` on cards and table rows, the hatched cells of a `status-grid`, and the lines of `steps`. Firefox lost most stripes of a repeating gradient whose colour is made with `color-mix()`.
+- **Requires `@formdown/core` and `@formdown/ui` 0.32.2**: a long `description` of a choice no longer pushes the other choices out of a long select's list.
 
 ## [0.62.1] - 2026-12-31
 
